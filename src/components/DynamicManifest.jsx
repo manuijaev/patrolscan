@@ -4,13 +4,13 @@ import { useLocation } from 'react-router-dom'
 const MANIFEST_CONFIG = {
   admin: {
     manifest: '/admin-manifest.json',
-    themeColor: '#7c3aed',
+    themeColor: '#111111',
     title: 'Patrolscan Admin',
     appleTitle: 'Patrolscan admin'
   },
   guard: {
     manifest: '/guard-manifest.json',
-    themeColor: '#2563eb',
+    themeColor: '#111111',
     title: 'Patrol Scan',
     appleTitle: 'PatrolScan'
   }

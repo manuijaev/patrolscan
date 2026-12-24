@@ -1,16 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import {
-  IconAlertCircle,
-  IconAlertTriangle,
-  IconBell,
-  IconCheck,
-  IconChevronRight,
-  IconCircleCheck,
-  IconShieldLock,
-  IconTargetArrow,
-  IconTrash
-} from '@tabler/icons-react'
 import { toast } from 'react-hot-toast'
 import api from '../../api/axios'
 import { getToken } from '../../auth/authStore'
@@ -87,23 +76,13 @@ export default function NotificationBell() {
     return items
   }, [items, filter])
 
-  function getSeverityClasses(severity) {
-    if (severity === 'critical') {
-      return 'border-red-300/70 bg-red-50/70 dark:border-red-700/60 dark:bg-red-900/20'
-    }
-    if (severity === 'warning') {
-      return 'border-amber-300/70 bg-amber-50/70 dark:border-amber-700/60 dark:bg-amber-900/20'
-    }
-    return 'border-blue-300/70 bg-blue-50/70 dark:border-blue-700/60 dark:bg-blue-900/20'
-  }
-
-  function getTypeIcon(type) {
-    if (type === 'incident_reported') return <IconAlertCircle size={15} className="text-red-500" />
-    if (type === 'repeated_location_failures') return <IconTargetArrow size={15} className="text-red-500" />
-    if (type === 'unauthorized_attempt') return <IconShieldLock size={15} className="text-red-500" />
-    if (type === 'reassign_needed') return <IconAlertTriangle size={15} className="text-amber-500" />
-    if (type === 'successful_scan') return <IconCircleCheck size={15} className="text-green-500" />
-    return <IconBell size={15} className="text-blue-500" />
+  function getTypeLabel(type) {
+    if (type === 'incident_reported') return 'Incident'
+    if (type === 'repeated_location_failures') return 'Location'
+    if (type === 'unauthorized_attempt') return 'Access'
+    if (type === 'reassign_needed') return 'Assign'
+    if (type === 'successful_scan') return 'Scan'
+    return 'Alert'
   }
 
   function buildActionPath(item) {
@@ -418,18 +397,44 @@ export default function NotificationBell() {
             setOpen(true)
             setFilter('all')
           }}
-          className={`w-[min(92vw,420px)] rounded-xl border px-4 py-3 text-left shadow-[var(--shadow)] bg-[color:var(--panel)] transition ${getSeverityClasses(item.severity)}`}
+          className="notch-popup w-[min(92vw,420px)] rounded-xl bg-[color:var(--panel)] border border-[color:var(--border)] shadow-lg p-3 text-left transition-all hover:border-[color:var(--accent)]"
+          style={{
+            animation: 'notch-slide-down 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+          }}
         >
-          <div className="flex items-start gap-2">
-            <span className="mt-0.5">{getTypeIcon(item.type)}</span>
-            <div>
-              <p className="text-sm font-semibold">{item.title}</p>
-              <p className="text-xs text-[color:var(--text-muted)] mt-1 line-clamp-2">{item.detail}</p>
+          <div className="flex items-start gap-3">
+            <div className="relative flex-shrink-0">
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold ${
+                item.severity === 'critical' 
+                  ? 'bg-[color:var(--danger)] text-white' 
+                  : item.severity === 'warning'
+                  ? 'bg-amber-500 text-white'
+                  : 'bg-[color:var(--accent)] text-white'
+              }`}>
+                {getTypeLabel(item.type).charAt(0)}
+              </div>
+              {item.severity === 'critical' && (
+                <span className="absolute bottom-0 right-0 w-3 h-3 bg-[#00ff00] rounded-full border-2 border-[color:var(--panel)]" />
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-sm font-semibold text-[color:var(--text)]">{getTypeLabel(item.type)}</p>
+                <span className="text-xs text-[color:var(--text-muted)] whitespace-nowrap">
+                  {formatTimeAgo(item.timeAgoMinutes || 0)}
+                </span>
+              </div>
+              <p className="text-xs text-[color:var(--text)] font-medium mt-0.5">
+                {item.title}
+              </p>
+              <p className="text-xs text-[color:var(--text-muted)] mt-1 line-clamp-2 leading-relaxed">
+                {item.detail}
+              </p>
             </div>
           </div>
         </button>
       ),
-      { id: toastId, duration: 5000 }
+      { id: toastId, duration: 5000, position: 'top-center' }
     )
   }
 
@@ -683,26 +688,26 @@ export default function NotificationBell() {
         onClick={() => setOpen(prev => !prev)}
         aria-label="Notifications"
       >
-        <IconBell className="text-[color:var(--text-muted)] hover:text-[color:var(--accent)] transition" />
+        <span className="text-xs font-semibold text-[color:var(--text)]">Alerts</span>
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[color:var(--accent)] shadow-[0_0_10px_rgba(28,202,216,0.8)]" />
+          <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[color:var(--danger)]" />
         )}
       </button>
 
       {(unreadBySeverity.critical > 0 || unreadBySeverity.warning > 0 || unreadBySeverity.other > 0) && (
         <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 flex items-center gap-1">
           {unreadBySeverity.critical > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] leading-none font-semibold">
+            <span className="px-1.5 py-0.5 bg-[color:var(--danger)] text-white text-[10px] leading-none font-semibold">
               C{unreadBySeverity.critical}
             </span>
           )}
           {unreadBySeverity.warning > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] leading-none font-semibold">
+            <span className="px-1.5 py-0.5 bg-[color:var(--text)] text-[color:var(--panel)] text-[10px] leading-none font-semibold">
               W{unreadBySeverity.warning}
             </span>
           )}
           {unreadBySeverity.other > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-blue-500 text-white text-[10px] leading-none font-semibold">
+            <span className="px-1.5 py-0.5 rounded-full bg-[color:var(--accent)] text-white text-[10px] leading-none font-semibold">
               O{unreadBySeverity.other}
             </span>
           )}
@@ -711,60 +716,89 @@ export default function NotificationBell() {
 
       {open && (
         <div
-          className="fixed left-3 right-3 top-20 max-h-[78vh] rounded-2xl border border-[color:var(--border)]
-            bg-[color:var(--panel)] shadow-[var(--shadow)] overflow-hidden z-[100] backdrop-blur-xl
-            transform origin-top-right transition-all
-            sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 sm:max-h-none"
+          className="fixed left-3 right-3 top-16 max-h-[78vh] rounded-xl border border-[color:var(--border)]
+            bg-[color:var(--panel)] overflow-hidden z-[100] shadow-xl
+            sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[480px] sm:max-h-none"
         >
-          <div className="px-4 py-3 border-b border-[color:var(--border)] bg-[radial-gradient(circle_at_top_right,rgba(18,181,198,0.18),transparent_55%)]">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold">Notifications</p>
-                <p className="text-xs text-[color:var(--text-muted)]">
-                  {unreadCount} unread
-                  {lastUpdatedAt ? ` · Updated ${new Date(lastUpdatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
-                </p>
+          <div className="px-6 py-4 border-b border-[color:var(--border)]">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-[color:var(--text)]">Notifications</h2>
+              <div className="flex items-center gap-2">
+                <button
+                  className="text-xs text-[color:var(--accent)] hover:text-[color:var(--accent-strong)] transition font-medium"
+                  onClick={markAllRead}
+                >
+                  Clear all
+                </button>
+                <button
+                  className="text-xs text-[color:var(--danger)] hover:text-[color:var(--accent-strong)] transition font-medium"
+                  onClick={resetNotifications}
+                >
+                  Reset
+                </button>
               </div>
-              <button
-                className="text-xs text-[color:var(--accent)] hover:text-[color:var(--accent-strong)] transition"
-                onClick={markAllRead}
-              >
-                Mark all read
-              </button>
-              <button
-                className="ml-2 text-xs text-red-500 hover:text-red-600 transition"
-                onClick={resetNotifications}
-              >
-                Reset all
-              </button>
             </div>
 
-            <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1">
-              {[
-                { id: 'all', label: 'All' },
-                { id: 'critical', label: 'Critical' },
-                { id: 'warning', label: 'Warning' },
-                { id: 'other', label: 'Other' },
-                { id: 'unread', label: 'Unread' },
-              ].map(tab => (
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setFilter('all')}
+                className={`text-sm font-medium transition-colors ${
+                  filter === 'all'
+                    ? 'text-[color:var(--text)]'
+                    : 'text-[color:var(--text-muted)] hover:text-[color:var(--text)]'
+                }`}
+              >
+                All
+              </button>
+              <button
+                onClick={() => setFilter('unread')}
+                className={`text-sm font-medium transition-colors ${
+                  filter === 'unread'
+                    ? 'text-[color:var(--text)]'
+                    : 'text-[color:var(--text-muted)] hover:text-[color:var(--text)]'
+                }`}
+              >
+                Unread
+              </button>
+              
+              <div className="ml-auto flex items-center gap-2">
                 <button
-                  key={tab.id}
-                  onClick={() => setFilter(tab.id)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] border transition whitespace-nowrap ${
-                    filter === tab.id
-                      ? 'border-[color:var(--accent)] text-[color:var(--accent)] bg-[color:var(--accent-soft)]'
-                      : 'border-[color:var(--border)] text-[color:var(--text-muted)] hover:text-[color:var(--text)]'
+                  onClick={() => setFilter('critical')}
+                  className={`px-2 py-1 rounded text-xs font-semibold transition ${
+                    filter === 'critical'
+                      ? 'bg-[color:var(--danger)] text-white'
+                      : 'bg-[color:var(--bg-muted)] text-[color:var(--text-muted)] hover:bg-[color:var(--danger)]/20'
                   }`}
                 >
-                  {tab.label}
+                  Critical {unreadBySeverity.critical > 0 && `(${unreadBySeverity.critical})`}
                 </button>
-              ))}
+                <button
+                  onClick={() => setFilter('warning')}
+                  className={`px-2 py-1 rounded text-xs font-semibold transition ${
+                    filter === 'warning'
+                      ? 'bg-amber-500 text-white'
+                      : 'bg-[color:var(--bg-muted)] text-[color:var(--text-muted)] hover:bg-amber-500/20'
+                  }`}
+                >
+                  Warning {unreadBySeverity.warning > 0 && `(${unreadBySeverity.warning})`}
+                </button>
+                <button
+                  onClick={() => setFilter('other')}
+                  className={`px-2 py-1 rounded text-xs font-semibold transition ${
+                    filter === 'other'
+                      ? 'bg-[color:var(--accent)] text-white'
+                      : 'bg-[color:var(--bg-muted)] text-[color:var(--text-muted)] hover:bg-[color:var(--accent)]/20'
+                  }`}
+                >
+                  Other {unreadBySeverity.other > 0 && `(${unreadBySeverity.other})`}
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="max-h-[calc(78vh-120px)] overflow-y-auto sm:max-h-96">
+          <div className="max-h-[calc(78vh-140px)] overflow-y-auto sm:max-h-[500px]">
             {filteredItems.length === 0 && (
-              <div className="px-4 py-8 text-center text-[color:var(--text-muted)] text-sm">
+              <div className="px-6 py-12 text-center text-[color:var(--text-muted)] text-sm">
                 No notifications in this view.
               </div>
             )}
@@ -772,66 +806,94 @@ export default function NotificationBell() {
             {filteredItems.map(item => (
               <div
                 key={item.id}
-                className={`mx-3 my-2 rounded-xl border px-3 py-3 transition ${getSeverityClasses(item.severity)} ${
-                  item.unread ? 'ring-1 ring-[color:var(--accent)]/25' : ''
+                className={`px-6 py-4 border-b border-[color:var(--border)] transition hover:bg-[color:var(--bg-muted)] cursor-pointer ${
+                  item.unread ? 'bg-[color:var(--accent-soft)]' : ''
                 }`}
+                onClick={() => openNotification(item)}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2">
-                    <span className="mt-0.5">{getTypeIcon(item.type)}</span>
-                    <div>
-                      <p className="text-sm font-semibold">
-                        {item.title}
+                <div className="flex items-start gap-3">
+                  <div className="relative flex-shrink-0">
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold ${
+                      item.severity === 'critical' 
+                        ? 'bg-[color:var(--danger)] text-white' 
+                        : item.severity === 'warning'
+                        ? 'bg-amber-500 text-white'
+                        : 'bg-[color:var(--accent)] text-white'
+                    }`}>
+                      {getTypeLabel(item.type).charAt(0)}
+                    </div>
+                    {item.severity === 'critical' && (
+                      <span className="absolute bottom-0 right-0 w-3 h-3 bg-[#00ff00] rounded-full border-2 border-[color:var(--panel)]" />
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2 mb-1">
+                      <p className="text-sm font-semibold text-[color:var(--text)]">
+                        {getTypeLabel(item.type)}
                         {item.aggregateCount > 1 && (
-                          <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded-full bg-[color:var(--panel)] border border-[color:var(--border)]">
-                            x{item.aggregateCount}
+                          <span className="ml-2 text-xs font-normal text-[color:var(--text-muted)]">
+                            ({item.aggregateCount} similar)
                           </span>
                         )}
                       </p>
-                      <p className="text-xs text-[color:var(--text-muted)] mt-1 leading-relaxed">
-                        {item.detail}
-                      </p>
+                      <span className="text-xs text-[color:var(--text-muted)] whitespace-nowrap">
+                        {formatTimeAgo(item.timeAgoMinutes || 0)}
+                      </span>
                     </div>
+
+                    <p className="text-xs font-medium text-[color:var(--text)] mb-1">
+                      {item.title}
+                    </p>
+
+                    <p className="text-xs text-[color:var(--text-muted)] leading-relaxed line-clamp-2">
+                      {item.detail}
+                    </p>
+
+                    {(!item.acknowledged || item.action?.path) && (
+                      <div className="mt-3 flex items-center gap-2">
+                        {!item.acknowledged && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              acknowledge(item.id)
+                            }}
+                            className="text-xs px-3 py-1.5 rounded-lg
+                              bg-[color:var(--panel)] border border-[color:var(--border)] hover:border-[color:var(--accent)]
+                              text-[color:var(--text)] hover:text-[color:var(--accent)] transition font-medium"
+                          >
+                            Acknowledge
+                          </button>
+                        )}
+
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            deleteNotification(item.id)
+                          }}
+                          className="text-xs px-3 py-1.5 rounded-lg
+                            bg-[color:var(--panel)] border border-[color:var(--border)] hover:border-[color:var(--danger)]
+                            text-[color:var(--text)] hover:text-[color:var(--danger)] transition font-medium"
+                        >
+                          Dismiss
+                        </button>
+
+                        {item.action?.path && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              openNotification(item)
+                            }}
+                            className="text-xs px-3 py-1.5 rounded-lg
+                              bg-[color:var(--accent)] hover:bg-[color:var(--accent-strong)]
+                              text-white transition font-medium"
+                          >
+                            {item.action?.label || 'View'}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <span className="text-[11px] text-[color:var(--text-muted)] whitespace-nowrap">
-                    {formatTimeAgo(item.timeAgoMinutes || 0)}
-                  </span>
-                </div>
-
-                <div className="mt-3 flex items-center justify-end gap-2">
-                  {!item.acknowledged && (
-                    <button
-                      onClick={() => acknowledge(item.id)}
-                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg
-                        bg-[color:var(--panel)] border border-[color:var(--border)] hover:border-green-500
-                        text-[color:var(--text)] hover:text-green-600 transition"
-                    >
-                      <IconCheck size={13} />
-                      Acknowledge
-                    </button>
-                  )}
-
-                  <button
-                    onClick={() => deleteNotification(item.id)}
-                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg
-                      bg-[color:var(--panel)] border border-[color:var(--border)] hover:border-red-500
-                      text-[color:var(--text)] hover:text-red-600 transition"
-                  >
-                    <IconTrash size={13} />
-                    Delete
-                  </button>
-
-                  {item.action?.path && (
-                    <button
-                      onClick={() => openNotification(item)}
-                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg
-                        bg-[color:var(--panel)] border border-[color:var(--border)] hover:border-[color:var(--accent)]
-                        text-[color:var(--text)] hover:text-[color:var(--accent)] transition"
-                    >
-                      {item.action?.label || 'Open'}
-                      <IconChevronRight size={13} />
-                    </button>
-                  )}
                 </div>
               </div>
             ))}

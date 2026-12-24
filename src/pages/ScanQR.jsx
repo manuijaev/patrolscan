@@ -2,32 +2,12 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { Html5Qrcode } from 'html5-qrcode'
 import { toast } from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
-import {
-  IconCamera,
-  IconCheck,
-  IconMapPin,
-  IconHistory,
-  IconClock,
-  IconQrcode,
-  IconScan,
-  IconLoader2,
-  IconAlertCircle,
-  IconRefresh,
-  IconLocation,
-  IconCameraOff,
-  IconShieldCheck,
-  IconX,
-  IconMoon,
-  IconSun,
-  IconArrowLeft,
-  IconEye,
-  IconLogout,
-  IconTrash,
-  IconBell
-} from '@tabler/icons-react'
 import api from '../api/axios'
 import { saveOfflineScan } from '../offline/db'
 import { getToken, getUser, logout } from '../auth/authStore'
+import { applyTheme } from '../utils/theme'
+import ThemeToggle from '../components/ui/ThemeToggle'
+import StatusBadge from '../components/ui/StatusBadge'
 
 const CHECKPOINT_COOLDOWN_MS = 120000 // 2 minutes per checkpoint
 const FAIL_COOLDOWN_MS = 10000 // 10 seconds for failed scans
@@ -89,11 +69,6 @@ export default function ScanQR() {
   const [loadingCheckpoints, setLoadingCheckpoints] = useState(false)
 
   // Theme state
-  const [darkMode, setDarkMode] = useState(() => {
-    const stored = localStorage.getItem('theme')
-    if (stored) return stored === 'dark'
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches
-  })
 
   const user = getUser()
   const cooldownTimerRef = useRef(null)
@@ -116,20 +91,7 @@ export default function ScanQR() {
 
   // Theme toggle effect
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', darkMode)
-    localStorage.setItem('theme', darkMode ? 'dark' : 'light')
-  }, [darkMode])
-
-  // Apply theme on initial load
-  useEffect(() => {
-    const stored = localStorage.getItem('theme')
-    if (stored === 'dark') {
-      document.documentElement.classList.add('dark')
-    } else if (stored === 'light') {
-      document.documentElement.classList.remove('dark')
-    } else if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-      document.documentElement.classList.add('dark')
-    }
+    applyTheme()
   }, [])
 
   // Network status
@@ -1118,668 +1080,297 @@ export default function ScanQR() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      {/* Alert Sound Audio Element */}
+    <div className="min-h-screen bg-[color:var(--bg)] text-[color:var(--text)]">
       <audio ref={alertAudioRef} src="/sounds/public/alert.mp3" preload="auto" />
-      {/* Header */}
-      <div className="sticky top-0 z-10 bg-white/80 dark:bg-gray-950/80 backdrop-blur-lg border-b border-gray-200 dark:border-gray-800 px-4 py-4">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+
+      <header className="sticky top-0 z-20 border-b border-[color:var(--border)] bg-[color:var(--panel)] px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">QR Scanner</h1>
-            <div className="flex items-center gap-3 mt-1">
-              <p className="text-sm theme-text">
-                Welcome, {user?.name || 'Guard'}
-              </p>
-              <div className="flex items-center gap-2">
-                <div className={`w-2 h-2 rounded-full ${isOnline ? 'bg-green-500' : 'bg-yellow-500'}`} />
-                <span className="text-xs theme-text">
-                  {isOnline ? 'Online' : 'Offline'}
-                </span>
-              </div>
-            </div>
+            <p className="text-sm font-semibold">Patrol scanner</p>
+            <p className="text-xs text-[color:var(--text-muted)]">{user?.name || 'Guard'}</p>
           </div>
-          
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <StatusBadge tone={isOnline ? 'success' : 'warning'}>{isOnline ? 'Online' : 'Offline'}</StatusBadge>
+            <StatusBadge tone={userLocation ? 'info' : 'neutral'}>{userLocation ? 'GPS' : 'No GPS'}</StatusBadge>
+            <ThemeToggle />
             <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="theme-toggle-pro theme-toggle-guard"
-              data-theme={darkMode ? 'dark' : 'light'}
-              aria-label="Toggle theme"
-              aria-pressed={darkMode}
-            >
-              <span className="theme-toggle-ring" />
-              <span className="theme-toggle-core" />
-              <span className="theme-toggle-particle theme-toggle-p1" />
-              <span className="theme-toggle-particle theme-toggle-p2" />
-              <span className="theme-toggle-particle theme-toggle-p3" />
-              <span className="theme-toggle-icon-wrap">
-                <IconSun size={17} className="theme-toggle-icon theme-toggle-sun" />
-                <IconMoon size={17} className="theme-toggle-icon theme-toggle-moon" />
-              </span>
-            </button>
-            {/* Emergency Alert Button */}
-            <button
+              type="button"
               onClick={handleEmergencyAlert}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl font-medium transition-all duration-300 ${
-                alertTriggered 
-                  ? 'bg-red-600 text-white animate-pulse' 
-                  : 'bg-red-500 hover:bg-red-600 active:bg-red-700 text-white'
-              }`}
+              className={`ui-btn ${alertTriggered ? 'bg-red-700' : 'ui-btn-danger'} px-3 py-2 text-xs`}
             >
-              <IconBell size={18} className={alertTriggered ? 'animate-bounce' : ''} />
-              <span className="text-sm font-medium">{alertTriggered ? 'SENDING...' : 'ALERT'}</span>
-            </button>
-            <button
-              onClick={restartScanner}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-            >
-              <IconRefresh size={18} />
-              <span className="text-sm font-medium">Restart Scanner</span>
-            </button>
-            <button
-              onClick={handleLogout}
-              className="group relative overflow-hidden flex items-center gap-2 px-4 py-2 rounded-xl
-                bg-red-500 text-white hover:bg-red-600 active:bg-red-700
-                transition-all duration-300 ease-out transform hover:-translate-y-0.5 active:translate-y-0
-                shadow-md hover:shadow-lg hover:shadow-red-500/30"
-            >
-              <span className="absolute inset-0 -translate-x-full group-hover:translate-x-0 transition-transform duration-500 bg-gradient-to-r from-white/0 via-white/20 to-white/0" />
-              <IconLogout size={18} className="relative z-10 transition-transform duration-300 group-hover:-translate-x-0.5" />
-              <span className="relative z-10 text-sm font-medium">Logout</span>
+              {alertTriggered ? 'SENDING' : 'SOS'}
             </button>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Main Content */}
-      <div className="max-w-6xl mx-auto px-4 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Scanner Panel */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Scanner Card */}
-            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-lg p-4 sm:p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                  <IconScan size={22} className="text-blue-600 dark:text-blue-400" />
-                  Scan Checkpoint QR Code
-                </h2>
-                {cooldownTime > 0 && (
-                  <div className="flex items-center gap-2 px-3 py-1 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                    <IconClock size={16} className="text-blue-600 dark:text-blue-400" />
-                    <span className="text-sm font-medium text-blue-700 dark:text-blue-300">
-                      {cooldownTime}s
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Scanner Container */}
-              <div className="relative">
-                {cameraError ? (
-                  <div className="flex flex-col items-center justify-center bg-gray-100 dark:bg-gray-800 rounded-2xl p-8 text-center min-h-[400px]">
-                    <IconCameraOff size={64} className="text-gray-400 dark:text-gray-600 mb-4" />
-                    <h3 className="text-lg font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Camera Access Required
-                    </h3>
-                    <button
-                      onClick={restartScanner}
-                      className="flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors mt-4"
-                    >
-                      <IconCamera size={20} />
-                      Try Again
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    {/* Scanner Area */}
-                    <div
-                      id="qr-reader"
-                      ref={qrRef}
-                      className={`w-full rounded-2xl overflow-hidden bg-black relative transition-all duration-300 ${
-                        scanState !== 'idle' ? 'opacity-90' : ''
-                      }`}
-                      style={{ 
-                        height: Math.min(450, window.innerWidth - 60),
-                        maxHeight: '450px'
-                      }}
-                    >
-                      {/* Visual Feedback Overlay */}
-                      {scanState !== 'idle' && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm rounded-2xl z-10">
-                          <div className="text-white text-center p-8 max-w-sm">
-                            
-                            {/* Processing */}
-                            {scanState === 'processing' && (
-                              <>
-                                <div className="relative mb-6">
-                                  <IconLoader2 size={64} className="mx-auto animate-spin text-blue-400" />
-                                  <div className="absolute inset-0 flex items-center justify-center">
-                                    <div className="w-20 h-20 bg-blue-500/10 rounded-full animate-ping" />
-                                  </div>
-                                </div>
-                                <p className="text-xl font-bold mb-2">Processing...</p>
-                                <p className="text-sm opacity-75">
-                                  {showTick || showCross ? 'Completing scan...' : 'Validating QR code...'}
-                                </p>
-                                <p className="text-xs opacity-50 mt-2">Auto-resolving in {cooldownTime}s</p>
-                              </>
-                            )}
-                            
-                            {/* Success */}
-                            {showTick && (
-                              <>
-                                <div className="relative w-32 h-32 mx-auto mb-6">
-                                  {/* Checkmark animation */}
-                                  <div className="absolute inset-0 flex items-center justify-center">
-                                    <div className="relative w-20 h-20">
-                                      <svg 
-                                        className="w-full h-full text-green-400" 
-                                        viewBox="0 0 24 24"
-                                        style={{
-                                          animation: 'drawCheck 0.6s ease-out forwards',
-                                          strokeDasharray: 24,
-                                          strokeDashoffset: 0,
-                                        }}
-                                      >
-                                        <polyline 
-                                          points="3 12 9 18 21 6" 
-                                          fill="none" 
-                                          stroke="currentColor" 
-                                          strokeWidth="4" 
-                                          strokeLinecap="round" 
-                                          strokeLinejoin="round"
-                                        />
-                                      </svg>
-                                    </div>
-                                  </div>
-                                  <div className="absolute inset-0 rounded-full border-4 border-green-500/30 animate-pulse" />
-                                </div>
-                                <p className="text-xl font-bold mb-2">✓ Scan Successful</p>
-                                {currentCheckpoint && (
-                                  <p className="text-green-300 text-sm mb-1">{currentCheckpoint.name}</p>
-                                )}
-                                <p className="text-xs opacity-75">
-                                  Next scan in {cooldownTime}s
-                                </p>
-                              </>
-                            )}
-                            
-                            {/* Failure */}
-                            {showCross && (
-                              <>
-                                <div className="relative w-32 h-32 mx-auto mb-6">
-                                  <div className="absolute inset-0 flex items-center justify-center">
-                                    <div className="relative w-20 h-20">
-                                      <svg 
-                                        className="w-full h-full text-red-400" 
-                                        viewBox="0 0 24 24"
-                                        style={{
-                                          animation: 'drawCross 0.6s ease-out forwards',
-                                          strokeDasharray: 32,
-                                          strokeDashoffset: 0,
-                                        }}
-                                      >
-                                        <line 
-                                          x1="6" y1="6" x2="18" y2="18" 
-                                          stroke="currentColor" 
-                                          strokeWidth="4" 
-                                          strokeLinecap="round"
-                                        />
-                                        <line 
-                                          x1="6" y1="18" x2="18" y2="6" 
-                                          stroke="currentColor" 
-                                          strokeWidth="4" 
-                                          strokeLinecap="round"
-                                        />
-                                      </svg>
-                                    </div>
-                                  </div>
-                                  <div className="absolute inset-0 rounded-full border-4 border-red-500/30 animate-pulse" />
-                                </div>
-                                <p className="text-xl font-bold mb-2">✗ Scan Failed</p>
-                                <p className="text-red-300 text-sm mb-1">
-                                  {scanState === 'failed' ? 'Please try again' : 'Invalid QR code'}
-                                </p>
-                                <p className="text-xs opacity-75">
-                                  Retry in {cooldownTime}s
-                                </p>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Scanner Status */}
-                    <div className="mt-4 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className={`w-3 h-3 rounded-full ${
-                          scanState === 'idle' ? 'bg-green-500 animate-pulse' :
-                          scanState === 'processing' ? 'bg-yellow-500' :
-                          scanState === 'success' ? 'bg-green-500' :
-                          'bg-red-500'
-                        }`} />
-                        <span className="text-sm text-gray-600 dark:text-gray-400 capitalize">
-                          {scanState === 'idle' ? 'Ready to scan' : scanState}
-                        </span>
-                      </div>
-                      
-                      <div className="text-sm text-gray-500 dark:text-gray-400">
-                        {scanState === 'idle' ? 'Point camera at QR code' : ''}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 py-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <div className="ui-panel p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Scan checkpoint</h2>
+              {cooldownTime > 0 && (
+                <span className="text-xs tabular-nums text-[color:var(--text-muted)]">Cooldown {cooldownTime}s</span>
+              )}
             </div>
 
-            {/* Status Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className={`p-4 rounded-2xl border transition-all duration-300 ${
-                isOnline 
-                  ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
-                  : 'bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800'
-              }`}>
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                    isOnline 
-                      ? 'bg-green-100 dark:bg-green-800'
-                      : 'bg-yellow-100 dark:bg-yellow-800'
-                  }`}>
-                    {isOnline ? (
-                      <IconShieldCheck size={20} className="text-green-600 dark:text-green-400" />
-                    ) : (
-                      <IconAlertCircle size={20} className="text-yellow-600 dark:text-yellow-400" />
-                    )}
-                  </div>
-                  <div>
-                    <p className="font-medium theme-text">Network Status</p>
-                    <p className="text-sm theme-text-muted">
-                      {isOnline ? 'Connected' : 'Offline - saving locally'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-              
-              <div className={`p-4 rounded-2xl border ${
-                userLocation 
-                  ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800'
-                  : 'bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-              }`}>
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                    userLocation 
-                      ? 'bg-blue-100 dark:bg-blue-800'
-                      : 'bg-gray-200 dark:bg-gray-700'
-                  }`}>
-                    <IconLocation size={20} className={
-                      userLocation 
-                        ? 'text-blue-600 dark:text-blue-400'
-                        : 'text-gray-400 dark:text-gray-500'
-                    } />
-                  </div>
-                  <div>
-                    <p className="font-medium theme-text">Location</p>
-                    <p className="text-sm theme-text-muted">
-                      {userLocation ? 'GPS active' : 'Location not available'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right column: history, incident reporting, quick stats */}
-          <div className="space-y-6">
-            {showPatrolHistory ? (
-              // Patrol History View
-            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-lg p-4 sm:p-6">
-                <div className="flex items-start justify-between gap-3 mb-4">
-                  <div className="flex items-center gap-3">
-                    <button 
-                      onClick={() => setShowPatrolHistory(false)}
-                      className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
-                    >
-                      <IconArrowLeft size={24} className="text-gray-600 dark:text-gray-400" />
-                    </button>
-                    <h2 className="text-lg font-semibold flex items-center gap-2">
-                      <IconHistory size={22} className="text-purple-600 dark:text-purple-400" />
-                      Patrol History
-                    </h2>
-                  </div>
-
-                  {scanSelectionMode ? (
-                    <div className="flex flex-wrap justify-end items-center gap-2">
-                      <select
-                        value={deleteRange}
-                        onChange={(e) => setDeleteRange(e.target.value)}
-                        className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-2 py-1 text-xs"
-                      >
-                        <option value="7d">Last 7 Days</option>
-                        <option value="1m">Last Month</option>
-                        <option value="6m">Last 6 Months</option>
-                        <option value="1y">Last Year</option>
-                      </select>
-                      <button
-                        onClick={exitScanSelection}
-                        className="px-2 py-1 text-xs rounded-lg border border-gray-300 dark:border-gray-700"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={deleteSelectedFromRecentScans}
-                        disabled={!selectedScanKeys.length || deletingScans}
-                        className="flex items-center gap-1 px-2 py-1 text-xs rounded-lg bg-red-600 text-white disabled:opacity-50"
-                      >
-                        <IconTrash size={14} />
-                        {deletingScans ? 'Deleting...' : `Delete (${selectedScanKeys.length})`}
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setScanSelectionMode(true)}
-                      disabled={!lastScans.length}
-                      className="px-2 py-1 text-xs rounded-lg border border-gray-300 dark:border-gray-700 disabled:opacity-50"
-                    >
-                      Select
-                    </button>
-                  )}
-                </div>
-
-                {displayedHistoryScans.length > 0 ? (
-                  <div className="space-y-3 max-h-[600px] overflow-y-auto">
-                    {displayedHistoryScans.map((scan) => (
-                      <div
-                        key={scan.scanKey || scan.id || scan.timestamp}
-                        className={`p-4 rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${
-                          scanSelectionMode ? 'cursor-pointer' : ''
-                        }`}
-                        onTouchStart={() => startScanLongPress(scan.scanKey)}
-                        onTouchEnd={endScanLongPress}
-                        onTouchCancel={endScanLongPress}
-                        onMouseDown={() => startScanLongPress(scan.scanKey)}
-                        onMouseUp={endScanLongPress}
-                        onMouseLeave={endScanLongPress}
-                        onClick={() => {
-                          if (scanSelectionMode) toggleScanSelection(scan.scanKey)
-                        }}
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 mt-1 ${
-                            scan.success 
-                              ? 'bg-green-100 dark:bg-green-900/30' 
-                              : 'bg-red-100 dark:bg-red-900/30'
-                          }`}>
-                            {scan.success ? (
-                              <IconCheck size={20} className="text-green-600 dark:text-green-400" />
-                            ) : (
-                              <IconX size={20} className="text-red-600 dark:text-red-400" />
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-gray-900 dark:text-white truncate">
-                              {scan.name || scan.checkpointName || 'Unknown Checkpoint'}
-                            </p>
-                            <div className="flex items-center gap-3 mt-2">
-                              <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
-                                <IconClock size={14} />
-                                <span>{formatDateWithLabel(scan.timestamp)}</span>
-                              </div>
-                              <span className={`text-xs px-2 py-1 rounded-full ${
-                                scan.success 
-                                  ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' 
-                                  : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                              }`}>
-                                {scan.success ? 'Passed' : 'Failed'}
-                              </span>
-                              {scanSelectionMode && (
-                                <input
-                                  type="checkbox"
-                                  checked={selectedScanKeys.includes(scan.scanKey)}
-                                  onChange={() => toggleScanSelection(scan.scanKey)}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="h-4 w-4"
-                                />
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-8">
-                    <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mx-auto mb-4">
-                      <IconQrcode size={32} className="text-gray-400 dark:text-gray-600" />
-                    </div>
-                    <h3 className="font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      {scanSelectionMode ? 'No scans in selected delete range' : 'No patrol history'}
-                    </h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      {scanSelectionMode
-                        ? 'Try another delete range.'
-                        : 'Your scan history will appear here'}
-                    </p>
-                  </div>
-                )}
+            {cameraError ? (
+              <div className="flex min-h-[320px] flex-col items-center justify-center rounded-lg bg-[color:var(--bg-muted)] p-8 text-center">
+                <p className="text-sm font-medium">Camera access required</p>
+                <button type="button" onClick={restartScanner} className="ui-btn ui-btn-primary mt-4">
+                  Try again
+                </button>
               </div>
             ) : (
-              // Recent Scans Preview
-              <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-lg p-4 sm:p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-semibold flex items-center gap-2">
-                <IconHistory size={22} className="text-purple-600 dark:text-purple-400" />
-                Recent Scans
-              </h2>
-                  {lastScans.length > 0 && (
-                    <button 
-                      onClick={() => setShowPatrolHistory(true)}
-                      className="text-sm text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1"
-                    >
-                      View All <IconEye size={16} />
-                    </button>
+              <div className="relative">
+                <div
+                  id="qr-reader"
+                  ref={qrRef}
+                  className={`relative w-full overflow-hidden rounded-lg bg-black ${scanState !== 'idle' ? 'opacity-90' : ''}`}
+                  style={{
+                    height: Math.min(450, window.innerWidth - 60),
+                    maxHeight: '450px'
+                  }}
+                >
+                  {scanState !== 'idle' && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-black/80">
+                      <div className="max-w-sm p-8 text-center text-white">
+                        {scanState === 'processing' && (
+                          <>
+                            <span className="ui-spinner ui-spinner-lg mx-auto mb-4 text-[color:var(--accent)]" />
+                            <p className="text-lg font-semibold">Processing</p>
+                            <p className="mt-1 text-sm opacity-75">
+                              {showTick || showCross ? 'Completing scan...' : 'Validating QR code...'}
+                            </p>
+                          </>
+                        )}
+
+                        {showTick && (
+                          <>
+                            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-white">Passed</p>
+                            <p className="text-lg font-semibold">Scan successful</p>
+                            {currentCheckpoint && (
+                              <p className="mt-1 text-sm text-white">{currentCheckpoint.name}</p>
+                            )}
+                            <p className="mt-2 text-xs opacity-75">Next scan in {cooldownTime}s</p>
+                          </>
+                        )}
+
+                        {showCross && (
+                          <>
+                            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-[color:var(--danger)]">Failed</p>
+                            <p className="text-lg font-semibold">Scan failed</p>
+                            <p className="mt-1 text-sm text-white">
+                              {scanState === 'failed' ? 'Please try again' : 'Invalid QR code'}
+                            </p>
+                            <p className="mt-2 text-xs opacity-75">Retry in {cooldownTime}s</p>
+                          </>
+                        )}
+                      </div>
+                    </div>
                   )}
                 </div>
 
-              {lastScans.length > 0 ? (
-                  <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                    {lastScans.slice(0, 2).map((scan) => (
-                    <div
-                      key={scan.id || scan.timestamp}
-                      className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                <div className="mt-3 flex items-center justify-between text-xs text-[color:var(--text-muted)]">
+                  <span className="capitalize">{scanState === 'idle' ? 'Ready to scan' : scanState}</span>
+                  <span>{scanState === 'idle' ? 'Point camera at QR code' : ''}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <button type="button" onClick={restartScanner} className="ui-btn ui-btn-secondary">
+              Restart
+            </button>
+            <button type="button" onClick={() => setShowPatrolHistory(true)} className="ui-btn ui-btn-secondary">
+              History
+            </button>
+            <button
+              type="button"
+              onClick={() => document.getElementById('incident-panel')?.scrollIntoView({ behavior: 'smooth' })}
+              className="ui-btn ui-btn-secondary"
+            >
+              Incident
+            </button>
+            <button type="button" onClick={handleLogout} className="ui-btn ui-btn-secondary">
+              Logout
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {showPatrolHistory ? (
+            <div className="ui-panel p-4">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setShowPatrolHistory(false)} className="rounded-lg p-2 hover:bg-[color:var(--bg-muted)]">
+                    Back
+                  </button>
+                  <h2 className="text-sm font-semibold">Patrol history</h2>
+                </div>
+                {scanSelectionMode ? (
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <select
+                      value={deleteRange}
+                      onChange={(e) => setDeleteRange(e.target.value)}
+                      className="ui-input w-auto py-1 text-xs"
                     >
-                      <div className="flex items-start gap-3">
-                          <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 mt-1 ${
-                            scan.success 
-                              ? 'bg-green-100 dark:bg-green-900/30' 
-                              : 'bg-red-100 dark:bg-red-900/30'
-                          }`}>
-                            {scan.success ? (
-                          <IconCheck size={20} className="text-green-600 dark:text-green-400" />
-                            ) : (
-                              <IconX size={20} className="text-red-600 dark:text-red-400" />
-                            )}
+                      <option value="7d">Last 7 Days</option>
+                      <option value="1m">Last Month</option>
+                      <option value="6m">Last 6 Months</option>
+                      <option value="1y">Last Year</option>
+                    </select>
+                    <button type="button" onClick={exitScanSelection} className="ui-btn ui-btn-secondary px-2 py-1 text-xs">Cancel</button>
+                    <button
+                      type="button"
+                      onClick={deleteSelectedFromRecentScans}
+                      disabled={!selectedScanKeys.length || deletingScans}
+                      className="ui-btn ui-btn-danger px-2 py-1 text-xs disabled:opacity-50"
+                    >
+                      Delete ({selectedScanKeys.length})
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setScanSelectionMode(true)}
+                    disabled={!lastScans.length}
+                    className="ui-btn ui-btn-secondary px-2 py-1 text-xs disabled:opacity-50"
+                  >
+                    Select
+                  </button>
+                )}
+              </div>
+
+              {displayedHistoryScans.length > 0 ? (
+                <div className="max-h-[600px] space-y-2 overflow-y-auto">
+                  {displayedHistoryScans.map((scan) => (
+                    <div
+                      key={scan.scanKey || scan.id || scan.timestamp}
+                      className="rounded-lg border border-[color:var(--border)] bg-[color:var(--bg-muted)] p-3"
+                      onTouchStart={() => startScanLongPress(scan.scanKey)}
+                      onTouchEnd={endScanLongPress}
+                      onTouchCancel={endScanLongPress}
+                      onMouseDown={() => startScanLongPress(scan.scanKey)}
+                      onMouseUp={endScanLongPress}
+                      onMouseLeave={endScanLongPress}
+                      onClick={() => {
+                        if (scanSelectionMode) toggleScanSelection(scan.scanKey)
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-medium">{scan.name || scan.checkpointName || 'Unknown Checkpoint'}</p>
+                          <p className="mt-1 text-xs text-[color:var(--text-muted)]">{formatDateWithLabel(scan.timestamp)}</p>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-gray-900 dark:text-white truncate">
-                              {scan.name || scan.checkpointName || 'Unknown Checkpoint'}
-                          </p>
-                          <div className="flex items-center gap-3 mt-2">
-                            <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
-                              <IconClock size={14} />
-                                <span>{formatDateWithLabel(scan.timestamp)}</span>
-                            </div>
-                              <span className={`text-xs px-2 py-1 rounded-full ${
-                                scan.success 
-                                  ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' 
-                                  : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                              }`}>
-                                {scan.success ? 'Passed' : 'Failed'}
-                              </span>
-                          </div>
+                        <div className="flex items-center gap-2">
+                          {scanSelectionMode && (
+                            <input
+                              type="checkbox"
+                              checked={selectedScanKeys.includes(scan.scanKey)}
+                              onChange={() => toggleScanSelection(scan.scanKey)}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          )}
+                          <StatusBadge>{scan.success ? 'Passed' : 'Failed'}</StatusBadge>
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-8">
-                  <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mx-auto mb-4">
-                    <IconQrcode size={32} className="text-gray-400 dark:text-gray-600" />
-                  </div>
-                  <h3 className="font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    No scans yet
-                  </h3>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
-                    Start scanning checkpoint QR codes
-                  </p>
-                  </div>
-                )}
-                </div>
+                <p className="py-8 text-center text-sm text-[color:var(--text-muted)]">
+                  {scanSelectionMode ? 'No scans in selected delete range.' : 'No patrol history yet.'}
+                </p>
               )}
-          </div>
-
-            {/* Incident reporting card */}
-            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-4 space-y-3">
-              <h3 className="font-medium mb-1 flex items-center gap-2">
-                <IconAlertCircle size={18} className="text-blue-600 dark:text-blue-400" />
-                Report Incident
-              </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">
-                Select a checkpoint, describe what happened, and attach one or more photos.
-              </p>
-              <form onSubmit={handleSubmitIncident} className="space-y-3">
-                <div className="space-y-1">
-                  <label className="text-xs text-gray-600 dark:text-gray-300">
-                    Checkpoint
-                  </label>
-                  <select
-                    value={incidentCheckpointId}
-                    onChange={e => setIncidentCheckpointId(e.target.value)}
-                    className="w-full rounded-lg bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3 py-2 text-xs focus:outline-none focus:border-[color:var(--accent)]"
-                  >
-                    <option value="">Select checkpoint…</option>
-                    {loadingCheckpoints && <option>Loading…</option>}
-                    {availableCheckpoints.map(cp => (
-                      <option key={cp.id} value={cp.id}>
-                        {cp.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs text-gray-600 dark:text-gray-300">
-                    Description
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={incidentComment}
-                    onChange={e => setIncidentComment(e.target.value)}
-                    className="w-full rounded-lg bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3 py-2 text-xs focus:outline-none focus:border-[color:var(--accent)] resize-none"
-                    placeholder="Describe the incident…"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs text-gray-600 dark:text-gray-300">
-                    Photos (optional)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => incidentCameraInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800"
-                    >
-                      <IconCamera size={14} />
-                      Take Photo
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => incidentLibraryInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800"
-                    >
-                      Choose Images
-                    </button>
-                  </div>
-                  <input
-                    ref={incidentCameraInputRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handleIncidentImagesChange}
-                    className="hidden"
-                  />
-                  <input
-                    ref={incidentLibraryInputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={handleIncidentImagesChange}
-                    className="hidden"
-                  />
-                  {incidentImages.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {incidentImages.map((src, idx) => (
-                        <div
-                          key={idx}
-                          className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800"
-                        >
-                          <img
-                            src={src}
-                            alt={`Incident preview ${idx + 1}`}
-                            className="h-full w-full object-cover"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removeIncidentImage(idx)}
-                            className="absolute -top-1 -right-1 rounded-full p-0.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200"
-                            aria-label={`Remove photo ${idx + 1}`}
-                          >
-                            <IconX size={12} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={incidentSubmitting}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[color:var(--accent)] hover:bg-[color:var(--accent-strong)] text-white text-xs font-medium disabled:opacity-60"
-                >
-                  {incidentSubmitting ? 'Submitting…' : 'Submit Incident'}
-                </button>
-              </form>
             </div>
-
-            {/* Quick Stats */}
-            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-4">
-              <h3 className="font-medium mb-3">Today's Stats</h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Status</span>
-                  <span className={`text-sm font-semibold capitalize ${
-                    scanState === 'idle' ? 'text-green-600 dark:text-green-400' :
-                    scanState === 'processing' ? 'text-yellow-600 dark:text-yellow-400' :
-                    'text-blue-600 dark:text-blue-400'
-                  }`}>
-                    {scanState}
-                  </span>
-                </div>
-                {cooldownTime > 0 && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600 dark:text-gray-400">Cooldown</span>
-                    <span className="font-semibold text-blue-600 dark:text-blue-400">
-                      {cooldownTime}s
-                    </span>
-                  </div>
+          ) : (
+            <div className="ui-panel p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Recent scans</h2>
+                {lastScans.length > 0 && (
+                  <button type="button" onClick={() => setShowPatrolHistory(true)} className="text-xs font-medium text-[color:var(--accent)]">
+                    View all
+                  </button>
                 )}
               </div>
+              {lastScans.length > 0 ? (
+                <div className="space-y-2">
+                  {lastScans.slice(0, 3).map((scan) => (
+                    <div key={scan.id || scan.timestamp} className="rounded-lg border border-[color:var(--border)] bg-[color:var(--bg-muted)] p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-medium">{scan.name || scan.checkpointName || 'Unknown Checkpoint'}</p>
+                        <StatusBadge>{scan.success ? 'Passed' : 'Failed'}</StatusBadge>
+                      </div>
+                      <p className="mt-1 text-xs text-[color:var(--text-muted)]">{formatDateWithLabel(scan.timestamp)}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="py-6 text-center text-sm text-[color:var(--text-muted)]">Start scanning checkpoint QR codes.</p>
+              )}
             </div>
+          )}
+
+          <div id="incident-panel" className="ui-panel p-4">
+            <h3 className="text-sm font-semibold">Report incident</h3>
+            <p className="mt-1 text-xs text-[color:var(--text-muted)]">
+              Select a checkpoint, describe what happened, and attach photos.
+            </p>
+            <form onSubmit={handleSubmitIncident} className="mt-3 space-y-3">
+              <select
+                value={incidentCheckpointId}
+                onChange={e => setIncidentCheckpointId(e.target.value)}
+                className="ui-input text-sm"
+              >
+                <option value="">Select checkpoint…</option>
+                {loadingCheckpoints && <option>Loading…</option>}
+                {availableCheckpoints.map(cp => (
+                  <option key={cp.id} value={cp.id}>{cp.name}</option>
+                ))}
+              </select>
+              <textarea
+                rows={3}
+                value={incidentComment}
+                onChange={e => setIncidentComment(e.target.value)}
+                className="ui-input resize-none text-sm"
+                placeholder="Describe the incident…"
+              />
+              <div className="flex gap-2">
+                <button type="button" onClick={() => incidentCameraInputRef.current?.click()} className="ui-btn ui-btn-secondary text-xs">
+                  Take photo
+                </button>
+                <button type="button" onClick={() => incidentLibraryInputRef.current?.click()} className="ui-btn ui-btn-secondary text-xs">
+                  Choose images
+                </button>
+              </div>
+              <input ref={incidentCameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleIncidentImagesChange} className="hidden" />
+              <input ref={incidentLibraryInputRef} type="file" accept="image/*" multiple onChange={handleIncidentImagesChange} className="hidden" />
+              {incidentImages.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {incidentImages.map((src, idx) => (
+                    <div key={idx} className="relative h-16 w-16 overflow-hidden rounded-lg border border-[color:var(--border)]">
+                      <img src={src} alt={`Incident preview ${idx + 1}`} className="h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => removeIncidentImage(idx)}
+                        className="absolute right-1 top-1 rounded bg-black/70 p-0.5 text-white"
+                        aria-label={`Remove photo ${idx + 1}`}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <button type="submit" disabled={incidentSubmitting} className="ui-btn ui-btn-primary w-full disabled:opacity-60">
+                {incidentSubmitting ? 'Submitting…' : 'Submit incident'}
+              </button>
+            </form>
           </div>
         </div>
+      </div>
     </div>
   )
 }

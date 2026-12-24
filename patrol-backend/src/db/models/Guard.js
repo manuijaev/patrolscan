@@ -15,6 +15,11 @@ const Guard = sequelize.define('Guard', {
     type: DataTypes.STRING,
     allowNull: false
   },
+  pinPlaintext: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    field: 'pin_plaintext'
+  },
   role: {
     type: DataTypes.STRING,
     defaultValue: 'guard'
@@ -34,6 +39,16 @@ const Guard = sequelize.define('Guard', {
   checkpointResetDates: {
     type: DataTypes.JSONB,
     defaultValue: {}
+  },
+  pinResetToken: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    defaultValue: null
+  },
+  pinResetTokenExpiry: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    defaultValue: null
   }
 }, {
   tableName: 'guards',

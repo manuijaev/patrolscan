@@ -1,19 +1,9 @@
 import { useEffect, useState } from 'react'
-import {
-  IconPlus,
-  IconEdit,
-  IconTrash,
-  IconX,
-  IconCheck,
-  IconUser,
-  IconShield,
-  IconLock,
-  IconShieldCheck,
-  IconShieldOff
-} from '@tabler/icons-react'
 import { toast } from 'react-hot-toast'
 import api from '../api/axios'
 import { getToken, getUser } from '../auth/authStore'
+import PageHeader from '../components/ui/PageHeader'
+import { TableSkeleton } from '../components/ui/LoadingSkeleton'
 
 const ADMIN_ROLE_OPTIONS = [
   { value: 'supervisor', label: 'Supervisor' },
@@ -124,46 +114,39 @@ function SupervisorGuardManager() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-semibold">Guards</h2>
-          <p className="text-sm text-[color:var(--text-muted)]">
-            Manage guard access, PINs, and assignments.
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader
+        title="Guards"
+        subtitle="Manage guard access and PINs"
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4 sm:gap-6">
         {/* Create Form */}
         <form
           onSubmit={handleCreate}
-          className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 space-y-4 shadow-[var(--shadow)]"
+          className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-4 sm:p-6 space-y-4 h-fit"
         >
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <IconPlus size={18} />
-            Register Guard
-          </h3>
+          <h3 className="text-base sm:text-lg font-semibold">Register Guard</h3>
 
           <div className="space-y-2">
             <label className="text-sm text-[color:var(--text-muted)]">Name</label>
             <input
               value={name}
               onChange={e => setName(e.target.value)}
-              className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
-                focus:outline-none focus:border-[color:var(--accent)]"
+              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
               placeholder="Guard name"
             />
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm text-[color:var(--text-muted)]">PIN (4 digits)</label>
+            <label className="text-sm text-[color:var(--text-muted)]">PIN</label>
             <input
               value={pin}
               onChange={e => setPin(e.target.value.replace(/\D/g, ''))}
               maxLength={4}
               inputMode="numeric"
-              className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                 focus:outline-none focus:border-[color:var(--accent)] text-lg tracking-widest"
               placeholder="1234"
             />
@@ -171,18 +154,18 @@ function SupervisorGuardManager() {
 
           <button
             disabled={loading || pin.length !== 4 || !name.trim()}
-            className="w-full py-2 rounded-xl bg-[color:var(--accent)]
-              hover:bg-[color:var(--accent-strong)] transition font-semibold disabled:opacity-60 flex items-center justify-center gap-2"
+            className="w-full py-2 rounded bg-[color:var(--accent)]
+              hover:bg-[color:var(--accent-strong)] transition font-semibold disabled:opacity-60"
           >
             {loading ? 'Creating...' : 'Create Guard'}
           </button>
         </form>
 
         {/* Guards List */}
-        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 shadow-[var(--shadow)]">
+        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-4 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <span className="text-sm text-[color:var(--text-muted)]">
-              {guards.length} total
+              {guards.length} guard{guards.length !== 1 ? 's' : ''}
             </span>
           </div>
 
@@ -190,77 +173,75 @@ function SupervisorGuardManager() {
             {guards.map(guard => (
               <div
                 key={guard.id}
-                className="rounded-xl border border-[color:var(--border)]
+                className="rounded border border-[color:var(--border)]
                   bg-[color:var(--bg-muted)] overflow-hidden"
               >
                 {editingId === guard.id ? (
                   // Edit Mode
-                  <div className="p-4 space-y-3">
+                  <div className="p-3 sm:p-4 space-y-3">
                     <div className="space-y-1">
                       <label className="text-xs text-[color:var(--text-muted)]">Name</label>
                       <input
                         value={editName}
                         onChange={e => setEditName(e.target.value)}
-                        className="w-full rounded-lg bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
-                          focus:outline-none focus:border-[color:var(--accent)]"
+                        className="w-full rounded bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
+                          focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs text-[color:var(--text-muted)]">New PIN (optional)</label>
+                      <label className="text-xs text-[color:var(--text-muted)]">New PIN</label>
                       <input
                         value={editPin}
                         onChange={e => setEditPin(e.target.value.replace(/\D/g, ''))}
                         maxLength={4}
                         inputMode="numeric"
-                        className="w-full rounded-lg bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
+                        className="w-full rounded bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
                           focus:outline-none focus:border-[color:var(--accent)] text-lg tracking-widest"
-                        placeholder="Leave empty to keep current"
+                        placeholder="Optional"
                       />
                     </div>
                     <div className="flex gap-2">
                       <button
                         onClick={() => saveEdit(guard.id)}
                         disabled={!editName.trim() || loading}
-                        className="flex-1 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 transition font-medium disabled:opacity-50 flex items-center justify-center gap-1"
+                        className="flex-1 py-2 rounded bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50"
                       >
-                        <IconCheck size={16} />
                         Save
                       </button>
                       <button
                         onClick={cancelEdit}
-                        className="flex-1 py-2 rounded-lg bg-[color:var(--border)] hover:bg-gray-400 transition font-medium flex items-center justify-center gap-1"
+                        className="flex-1 py-2 rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition font-medium"
                       >
-                        <IconX size={16} />
                         Cancel
                       </button>
                     </div>
                   </div>
                 ) : (
                   // View Mode
-                  <div className="flex items-center justify-between p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-[color:var(--accent-soft)] flex items-center justify-center">
-                        <IconUser size={20} className="text-[color:var(--accent)]" />
+                  <div className="flex items-center justify-between p-3 sm:p-4 gap-2 sm:gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                      <div className="ui-initials shrink-0">
+                        {(guard.name || 'G').slice(0, 2).toUpperCase()}
                       </div>
-                      <div>
-                        <p className="font-medium">{guard.name}</p>
-                        <p className="text-xs text-[color:var(--text-muted)]">ID {guard.id}</p>
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm sm:text-base truncate">{guard.name}</p>
+                        <p className="text-xs text-[color:var(--text-muted)]">
+                          PIN: <span className="font-mono font-semibold text-[color:var(--accent)]">{guard.pin || '****'}</span>
+                        </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         onClick={() => startEdit(guard)}
-                        className="p-2 rounded-lg hover:bg-[color:var(--panel)] transition text-[color:var(--text-muted)] hover:text-[color:var(--accent)]"
-                        title="Edit guard"
+                        className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm rounded hover:bg-[color:var(--panel)] transition text-[color:var(--text-muted)] hover:text-[color:var(--accent)]"
                       >
-                        <IconEdit size={18} />
+                        Edit
                       </button>
                       <button
                         onClick={() => deleteGuard(guard.id)}
-                        className="p-2 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/20 transition text-[color:var(--text-muted)] hover:text-red-600"
-                        title="Delete guard"
+                        className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm rounded hover:bg-[color:var(--danger-soft)] transition text-[color:var(--text-muted)] hover:text-[color:var(--danger)]"
                       >
-                        <IconTrash size={18} />
+                        Delete
                       </button>
                     </div>
                   </div>
@@ -268,9 +249,8 @@ function SupervisorGuardManager() {
               </div>
             ))}
             {!guards.length && (
-              <div className="text-center py-8 text-[color:var(--text-muted)]">
-                <IconUser size={48} className="mx-auto mb-2 opacity-50" />
-                <p>No guards yet. Create one to get started.</p>
+              <div className="text-center py-8 text-[color:var(--text-muted)] text-sm">
+                <p>No guards yet</p>
               </div>
             )}
           </div>
@@ -286,53 +266,59 @@ function AdminTeamManager() {
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [role, setRole] = useState('supervisor')
   const [editingId, setEditingId] = useState(null)
   const [editEmail, setEditEmail] = useState('')
   const [editRole, setEditRole] = useState('admin')
   const [editActive, setEditActive] = useState(true)
-  const [editPassword, setEditPassword] = useState('')
   const [processingId, setProcessingId] = useState(null)
+  
+  const currentUser = getUser()
+  const isSuperAdmin = currentUser?.role === 'super-admin'
+  const isAdmin = currentUser?.role === 'admin'
 
-  useEffect(() => {
-    loadAdmins()
-  }, [])
+  useEffect(() => { loadAdmins() }, [])
 
   async function loadAdmins() {
     setLoading(true)
     try {
       const res = await api.get('/admins')
       setAdmins(Array.isArray(res.data) ? res.data : [])
-    } catch (err) {
-      console.error('Failed to load admins', err)
-      toast.error('Unable to load admins at the moment.')
+    } catch {
+      toast.error('Unable to load staff accounts.')
     } finally {
       setLoading(false)
     }
   }
 
-  async function handleCreate(e) {
+  // Send invite — no password required
+  async function handleInvite(e) {
     e.preventDefault()
-    if (!email.trim() || !password) return
-
+    if (!email.trim()) return
     setCreating(true)
     try {
-      await api.post('/admins', {
-        email: email.trim(),
-        password,
-        role,
-      })
+      await api.post('/admins', { email: email.trim(), role })
       setEmail('')
-      setPassword('')
       setRole('supervisor')
-      toast.success('Admin account created')
+      toast.success(`Invite sent to ${email.trim()}`)
       await loadAdmins()
     } catch (err) {
-      console.error('Failed to create admin', err)
-      toast.error(err.response?.data?.message || 'Unable to create admin')
+      toast.error(err.response?.data?.message || 'Unable to send invite')
     } finally {
       setCreating(false)
+    }
+  }
+
+  // Resend invite to a pending account
+  async function handleResendInvite(admin) {
+    setProcessingId(admin.id)
+    try {
+      await api.post('/admins', { email: admin.email, role: admin.role })
+      toast.success(`Invite resent to ${admin.email}`)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to resend invite')
+    } finally {
+      setProcessingId(null)
     }
   }
 
@@ -341,14 +327,12 @@ function AdminTeamManager() {
     setEditEmail(admin.email)
     setEditRole(admin.role)
     setEditActive(admin.isActive)
-    setEditPassword('')
   }
 
   function cancelEdit() {
     setEditingId(null)
     setEditEmail('')
     setEditRole('admin')
-    setEditPassword('')
     setEditActive(true)
   }
 
@@ -360,14 +344,12 @@ function AdminTeamManager() {
         email: editEmail.trim(),
         role: editRole,
         isActive: editActive,
-        password: editPassword || undefined,
       })
-      toast.success('Admin updated')
+      toast.success('Account updated')
       cancelEdit()
       await loadAdmins()
     } catch (err) {
-      console.error('Failed to update admin', err)
-      toast.error(err.response?.data?.message || 'Unable to update admin')
+      toast.error(err.response?.data?.message || 'Unable to update account')
     } finally {
       setProcessingId(null)
     }
@@ -378,222 +360,237 @@ function AdminTeamManager() {
     setProcessingId(admin.id)
     try {
       await api.put(`/admins/${admin.id}`, { isActive: !admin.isActive })
-      toast.success(admin.isActive ? 'Admin deactivated' : 'Admin reactivated')
+      toast.success(admin.isActive ? 'Account deactivated' : 'Account reactivated')
       await loadAdmins()
-    } catch (err) {
-      console.error('Failed to toggle admin', err)
-      toast.error('Unable to update admin status')
+    } catch {
+      toast.error('Unable to update account status')
     } finally {
       setProcessingId(null)
     }
   }
 
   async function handleDelete(adminId) {
-    if (!confirm('Remove this admin permanently?')) return
+    if (!confirm('Remove this account permanently?')) return
     setProcessingId(adminId)
     try {
       await api.delete(`/admins/${adminId}`)
-      toast.success('Admin removed')
+      toast.success('Account removed')
       await loadAdmins()
     } catch (err) {
-      console.error('Failed to delete admin', err)
-      toast.error(err.response?.data?.message || 'Unable to delete admin')
+      toast.error(err.response?.data?.message || 'Unable to remove account')
     } finally {
       setProcessingId(null)
     }
   }
 
+  const pendingCount = admins.filter(a => !a.inviteAccepted && a.role !== 'super-admin').length
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-semibold">Admin & Supervisor Accounts</h2>
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader
+        title="Staff"
+        subtitle="Invite admins and supervisors"
+        actions={
           <p className="text-sm text-[color:var(--text-muted)]">
-            Create admins or supervisors and keep the super admin protected.
+            {loading ? 'Loading…' : `${admins.length} account${admins.length !== 1 ? 's' : ''}${pendingCount ? ` · ${pendingCount} pending` : ''}`}
           </p>
-        </div>
-        <p className="text-sm text-[color:var(--text-muted)]">
-          {loading ? 'Loading accounts…' : `${admins.length} admins total`}
-        </p>
-      </div>
+        }
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4 sm:gap-6">
+
+        {/* Invite form */}
         <form
-          onSubmit={handleCreate}
-          className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 space-y-4 shadow-[var(--shadow)]"
+          onSubmit={handleInvite}
+          className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-4 sm:p-6 space-y-4 h-fit"
         >
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <IconShield size={18} />
-            Create Administrator
-          </h3>
+          <h3 className="text-base sm:text-lg font-semibold">Invite Staff</h3>
 
-          <div className="space-y-2">
-            <label className="text-sm text-[color:var(--text-muted)]">Email</label>
+          <div className="space-y-1.5">
+            <label className="text-sm text-[color:var(--text-muted)]">
+              Email
+            </label>
             <input
+              type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
-                focus:outline-none focus:border-[color:var(--accent)]"
-              placeholder="admin@patrolscan.com"
+              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
+              placeholder="colleague@company.com"
+              required
             />
           </div>
 
-          <div className="space-y-2">
-            <label className="text-sm text-[color:var(--text-muted)]">Password</label>
-            <div className="relative">
-              <input
-                type="password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
-                  focus:outline-none focus:border-[color:var(--accent)]"
-                placeholder="Secure password"
-              />
-              <IconLock className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)]" size={18} />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm text-[color:var(--text-muted)]">Role</label>
+          <div className="space-y-1.5">
+            <label className="text-sm text-[color:var(--text-muted)]">
+              Role
+            </label>
             <select
               value={role}
               onChange={e => setRole(e.target.value)}
-              className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
-                focus:outline-none focus:border-[color:var(--accent)]"
+              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
             >
-              {ADMIN_ROLE_OPTIONS.map(option => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
+              {ADMIN_ROLE_OPTIONS.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
           </div>
 
           <button
-            disabled={creating || !email.trim() || !password}
-            className="w-full py-2 rounded-xl bg-[color:var(--accent)]
-              hover:bg-[color:var(--accent-strong)] transition font-semibold disabled:opacity-60 flex items-center justify-center gap-2"
+            type="submit"
+            disabled={creating || !email.trim()}
+            className="w-full py-2 rounded bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent-strong)] transition font-semibold disabled:opacity-50"
           >
-            {creating ? 'Creating…' : 'Create Admin'}
+            {creating ? 'Sending...' : 'Send Invite'}
           </button>
         </form>
 
-        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 shadow-[var(--shadow)] space-y-3">
+        {/* Account list */}
+        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-4 sm:p-6 space-y-3">
           {loading ? (
-            <p className="text-sm text-[color:var(--text-muted)]">Fetching admin accounts…</p>
+            <TableSkeleton rows={4} />
           ) : admins.length === 0 ? (
-            <div className="text-center text-[color:var(--text-muted)]">
-              <IconShieldCheck size={36} className="mx-auto mb-2" />
-              <p>No additional admins yet.</p>
-            </div>
+            <p className="text-center text-sm text-[color:var(--text-muted)] py-6">
+              No staff accounts yet
+            </p>
           ) : (
             admins.map(admin => {
-              const isSuper = admin.role === 'super-admin'
+              const isOwner = admin.role === 'super-admin'
+              const isPending = !admin.inviteAccepted && !isOwner
+              const isBusy = processingId === admin.id
+              const isSelf = admin.id === currentUser?.id
+              const isTargetAdmin = admin.role === 'admin'
+              
+              // Permission checks
+              const canEdit = !isOwner && !isSelf && (
+                isSuperAdmin ||
+                (isAdmin && !isTargetAdmin)
+              )
+              
+              const canRemove = !isOwner && !isSelf && (
+                isSuperAdmin ||
+                (isAdmin && !isTargetAdmin)
+              )
+
               return (
                 <div
                   key={admin.id}
-                  className="rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-muted)] overflow-hidden"
+                  className="border border-[color:var(--border)] bg-[color:var(--bg-muted)] overflow-hidden"
                 >
                   {editingId === admin.id ? (
-                    <div className="p-4 space-y-3">
-                      <div className="space-y-1">
+                    <div className="p-3 sm:p-4 space-y-3">
+                      <div className="space-y-1.5">
                         <label className="text-xs text-[color:var(--text-muted)]">Email</label>
                         <input
                           value={editEmail}
                           onChange={e => setEditEmail(e.target.value)}
-                          className="w-full rounded-lg bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
-                            focus:outline-none focus:border-[color:var(--accent)]"
+                          className="w-full rounded bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
+                            focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
                         />
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <label className="text-xs text-[color:var(--text-muted)]">Role</label>
                         <select
                           value={editRole}
                           onChange={e => setEditRole(e.target.value)}
-                          className="w-full rounded-lg bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
-                            focus:outline-none focus:border-[color:var(--accent)]"
-                          disabled={isSuper}
+                          className="w-full rounded bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
+                            focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
+                          disabled={isOwner}
                         >
-                          {ADMIN_ROLE_OPTIONS.map(option => (
-                            <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
+                          {ADMIN_ROLE_OPTIONS.map(opt => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
                           ))}
                         </select>
                       </div>
-                      <div className="space-y-1">
-                        <label className="text-xs text-[color:var(--text-muted)]">New Password (optional)</label>
-                        <input
-                          type="password"
-                          value={editPassword}
-                          onChange={e => setEditPassword(e.target.value)}
-                          className="w-full rounded-lg bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
-                            focus:outline-none focus:border-[color:var(--accent)]"
-                          placeholder="Leave blank to keep current"
-                        />
-                      </div>
-                      <div className="flex items-center gap-3 text-sm">
+                      <label className="flex items-center gap-2 cursor-pointer text-sm">
                         <input
                           type="checkbox"
                           checked={editActive}
-                          disabled={isSuper}
+                          disabled={isOwner}
                           onChange={e => setEditActive(e.target.checked)}
-                          className="h-4 w-4 rounded border-[color:var(--border)] dark:border-gray-600"
+                          className="h-4 w-4"
                         />
-                        <span className="text-sm">Account active</span>
-                      </div>
+                        Active
+                      </label>
                       <div className="flex gap-2">
                         <button
                           onClick={() => handleUpdate(admin.id)}
-                          disabled={processingId === admin.id || !editEmail.trim()}
-                          className="flex-1 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 transition font-medium disabled:opacity-50 flex items-center justify-center gap-1"
+                          disabled={isBusy || !editEmail.trim()}
+                          className="flex-1 py-2 rounded bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50"
                         >
-                          <IconCheck size={16} />
                           Save
                         </button>
-                        <button
-                          onClick={cancelEdit}
-                          className="flex-1 py-2 rounded-lg bg-[color:var(--border)] hover:bg-gray-400 transition font-medium flex items-center justify-center gap-1"
-                        >
-                          <IconX size={16} />
+                        <button onClick={cancelEdit} className="flex-1 py-2 rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition font-medium">
                           Cancel
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-between p-4">
-                      <div>
-                        <p className="font-medium">{admin.email}</p>
-                        <p className="text-xs text-[color:var(--text-muted)]">{admin.role.replace('-', ' ')}</p>
-                        <p className={`text-xs mt-1 ${admin.isActive ? 'text-green-600' : 'text-red-500'}`}>
-                          {admin.isActive ? 'Active' : 'Disabled'} {isSuper ? '· Super admin' : ''}
+                    <div className="flex items-center justify-between p-3 sm:p-4 gap-2 sm:gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-medium text-sm truncate">{admin.email}</p>
+                          {isOwner && (
+                            <span className="inline-flex items-center border border-[color:var(--accent)] bg-[color:var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[color:var(--accent)]">
+                              Super Admin
+                            </span>
+                          )}
+                          {isPending && !isOwner && (
+                            <span className="inline-flex items-center border border-[color:var(--border)] bg-[color:var(--warning-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[color:var(--warning)]">
+                              Pending
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[color:var(--text-muted)] mt-0.5 capitalize">
+                          {admin.role.replace('-', ' ')}
+                          {!admin.isActive && !isPending && (
+                            <span className="ml-2 text-[color:var(--danger)]">· Disabled</span>
+                          )}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => handleToggleActive(admin)}
-                          className="p-2 rounded-lg hover:bg-[color:var(--panel)] transition text-[color:var(--text-muted)]"
-                          title={admin.isActive ? 'Deactivate account' : 'Reactivate account'}
-                          disabled={admin.role === 'super-admin' || processingId === admin.id}
-                        >
-                          {admin.isActive ? <IconShieldCheck size={18} /> : <IconShieldOff size={18} />}
-                        </button>
-                        <button
-                          onClick={() => startEdit(admin)}
-                          className="p-2 rounded-lg hover:bg-[color:var(--panel)] transition text-[color:var(--text-muted)]"
-                          title="Edit admin"
-                          disabled={admin.role === 'super-admin'}
-                        >
-                          <IconEdit size={18} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(admin.id)}
-                          className="p-2 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/20 transition text-[color:var(--text-muted)] hover:text-red-600"
-                          title="Delete admin"
-                          disabled={admin.role === 'super-admin'}
-                        >
-                          <IconTrash size={18} />
-                        </button>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {!isOwner && (
+                          <>
+                            {isPending && canEdit && (
+                              <button
+                                onClick={() => handleResendInvite(admin)}
+                                disabled={isBusy}
+                                className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition disabled:opacity-50"
+                              >
+                                Resend
+                              </button>
+                            )}
+                            {!isPending && canEdit && (
+                              <button
+                                onClick={() => handleToggleActive(admin)}
+                                disabled={isBusy}
+                                className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition disabled:opacity-50"
+                              >
+                                {admin.isActive ? 'Disable' : 'Enable'}
+                              </button>
+                            )}
+                            {canEdit && (
+                              <button
+                                onClick={() => startEdit(admin)}
+                                disabled={isBusy}
+                                className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition disabled:opacity-50"
+                              >
+                                Edit
+                              </button>
+                            )}
+                            {canRemove && (
+                              <button
+                                onClick={() => handleDelete(admin.id)}
+                                disabled={isBusy}
+                                className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] text-[color:var(--danger)] hover:bg-[color:var(--danger-soft)] transition disabled:opacity-50"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </>
+                        )}
                       </div>
                     </div>
                   )}

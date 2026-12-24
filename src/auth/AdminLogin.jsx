@@ -1,14 +1,4 @@
 import { useState, useEffect } from 'react'
-import {
-  IconMail,
-  IconLock,
-  IconEye,
-  IconEyeOff,
-  IconAlertCircle,
-  IconLoader2,
-  IconShield,
-  IconCheck,
-} from '@tabler/icons-react'
 import api from '../api/axios'
 import { useNavigate } from 'react-router-dom'
 import { saveAuth } from './authStore'
@@ -23,20 +13,7 @@ export default function AdminLogin() {
   const [rememberMe, setRememberMe] = useState(false)
   const [error, setError] = useState('')
   const [isSuccess, setIsSuccess] = useState(false)
-  const [switchClass, setSwitchClass] = useState('')
-  const [entryClass, setEntryClass] = useState('')
 
-  useEffect(() => {
-    const direction = sessionStorage.getItem('login_flip_in')
-    if (direction === 'left' || direction === 'right') {
-      setEntryClass(`login-flip-in-${direction}`)
-      sessionStorage.removeItem('login_flip_in')
-      const timer = setTimeout(() => setEntryClass(''), 650)
-      return () => clearTimeout(timer)
-    }
-  }, [])
-
-  // Handle keyboard submission
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Enter' && email && password && !loading) {
@@ -49,20 +26,43 @@ export default function AdminLogin() {
 
   async function handleSubmit(e) {
     e?.preventDefault()
-    if (loading) return
-    
+    if (loading || isSuccess) return
+
     setError('')
+    setIsSuccess(false)
     setLoading(true)
 
     try {
       const normalizedEmail = email.trim().toLowerCase()
+      console.log('Attempting login with:', normalizedEmail)
+      
       const res = await api.post('/auth/admin/login', { email: normalizedEmail, password })
-      const userRole = res.data.role || 'admin'
-      saveAuth(res.data.token, { role: userRole }, rememberMe)
+      
+      console.log('Login response:', res.data)
+      console.log('Has token?', !!res.data.token)
+      console.log('Has user?', !!res.data.user)
+      
+      if (!res.data.user) {
+        console.error('ERROR: Response has no user object!')
+        setError('Server error: Invalid response format')
+        setPassword('')
+        setLoading(false)
+        return
+      }
+      
+      // Save complete user object from backend
+      saveAuth(res.data.token, res.data.user, rememberMe)
+      
+      setError('') // Clear any lingering errors
       setIsSuccess(true)
-      const nextRoute = userRole === 'supervisor' ? '/supervisor-dashboard' : '/dashboard'
-      setTimeout(() => navigate(nextRoute), 600)
+      const nextRoute = res.data.user.role === 'supervisor' ? '/supervisor-dashboard' : '/dashboard'
+      console.log('Redirecting to:', nextRoute)
+      setTimeout(() => navigate(nextRoute), 400)
     } catch (err) {
+      console.error('Login error:', err)
+      console.error('Response data:', err.response?.data)
+      console.error('Status:', err.response?.status)
+      setIsSuccess(false)
       setError(err.response?.data?.message || 'Invalid email or password')
       setPassword('')
     } finally {
@@ -70,81 +70,54 @@ export default function AdminLogin() {
     }
   }
 
-  function switchToGuardLogin() {
-    if (loading || isSuccess || switchClass) return
-    setSwitchClass('login-flip-out-left')
-    sessionStorage.setItem('login_flip_in', 'left')
-    setTimeout(() => navigate('/guard-login'), 420)
-  }
-
-  function switchToAdminRegister() {
-    if (loading || isSuccess || switchClass) return
-    setSwitchClass('login-flip-out-left')
-    sessionStorage.setItem('login_flip_in', 'left')
-    setTimeout(() => navigate('/admin-register'), 420)
-  }
-
   return (
     <LoginLayout
-      title="Admin Portal"
-      subtitle="Secure access for administrators"
-      icon={<IconShield size={24} />}
-      transitionClass={`${entryClass} ${switchClass}`.trim()}
+      role="admin"
+      title="Admin sign in"
+      subtitle="Use an administrator or supervisor account to open the command center."
       footer={
-        <div className="space-y-2">
-          <p>Need access? Register a new admin account</p>
+        <div className="flex flex-col items-center gap-3">
           <button
             type="button"
-            onClick={switchToAdminRegister}
-            className="text-sm text-[color:var(--accent)] hover:text-[color:var(--accent-strong)] hover:underline transition"
-            disabled={!!switchClass}
+            onClick={() => navigate('/forgot-password')}
+            className="text-sm font-medium text-[color:var(--accent)] hover:text-[color:var(--accent-strong)]"
           >
-            Create Admin Account
+            Forgot password?
           </button>
           <button
             type="button"
-            onClick={switchToGuardLogin}
-            className="text-sm text-[color:var(--accent)] hover:text-[color:var(--accent-strong)] hover:underline transition"
-            disabled={!!switchClass}
+            onClick={() => navigate('/admin-register')}
+            className="text-sm font-medium text-[color:var(--text-muted)] hover:text-[color:var(--text)]"
           >
-            Switch to Guard Login
+            Create an admin account
           </button>
         </div>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4 login-form">
-        {error && (
-          <div className="login-alert login-alert-error flex items-center gap-2 px-4 py-3 rounded-lg bg-red-50 dark:bg-red-900/20 
-            border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm">
-            <IconAlertCircle size={16} />
-            <span>{error}</span>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && !isSuccess && (
+          <div className="login-alert border border-[color:var(--danger)] bg-[color:var(--danger-soft)] px-3 py-2.5 text-sm text-[color:var(--danger)]">
+            {error}
           </div>
         )}
 
         {isSuccess && (
-          <div className="login-alert login-alert-success flex items-center gap-2 px-4 py-3 rounded-lg bg-green-50 dark:bg-green-900/20 
-            border border-green-200 dark:border-green-800 text-green-600 dark:text-green-400 text-sm">
-            <IconCheck size={16} />
-            <span>Login successful. Redirecting...</span>
+          <div className="login-alert border border-[color:var(--border)] bg-[color:var(--success-soft)] px-3 py-2.5 text-sm text-[color:var(--text)]">
+            Signed in. Opening the console...
           </div>
         )}
 
         <div className="space-y-1.5">
-          <label className="text-left text-xs font-medium text-[color:var(--text-muted)] uppercase tracking-wide">
-            Email Address
+          <label className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)]">
+            Email
           </label>
-          <div className="relative group login-input-wrap">
-            <IconMail className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)] 
-              group-focus-within:text-[color:var(--accent)] transition-colors" size={20} />
+          <div>
             <input
               type="email"
               placeholder="admin@patrolscan.com"
               value={email}
-              onChange={e => { setEmail(e.target.value); setError(''); }}
-              className="login-input w-full pl-11 pr-4 py-3 rounded-lg bg-[color:var(--bg-muted)]
-                border border-[color:var(--border)] focus:outline-none focus:border-[color:var(--accent)]
-                focus:ring-2 focus:ring-[color:var(--accent)]/20 transition-all text-sm
-                placeholder:text-[color:var(--text-muted)]"
+              onChange={e => { setEmail(e.target.value); setError('') }}
+              className="ui-input"
               required
               disabled={loading || isSuccess}
               autoComplete="email"
@@ -153,21 +126,16 @@ export default function AdminLogin() {
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-left text-xs font-medium text-[color:var(--text-muted)] uppercase tracking-wide">
+          <label className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)]">
             Password
           </label>
-          <div className="relative group login-input-wrap">
-            <IconLock className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)] 
-              group-focus-within:text-[color:var(--accent)] transition-colors" size={20} />
+          <div className="flex gap-2">
             <input
               type={showPassword ? 'text' : 'password'}
               placeholder="Enter your password"
               value={password}
-              onChange={e => { setPassword(e.target.value); setError(''); }}
-              className="login-input w-full pl-11 pr-11 py-3 rounded-lg bg-[color:var(--bg-muted)]
-                border border-[color:var(--border)] focus:outline-none focus:border-[color:var(--accent)]
-                focus:ring-2 focus:ring-[color:var(--accent)]/20 transition-all text-sm
-                placeholder:text-[color:var(--text-muted)]"
+              onChange={e => { setPassword(e.target.value); setError('') }}
+              className="ui-input"
               required
               disabled={loading || isSuccess}
               autoComplete="current-password"
@@ -175,57 +143,37 @@ export default function AdminLogin() {
             <button
               type="button"
               onClick={() => setShowPassword(prev => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)]
-                hover:text-[color:var(--text)] transition p-1"
+              className="ui-btn ui-btn-secondary shrink-0"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
-              {showPassword ? <IconEyeOff size={18} /> : <IconEye size={18} />}
+              {showPassword ? 'Hide' : 'Show'}
             </button>
           </div>
         </div>
 
-        <div className="flex items-center justify-between">
-          <label className="flex items-center gap-2 cursor-pointer group">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={e => setRememberMe(e.target.checked)}
-              className="w-4 h-4 rounded border-[color:var(--border)] 
-                text-[color:var(--accent)] focus:ring-[color:var(--accent)]
-                cursor-pointer transition-colors"
-            />
-            <span className="text-sm text-[color:var(--text-muted)] group-hover:text-[color:var(--text)] transition">
-              Remember me
-            </span>
-          </label>
-          <button
-            type="button"
-            className="text-sm text-[color:var(--accent)] hover:text-[color:var(--accent-strong)] transition"
-          >
-            Forgot password?
-          </button>
-        </div>
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={rememberMe}
+            onChange={e => setRememberMe(e.target.checked)}
+            className="h-4 w-4 rounded border-[color:var(--border)]"
+          />
+          <span className="text-sm text-[color:var(--text-muted)]">Keep me signed in</span>
+        </label>
 
         <button
           type="submit"
           disabled={loading || isSuccess || !email || !password}
-          className="login-cta w-full py-3 rounded-lg bg-[color:var(--accent)] text-white
-            hover:bg-[color:var(--accent-strong)] transition-all font-medium text-sm
-            disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2
-            shadow-lg shadow-[color:var(--accent)]/20"
+          className="ui-btn ui-btn-primary w-full py-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? (
             <>
-              <IconLoader2 size={18} className="animate-spin" />
-              Authenticating...
+              Signing in...
             </>
           ) : isSuccess ? (
-            <>
-              <IconCheck size={18} />
-              Welcome Back
-            </>
+            'Signed in'
           ) : (
-            'Sign In to Admin Portal'
+            'Sign in'
           )}
         </button>
       </form>

@@ -7,7 +7,8 @@ import {
   getGuardsWithCheckpoints,
   unassignCheckpoint as dbUnassignCheckpoint,
   getCheckpointResetDate,
-  getGuardById
+  getGuardById,
+  getAllGuards
 } from '../db/models/index.js'
 import { getAllScans } from '../db/models/index.js'
 import { filterGuardsByUser, guardIdSet, guardBelongsToUser } from '../utils/access.js'
@@ -46,6 +47,7 @@ export async function listGuards(req, res) {
       id: g.id,
       name: g.name,
       role: g.role,
+      pin: g.pinPlaintext || '****', // Show plaintext PIN to supervisors/admins
       supervisorId: g.supervisorId || null,
       assignedCheckpoints: g.assignedCheckpoints || [],
       completedCheckpoints: guardScans,
@@ -66,32 +68,53 @@ export async function createGuard(req, res) {
     return res.status(400).json({ message: 'PIN must be 4 digits' })
   }
 
+  // Check if PIN is already in use by another active guard
+  const allGuards = await getAllGuards()
+  const pinInUse = allGuards.some(g => g.pinPlaintext === pin && g.isActive !== false)
+  
+  if (pinInUse) {
+    return res.status(400).json({ 
+      message: `PIN ${pin} is already in use by another guard. Please choose a different PIN.` 
+    })
+  }
+
+  // Allow admin, super-admin, and supervisor to create guards
   const isSupervisor = req.user?.role === 'supervisor'
-  const normalizedSupervisorId = isSupervisor
-    ? Number(req.user.id)
-    : Number.isFinite(Number(requestedSupervisorId))
+  const isAdmin = req.user?.role === 'admin' || req.user?.role === 'super-admin'
+  
+  let normalizedSupervisorId = null
+  
+  if (isSupervisor) {
+    // Supervisor creates guard under themselves
+    normalizedSupervisorId = Number(req.user.id)
+  } else if (isAdmin && requestedSupervisorId) {
+    // Admin can assign to any supervisor
+    normalizedSupervisorId = Number.isFinite(Number(requestedSupervisorId))
       ? Number(requestedSupervisorId)
       : null
+  }
 
   if (!normalizedSupervisorId) {
     return res.status(400).json({ message: 'Supervisor assignment is required' })
   }
 
   const hashedPin = bcrypt.hashSync(pin, 10)
-  console.log('Creating guard:', name, 'PIN hash:', hashedPin)
+  console.log('Creating guard:', name, 'PIN:', pin, 'Supervisor:', normalizedSupervisorId)
   
   const guard = await dbCreateGuard({
     name: name.trim(),
     pin: hashedPin,
+    pinPlaintext: pin, // Store actual PIN for dashboard display
     supervisorId: normalizedSupervisorId
   })
   
-  console.log('Guard created:', guard.name, 'ID:', guard.id, 'isActive:', guard.isActive)
+  console.log('Guard created:', guard.name, 'ID:', guard.id, 'PIN:', guard.pinPlaintext)
 
   return res.status(201).json({
     id: guard.id,
     name: guard.name,
     role: guard.role,
+    pin: guard.pinPlaintext, // Return plaintext PIN to show on dashboard
     assignedCheckpoints: [],
   })
 }
@@ -115,8 +138,24 @@ export async function updateGuardController(req, res) {
 
   const updates = {}
   if (name) updates.name = name.trim()
+  
   if (pin && /^\d{4}$/.test(pin)) {
+    // Check if new PIN is already in use by another guard
+    const allGuards = await getAllGuards()
+    const pinInUse = allGuards.some(g => 
+      g.id !== Number(id) && // Not this guard
+      g.pinPlaintext === pin && 
+      g.isActive !== false
+    )
+    
+    if (pinInUse) {
+      return res.status(400).json({ 
+        message: `PIN ${pin} is already in use by another guard. Please choose a different PIN.` 
+      })
+    }
+    
     updates.pin = bcrypt.hashSync(pin, 10)
+    updates.pinPlaintext = pin // Store plaintext for dashboard
   }
 
   if (supervisorId !== undefined && req.user?.role !== 'supervisor') {
@@ -136,6 +175,7 @@ export async function updateGuardController(req, res) {
     name: updatedGuard.name,
     role: updatedGuard.role,
     supervisorId: updatedGuard.supervisorId,
+    pin: updatedGuard.pinPlaintext, // Return plaintext PIN
   })
 }
 

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import {
-  IconDownload,
-} from '@tabler/icons-react'
 import api from '../api/axios'
 import { getToken } from '../auth/authStore'
 import { exportPatrolReport } from '../utils/exportReport'
+import PageHeader from '../components/ui/PageHeader'
+import StatusBadge from '../components/ui/StatusBadge'
+import { TableSkeleton } from '../components/ui/LoadingSkeleton'
 
 function formatTime(iso) {
   if (!iso) return '—'
@@ -126,39 +126,30 @@ export default function Patrols() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-semibold">Patrol Logs</h2>
-          <p className="text-sm text-[color:var(--text-muted)]">
-            Review every scan with server-verified timestamps.
-          </p>
-        </div>
+      <PageHeader
+        title="Patrol Logs"
+        subtitle="Review every scan with server-verified timestamps."
+        actions={
+          <>
+            <button
+              onClick={exportCSV}
+              disabled={!logs.length}
+              className="ui-btn ui-btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Export CSV
+            </button>
+            <button
+              onClick={exportPDF}
+              disabled={!logs.length}
+              className="ui-btn ui-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Export PDF
+            </button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={exportPDF}
-            disabled={!logs.length}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 text-white
-            hover:bg-red-700 transition font-medium disabled:opacity-50
-            disabled:cursor-not-allowed"
-          >
-            <IconDownload size={18} />
-            Export PDF
-          </button>
-          <button
-            onClick={exportCSV}
-            disabled={!logs.length}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[color:var(--accent)]
-            hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50
-            disabled:cursor-not-allowed"
-          >
-            <IconDownload size={18} />
-            Export CSV
-          </button>
-        </div>
-      </div>
-
-      <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 shadow-[var(--shadow)]">
+      <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6">
         <div className="flex items-center justify-between mb-4">
           <span className="text-sm text-[color:var(--text-muted)]">
             {logs.length} total
@@ -168,9 +159,7 @@ export default function Patrols() {
           </span>
         </div>
 
-        {loading && (
-          <div className="text-sm text-[color:var(--text-muted)]">Loading…</div>
-        )}
+        {loading && <TableSkeleton />}
 
         {!loading && !logs.length && (
           <div className="text-sm text-[color:var(--text-muted)]">
@@ -200,8 +189,8 @@ export default function Patrols() {
                     </td>
                     <td className="py-3 pr-4">{log.guardName}</td>
                     <td className="py-3 pr-4">{log.checkpointName}</td>
-                    <td className="py-3 pr-4 text-xs text-[color:var(--text-muted)]">
-                      {log.result === 'failed' ? 'Failed' : 'Passed'}
+                    <td className="py-3 pr-4">
+                      <StatusBadge>{log.result === 'failed' ? 'Failed' : 'Passed'}</StatusBadge>
                     </td>
                   </tr>
                 ))}

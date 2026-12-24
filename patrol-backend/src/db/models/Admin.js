@@ -15,13 +15,31 @@ const Admin = sequelize.define('Admin', {
       isEmail: true
     }
   },
+  name: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    defaultValue: null
+  },
+  phone: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    defaultValue: null
+  },
+  avatar: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+    defaultValue: null
+  },
   password: {
     type: DataTypes.STRING,
     allowNull: false
   },
   role: {
     type: DataTypes.STRING,
-    defaultValue: 'admin'
+    defaultValue: 'admin',
+    validate: {
+      isIn: [['super-admin', 'admin', 'supervisor']]
+    }
   },
   isActive: {
     type: DataTypes.BOOLEAN,
@@ -33,10 +51,45 @@ const Admin = sequelize.define('Admin', {
     validate: {
       isIn: [['FREE', 'SCHEDULED']]
     }
+  },
+  resetToken: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    defaultValue: null
+  },
+  resetTokenExpiry: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    defaultValue: null
+  },
+  inviteToken: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    defaultValue: null
+  },
+  inviteTokenExpiry: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    defaultValue: null
+  },
+  inviteAccepted: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
   }
 }, {
   tableName: 'admins',
-  timestamps: false
+  timestamps: false,
+  indexes: [
+    {
+      unique: true,
+      fields: ['role'],
+      where: {
+        role: 'super-admin'
+      },
+      name: 'unique_super_admin'
+    }
+  ]
 })
 
 export default Admin

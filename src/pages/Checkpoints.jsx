@@ -1,18 +1,9 @@
 import { useEffect, useState, useRef } from 'react'
 import { toast } from 'react-hot-toast'
-import {
-  IconPlus,
-  IconEdit,
-  IconTrash,
-  IconX,
-  IconCheck,
-  IconMapPin,
-  IconQrcode,
-  IconDownload
-} from '@tabler/icons-react'
 import QRCode from 'qrcode'
 import api from '../api/axios'
 import { getToken } from '../auth/authStore'
+import PageHeader from '../components/ui/PageHeader'
 
 export default function Checkpoints() {
   const [checkpoints, setCheckpoints] = useState([])
@@ -258,23 +249,18 @@ export default function Checkpoints() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-semibold">Checkpoints</h2>
-          <p className="text-sm text-[color:var(--text-muted)]">
-            Create and manage patrol checkpoints with QR codes.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Checkpoints"
+        subtitle="Create and manage patrol checkpoints with QR codes."
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6">
         {/* Create Form */}
         <form
           onSubmit={handleCreate}
-          className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 space-y-4 shadow-[var(--shadow)]"
+          className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6 space-y-4"
         >
           <h3 className="text-lg font-semibold flex items-center gap-2">
-            <IconPlus size={18} />
             Add Checkpoint
           </h3>
 
@@ -283,7 +269,7 @@ export default function Checkpoints() {
             <input
               value={name}
               onChange={e => setName(e.target.value)}
-              className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                 focus:outline-none focus:border-[color:var(--accent)]"
               placeholder="e.g., Gate A, Main Lobby"
             />
@@ -302,11 +288,10 @@ export default function Checkpoints() {
               type="button"
               onClick={handleCaptureLocation}
               disabled={capturingLocation}
-              className="w-full py-2 rounded-xl border border-[color:var(--accent)]
+              className="w-full py-2 rounded border border-[color:var(--accent)]
                 text-[color:var(--accent)] hover:bg-[color:var(--accent-soft)]
                 transition font-semibold disabled:opacity-60 flex items-center justify-center gap-2"
             >
-              <IconMapPin size={18} />
               {capturingLocation ? 'Capturing location…' : 'Capture Location'}
             </button>
             {latitude != null && longitude != null && (
@@ -317,7 +302,7 @@ export default function Checkpoints() {
                 {gpsAccuracy != null && (
                   <p
                     className={
-                      gpsAccuracy > 30 ? 'text-red-500' : 'text-green-600'
+                      gpsAccuracy > 30 ? 'text-[color:var(--danger)]' : 'text-[color:var(--text)]'
                     }
                   >
                     Accuracy: ±{gpsAccuracy.toFixed(1)}m{' '}
@@ -333,7 +318,7 @@ export default function Checkpoints() {
             <input
               value={location}
               onChange={e => setLocation(e.target.value)}
-              className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                 focus:outline-none focus:border-[color:var(--accent)]"
               placeholder="e.g., Building A, North Side"
             />
@@ -348,7 +333,7 @@ export default function Checkpoints() {
               min={1}
               value={allowedRadius}
               onChange={e => setAllowedRadius(e.target.value)}
-              className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                 focus:outline-none focus:border-[color:var(--accent)]"
             />
           </div>
@@ -359,7 +344,7 @@ export default function Checkpoints() {
               value={description}
               onChange={e => setDescription(e.target.value)}
               rows={3}
-              className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                 focus:outline-none focus:border-[color:var(--accent)] resize-none"
               placeholder="Additional notes..."
             />
@@ -373,7 +358,7 @@ export default function Checkpoints() {
               longitude == null ||
               gpsAccuracy == null
             }
-            className="w-full py-2 rounded-xl bg-[color:var(--accent)]
+            className="w-full py-2 rounded bg-[color:var(--accent)]
               hover:bg-[color:var(--accent-strong)] transition font-semibold disabled:opacity-60 flex items-center justify-center gap-2"
           >
             {loading ? 'Creating...' : 'Add Checkpoint'}
@@ -381,7 +366,7 @@ export default function Checkpoints() {
         </form>
 
         {/* Checkpoints List */}
-        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 shadow-[var(--shadow)]">
+        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6">
           <div className="flex items-center justify-between mb-4">
             <span className="text-sm text-[color:var(--text-muted)]">
               {checkpoints.length} total
@@ -392,7 +377,7 @@ export default function Checkpoints() {
             {checkpoints.map(checkpoint => (
               <div
                 key={checkpoint.id}
-                className="rounded-xl border border-[color:var(--border)]
+                className="rounded border border-[color:var(--border)]
                   bg-[color:var(--bg-muted)] overflow-hidden"
               >
                 {editingId === checkpoint.id ? (
@@ -430,16 +415,14 @@ export default function Checkpoints() {
                       <button
                         onClick={() => saveEdit(checkpoint.id)}
                         disabled={!editName.trim() || !editLocation.trim() || saving}
-                        className="flex-1 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 transition font-medium disabled:opacity-50 flex items-center justify-center gap-1"
+                        className="flex-1 py-2 rounded-lg bg-[color:var(--text)] text-[color:var(--panel)] hover:opacity-90 transition font-medium disabled:opacity-50 flex items-center justify-center gap-1"
                       >
                         {saving ? (
                           <>
-                            <span className="animate-spin">⟳</span>
                             Saving...
                           </>
                         ) : (
                           <>
-                            <IconCheck size={16} />
                             Save
                           </>
                         )}
@@ -448,7 +431,6 @@ export default function Checkpoints() {
                         onClick={cancelEdit}
                         className="flex-1 py-2 rounded-lg bg-[color:var(--border)] hover:bg-gray-400 transition font-medium flex items-center justify-center gap-1"
                       >
-                        <IconX size={16} />
                         Cancel
                       </button>
                     </div>
@@ -458,8 +440,8 @@ export default function Checkpoints() {
                   <div className="p-4">
                     <div className="flex items-start justify-between">
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-full bg-[color:var(--accent-soft)] flex items-center justify-center">
-                          <IconMapPin size={20} className="text-[color:var(--accent)]" />
+                        <div className="ui-initials">
+                          {(checkpoint.name || 'C').slice(0, 2).toUpperCase()}
                         </div>
                         <div>
                           <p className="font-medium">{checkpoint.name}</p>
@@ -476,21 +458,21 @@ export default function Checkpoints() {
                           className="p-2 rounded-lg hover:bg-[color:var(--panel)] transition text-[color:var(--text-muted)] hover:text-[color:var(--accent)]"
                           title="Show QR Code"
                         >
-                          <IconQrcode size={18} />
+                          QR
                         </button>
                         <button
                           onClick={() => startEdit(checkpoint)}
                           className="p-2 rounded-lg hover:bg-[color:var(--panel)] transition text-[color:var(--text-muted)] hover:text-[color:var(--accent)]"
                           title="Edit checkpoint"
                         >
-                          <IconEdit size={18} />
+                          Edit
                         </button>
                         <button
                           onClick={() => deleteCheckpoint(checkpoint.id)}
-                          className="p-2 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/20 transition text-[color:var(--text-muted)] hover:text-red-600"
+                          className="p-2 rounded-lg hover:bg-[color:var(--danger-soft)] transition text-[color:var(--text-muted)] hover:text-[color:var(--danger)]"
                           title="Delete checkpoint"
                         >
-                          <IconTrash size={18} />
+                          Delete
                         </button>
                       </div>
                     </div>
@@ -500,7 +482,6 @@ export default function Checkpoints() {
             ))}
             {!checkpoints.length && (
               <div className="text-center py-8 text-[color:var(--text-muted)]">
-                <IconMapPin size={48} className="mx-auto mb-2 opacity-50" />
                 <p>No checkpoints yet. Add one to get started.</p>
               </div>
             )}
@@ -511,7 +492,7 @@ export default function Checkpoints() {
       {/* QR Code Modal */}
       {qrModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-[color:var(--panel)] rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+          <div className="bg-[color:var(--panel)] rounded p-6 max-w-sm w-full shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">QR Code</h3>
               <button
@@ -520,9 +501,9 @@ export default function Checkpoints() {
                   setSelectedCheckpoint(null)
                   setQrDataUrl('')
                 }}
-                className="p-2 rounded-lg hover:bg-[color:var(--bg-muted)] transition"
+                className="px-2 py-1 text-xs font-semibold border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition"
               >
-                <IconX size={20} />
+                Close
               </button>
             </div>
 
@@ -547,10 +528,9 @@ export default function Checkpoints() {
               <button
                 onClick={downloadQr}
                 disabled={!qrDataUrl}
-                className="flex-1 py-2 rounded-xl bg-[color:var(--accent)]
+                className="flex-1 py-2 rounded bg-[color:var(--accent)]
                   hover:bg-[color:var(--accent-strong)] transition font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
               >
-                <IconDownload size={18} />
                 Download
               </button>
               <button
@@ -559,7 +539,7 @@ export default function Checkpoints() {
                   setSelectedCheckpoint(null)
                   setQrDataUrl('')
                 }}
-                className="flex-1 py-2 rounded-xl bg-[color:var(--border)] hover:bg-gray-400 transition font-semibold"
+                className="flex-1 py-2 rounded bg-[color:var(--border)] hover:bg-gray-400 transition font-semibold"
               >
                 Close
               </button>

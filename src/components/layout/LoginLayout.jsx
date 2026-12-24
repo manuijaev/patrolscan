@@ -1,101 +1,143 @@
-// components/layout/LoginLayout.jsx
-import { useState, useEffect } from 'react'
+import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import ThemeToggle from '../ui/ThemeToggle'
+import { applyTheme } from '../../utils/theme'
+
+const ADMIN_CAPABILITIES = [
+  { label: 'Live command center', hint: 'Real-time scan feed across all sites' },
+  { label: 'Guard management', hint: 'Assign patrols and monitor compliance' },
+  { label: 'Incident & SOS alerts', hint: 'Respond to field alerts immediately' },
+]
+
+const GUARD_CAPABILITIES = [
+  { label: 'QR and GPS proof', hint: 'Checkpoint presence verified on every scan' },
+  { label: 'Instant SOS', hint: 'Raise an alert from the field in one tap' },
+  { label: 'Offline ready', hint: 'Scans queue and sync when back online' },
+]
 
 export default function LoginLayout({
   title,
   subtitle,
-  icon,
   children,
   footer,
-  transitionClass = '',
+  role = 'admin',
 }) {
-  const [mounted, setMounted] = useState(false)
-  
+  const navigate = useNavigate()
+
   useEffect(() => {
-    setMounted(true)
-    return () => setMounted(false)
+    applyTheme()
   }, [])
 
-  // Lock page scrolling on login screens to prevent side scrollbars during transitions.
-  useEffect(() => {
-    document.documentElement.classList.add('auth-no-scroll')
-    document.body.classList.add('auth-no-scroll')
-    return () => {
-      document.documentElement.classList.remove('auth-no-scroll')
-      document.body.classList.remove('auth-no-scroll')
-    }
-  }, [])
+  const capabilities = role === 'guard' ? GUARD_CAPABILITIES : ADMIN_CAPABILITIES
 
-  // Ensure saved theme is applied on login screens too
-  useEffect(() => {
-    const stored = localStorage.getItem('theme')
-    if (stored === 'dark') {
-      document.documentElement.classList.add('dark')
-    } else if (stored === 'light') {
-      document.documentElement.classList.remove('dark')
-    } else if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-      document.documentElement.classList.add('dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-    }
-  }, [])
+  const asideHeading =
+    role === 'guard'
+      ? 'Field scanner access'
+      : 'Patrol control'
+
+  const asideBody =
+    role === 'guard'
+      ? 'Scan checkpoint QR codes with GPS proof. Every scan is logged and timestamped on the server.'
+      : 'Guards confirm checkpoint presence with QR and GPS. Supervisors review scans, incidents, and alerts from one console.'
+
+  const crossLinkLabel =
+    role === 'guard' ? 'Admin / Supervisor sign in →' : 'Guard sign in →'
+
+  const crossLinkPath = role === 'guard' ? '/admin-login' : '/guard-login'
 
   return (
-    <div className={`login-shell min-h-screen overflow-hidden flex items-center justify-center p-4 
-      bg-[color:var(--bg)] transition-all duration-500 
-      ${mounted ? 'opacity-100' : 'opacity-0'}`}>
-      
-      {/* Background decoration */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="login-grid-overlay" />
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-[color:var(--accent-soft)] rounded-full blur-3xl" />
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-[color:var(--accent-soft)] rounded-full blur-3xl" />
-      </div>
+    <div className="login-shell">
+      <div className="login-frame">
 
-      {/* Main Card */}
-      <div className={`login-card w-full max-w-md relative z-10 transition-all duration-700 ${transitionClass}
-        ${mounted ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'}`}>
-        <div className="login-card-pro rounded-2xl p-8 transition-shadow duration-300">
-          
-          {/* Decorative top accent */}
-          <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-24 h-1 
-            bg-gradient-to-r from-[color:var(--accent)] to-[color:var(--accent-strong)] rounded-full" />
-          
-          {/* Header */}
-          <div className="text-center mb-8">
-            <div className="login-icon-wrap relative mx-auto w-14 h-14 mb-4">
-              <div className="login-icon-orbit absolute inset-0 rounded-xl bg-gradient-to-br from-[color:var(--accent)] to-[color:var(--accent-strong)] 
-                opacity-20" />
-              <div className="login-icon-core relative rounded-xl bg-gradient-to-br from-[color:var(--accent)] to-[color:var(--accent-strong)] 
-                p-3 text-white flex items-center justify-center">
-                {icon}
+        {/* ── Left aside (desktop only) ───────────────────────── */}
+        <aside className="login-aside">
+          <div>
+            <div className="flex items-center gap-3">
+              <img src="/patrolscanimg.png" alt="PatrolScan" className="brand-logo-dark" />
+              <div>
+                <p className="text-sm font-semibold">PatrolScan</p>
+                <p className="text-xs text-[#a3a3a3]">Security operations</p>
               </div>
             </div>
-            
-            <h1 className="text-2xl font-bold text-[color:var(--text)]">
-              {title}
-            </h1>
-            
-            {subtitle && (
-              <p className="text-sm text-[color:var(--text-muted)] mt-2">
-                {subtitle}
-              </p>
+
+            <p className="login-kicker mt-14">{asideHeading}</p>
+            <h2 className="mt-3 max-w-md text-[2rem] font-semibold leading-tight">
+              {role === 'guard'
+                ? 'Open the field scanner.'
+                : 'Sign in to manage patrols and evidence.'}
+            </h2>
+            <p className="mt-4 max-w-md text-sm leading-6 text-[#a3a3a3]">
+              {asideBody}
+            </p>
+          </div>
+
+          <div>
+            {capabilities.map(({ label, hint }) => (
+              <div key={label} className="login-capability">
+                <p className="text-sm font-semibold">{label}</p>
+                <p className="mt-0.5 text-xs text-[#a3a3a3]">{hint}</p>
+              </div>
+            ))}
+            <div className="login-status-row">
+              <span className="login-status-dot" />
+              System ready
+            </div>
+          </div>
+        </aside>
+
+        {/* ── Right main ──────────────────────────────────────── */}
+        <main className="login-main">
+
+          {/* Top bar */}
+          <div className="login-main-bar">
+            <div className="flex items-center gap-2 lg:hidden">
+              <img src="/patrolscanimg.png" alt="PatrolScan" className="brand-logo" />
+              <div>
+                <p className="text-sm font-semibold">PatrolScan</p>
+                <p className="text-xs text-[color:var(--text-muted)]">
+                  {role === 'guard' ? 'Guard access' : 'Admin access'}
+                </p>
+              </div>
+            </div>
+            <div className="ml-auto">
+              <ThemeToggle />
+            </div>
+          </div>
+
+          {/* Card */}
+          <div className="login-panel">
+            <div className="mb-6">
+              <h1 className="text-[1.65rem] font-semibold">{title}</h1>
+              {subtitle && (
+                <p className="mt-2 text-sm leading-6 text-[color:var(--text-muted)]">
+                  {subtitle}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-5">{children}</div>
+
+            {footer && (
+              <div className="mt-6 border-t border-[color:var(--border)] pt-5 text-center text-sm">
+                {footer}
+              </div>
             )}
           </div>
 
-          {/* Form Content */}
-          <div className="space-y-5 login-form">
-            {children}
-          </div>
+          {/* Cross-link to the other portal */}
+          <p className="login-legal mt-4">
+            <button
+              type="button"
+              onClick={() => navigate(crossLinkPath)}
+              className="text-[color:var(--text-muted)] hover:text-[color:var(--text)] underline-offset-2 hover:underline transition-colors"
+            >
+              {crossLinkLabel}
+            </button>
+          </p>
 
-          {/* Footer */}
-          {footer && (
-            <div className="mt-8 pt-6 border-t border-[color:var(--border)] 
-              text-center text-xs text-[color:var(--text-muted)]">
-              {footer}
-            </div>
-          )}
-        </div>
+          <p className="login-legal">Authorized personnel only</p>
+        </main>
+
       </div>
     </div>
   )

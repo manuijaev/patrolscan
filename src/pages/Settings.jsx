@@ -1,14 +1,9 @@
 import { useEffect, useState } from 'react'
-import {
-  IconSettings,
-  IconClock,
-  IconRefresh,
-  IconCheck,
-  IconX
-} from '@tabler/icons-react'
 import { toast } from 'react-hot-toast'
 import api from '../api/axios'
 import { getToken } from '../auth/authStore'
+import PageHeader from '../components/ui/PageHeader'
+import LoadingSkeleton from '../components/ui/LoadingSkeleton'
 
 export default function Settings() {
   const [patrolMode, setPatrolMode] = useState('FREE')
@@ -158,35 +153,26 @@ export default function Settings() {
   }
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <IconRefresh className="animate-spin text-[color:var(--accent)]" size={32} />
-      </div>
-    )
+    return <LoadingSkeleton variant="form" />
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-semibold">Settings</h2>
-          <p className="text-sm text-[color:var(--text-muted)]">
-            Configure patrol mode and schedule.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Settings"
+        subtitle="Configure patrol mode and schedule."
+      />
 
       {/* Patrol Mode Selection */}
-      <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 shadow-[var(--shadow)]">
+      <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6">
         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-          <IconSettings size={20} />
           Patrol Mode
         </h3>
         
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Free Mode */}
           <div 
-            className={`p-4 rounded-xl border-2 transition cursor-pointer ${
+            className={`p-4 rounded border-2 transition cursor-pointer ${
               patrolMode === 'FREE' 
                 ? 'border-[color:var(--accent)] bg-[color:var(--accent)]/10' 
                 : 'border-[color:var(--border)] hover:border-[color:var(--accent)]'
@@ -196,7 +182,7 @@ export default function Settings() {
             <div className="flex items-center justify-between mb-2">
               <span className="font-semibold">Free Mode</span>
               {patrolMode === 'FREE' && (
-                <IconCheck size={20} className="text-[color:var(--accent)]" />
+                <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--accent)]">Active</span>
               )}
             </div>
             <p className="text-sm text-[color:var(--text-muted)]">
@@ -206,7 +192,7 @@ export default function Settings() {
 
           {/* Scheduled Mode */}
           <div 
-            className={`p-4 rounded-xl border-2 transition cursor-pointer ${
+            className={`p-4 rounded border-2 transition cursor-pointer ${
               patrolMode === 'SCHEDULED' 
                 ? 'border-[color:var(--accent)] bg-[color:var(--accent)]/10' 
                 : 'border-[color:var(--border)] hover:border-[color:var(--accent)]'
@@ -216,7 +202,7 @@ export default function Settings() {
             <div className="flex items-center justify-between mb-2">
               <span className="font-semibold">Scheduled Mode</span>
               {patrolMode === 'SCHEDULED' && (
-                <IconCheck size={20} className="text-[color:var(--accent)]" />
+                <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--accent)]">Active</span>
               )}
             </div>
             <p className="text-sm text-[color:var(--text-muted)]">
@@ -228,9 +214,8 @@ export default function Settings() {
 
       {/* Schedule Configuration */}
       {patrolMode === 'FREE' && (
-        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 shadow-[var(--shadow)]">
+        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6">
           <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <IconClock size={20} />
             Schedule Configuration
           </h3>
           <p className="text-sm text-[color:var(--text-muted)] mb-4">
@@ -246,7 +231,7 @@ export default function Settings() {
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                   focus:outline-none focus:border-[color:var(--accent)] text-sm"
               />
             </div>
@@ -258,7 +243,7 @@ export default function Settings() {
                 type="time"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                   focus:outline-none focus:border-[color:var(--accent)] text-sm"
               />
             </div>
@@ -269,7 +254,7 @@ export default function Settings() {
               <select
                 value={frequencyMinutes}
                 onChange={(e) => setFrequencyMinutes(Number(e.target.value))}
-                className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                   focus:outline-none focus:border-[color:var(--accent)] text-sm"
               >
                 <option value={15}>15 minutes</option>
@@ -291,8 +276,8 @@ export default function Settings() {
             const [endH] = endTime.split(':').map(Number)
             const isOvernight = endH < startH || (endH === 0)
             return isOvernight ? (
-              <div className="mb-4 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
-                <p className="text-sm text-blue-700 dark:text-blue-400">
+              <div className="mb-4 p-3 rounded-lg bg-[color:var(--bg-muted)] border border-[color:var(--border)]">
+                <p className="text-sm text-[color:var(--text)]">
                   Overnight schedule: patrols run from {startTime} to {endH === 0 ? '24:00' : endTime} (next day)
                 </p>
               </div>
@@ -303,19 +288,17 @@ export default function Settings() {
             <button
               onClick={handlePreview}
               disabled={previewing}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[color:var(--border)] 
+              className="flex items-center gap-2 px-4 py-2 rounded border border-[color:var(--border)] 
                 hover:bg-[color:var(--bg-muted)] transition text-sm disabled:opacity-50"
             >
-              <IconRefresh size={16} className={previewing ? 'animate-spin' : ''} />
-              Preview Schedule
+              {previewing ? 'Previewing' : 'Preview Schedule'}
             </button>
             <button
               onClick={handleActivateScheduled}
               disabled={saving || !previewSlots}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[color:var(--accent)]
+              className="flex items-center gap-2 px-4 py-2 rounded bg-[color:var(--accent)]
                 hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50"
             >
-              <IconCheck size={16} />
               Activate Scheduled Mode
             </button>
           </div>
@@ -333,7 +316,7 @@ export default function Settings() {
 
           {/* Preview Results */}
           {previewSlots && (
-            <div className="mt-4 p-4 rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)]">
+            <div className="mt-4 p-4 rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)]">
               <p className="text-sm font-medium mb-2">
                 Total Slots: {previewSlots.totalSlots}
               </p>
@@ -352,15 +335,13 @@ export default function Settings() {
 
       {/* Scheduled Mode Active */}
       {patrolMode === 'SCHEDULED' && (
-        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 shadow-[var(--shadow)]">
+        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6">
           <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <IconClock size={20} />
             Active Schedule
           </h3>
           
-          <div className="flex items-center gap-4 mb-4 p-4 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
-            <IconCheck size={20} className="text-green-600" />
-            <span className="text-sm font-medium text-green-700 dark:text-green-400">
+          <div className="flex items-center gap-4 mb-4 p-4 rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)]">
+            <span className="text-sm font-medium text-[color:var(--text)]">
               Scheduled mode is active
             </span>
           </div>
@@ -374,7 +355,7 @@ export default function Settings() {
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                   focus:outline-none focus:border-[color:var(--accent)] text-sm"
               />
             </div>
@@ -386,7 +367,7 @@ export default function Settings() {
                 type="time"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                   focus:outline-none focus:border-[color:var(--accent)] text-sm"
               />
             </div>
@@ -397,7 +378,7 @@ export default function Settings() {
               <select
                 value={frequencyMinutes}
                 onChange={(e) => setFrequencyMinutes(Number(e.target.value))}
-                className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                   focus:outline-none focus:border-[color:var(--accent)] text-sm"
               >
                 <option value={15}>15 minutes</option>
@@ -419,8 +400,8 @@ export default function Settings() {
             const [endH] = endTime.split(':').map(Number)
             const isOvernight = endH < startH || (endH === 0)
             return isOvernight ? (
-              <div className="mb-4 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
-                <p className="text-sm text-blue-700 dark:text-blue-400">
+              <div className="mb-4 p-3 rounded-lg bg-[color:var(--bg-muted)] border border-[color:var(--border)]">
+                <p className="text-sm text-[color:var(--text)]">
                   Overnight schedule: patrols run from {startTime} to {endH === 0 ? '24:00' : endTime} (next day)
                 </p>
               </div>
@@ -431,19 +412,17 @@ export default function Settings() {
             <button
               onClick={handlePreview}
               disabled={previewing}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[color:var(--border)] 
+              className="flex items-center gap-2 px-4 py-2 rounded border border-[color:var(--border)] 
                 hover:bg-[color:var(--bg-muted)] transition text-sm disabled:opacity-50"
             >
-              <IconRefresh size={16} className={previewing ? 'animate-spin' : ''} />
-              Preview Changes
+              {previewing ? 'Previewing' : 'Preview Changes'}
             </button>
             <button
               onClick={handleActivateFree}
               disabled={saving}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-red-500 text-red-500
-                hover:bg-red-50 dark:hover:bg-red-900/20 transition text-sm disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 rounded border border-[color:var(--danger)] text-[color:var(--danger)]
+                hover:bg-[color:var(--danger-soft)] dark:hover:bg-red-900/20 transition text-sm disabled:opacity-50"
             >
-              <IconX size={16} />
               Switch to Free Mode
             </button>
           </div>
@@ -461,7 +440,7 @@ export default function Settings() {
 
           {/* Preview Results */}
           {previewSlots && (
-            <div className="mt-4 p-4 rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)]">
+            <div className="mt-4 p-4 rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)]">
               <p className="text-sm font-medium mb-2">
                 New Schedule: {previewSlots.totalSlots} slots
               </p>

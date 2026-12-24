@@ -57,16 +57,27 @@ async function seed() {
     const existingAdmins = await getAllAdmins()
     
     if (existingAdmins.length === 0) {
-      // Create default admin
-      const hashedPassword = bcrypt.hashSync('admin123', 10)
+      // Create default super-admin from environment
+      const superAdminEmail = process.env.SUPER_ADMIN_EMAIL || 'kenyaniemmanuel44@gmail.com'
+      const superAdminPassword = process.env.SUPER_ADMIN_PASSWORD
+      
+      if (!superAdminPassword) {
+        console.error('ERROR: SUPER_ADMIN_PASSWORD environment variable is required for initial setup')
+        process.exit(1)
+      }
+      
+      const hashedPassword = bcrypt.hashSync(superAdminPassword, 10)
       await createAdmin({
-        email: 'kenyaniemmanuel44@gmail.com',
+        email: superAdminEmail,
         password: hashedPassword,
-        role: 'super-admin'
+        role: 'super-admin',
+        isActive: true,
+        inviteAccepted: true
       })
-      console.log('Default admin created: kenyaniemmanuel44@gmail.com / admin123')
+      console.log(`Super-admin created: ${superAdminEmail}`)
+      console.log('IMPORTANT: Change the password after first login!')
     } else {
-      console.log('Admin(s) already exist in database.')
+      console.log('Admin(s) already exist in database. Skipping seed.')
     }
     
     // Update existing guards to have isActive = true if not set

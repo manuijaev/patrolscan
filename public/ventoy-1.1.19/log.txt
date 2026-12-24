@@ -1,0 +1,341 @@
+[2026/11/06 23:31:43] 
+[2026/11/06 23:31:43] =========================================================
+[2026/11/06 23:31:43] =========================================================
+[2026/11/06 23:31:43] =============== VentoyGui x86_64 ===============
+[2026/11/06 23:31:43] =========================================================
+[2026/11/06 23:31:43] =========================================================
+[2026/11/06 23:31:43] log file is <log.txt>
+[2026/11/06 23:31:43] pid:3291 ppid:3290 uid:0 euid:0
+[2026/11/06 23:31:43] adjust dir:1  current path:/home/emmanuel/Downloads/ventoy-1.1.19
+[2026/11/06 23:31:43] =========RAW ARGS BEGIN===========
+[2026/11/06 23:31:43] argv[0]=<./VentoyGUI.x86_64>
+[2026/11/06 23:31:43] =========RAW ARGS END===========
+[2026/11/06 23:31:43] uname -m <x86_64> 64bit
+[2026/11/06 23:31:43] Build bit is 64 (x86_64)
+[2026/11/06 23:31:43] Now detect the GUI type ...
+[2026/11/06 23:31:43] 1664 libs found in cache format 1
+[2026/11/06 23:31:43] LIB:<libgtk-4.so.1>
+[2026/11/06 23:31:43] LIB:<libgtk-3.so.0>
+[2026/11/06 23:31:43] LIB:<libgtk-x11-2.0.so.0>
+[2026/11/06 23:31:43] LIB:<libQt6Xml.so.6>
+[2026/11/06 23:31:43] LIB:<libQt5X11Extras.so.5>
+[2026/11/06 23:31:43] ldconfig lib flags 0x37
+[2026/11/06 23:31:43] lib flags GLADE2:[NO] GTK2:[YES] GTK3:[YES] GTK4:[YES] QT4:[NO] QT5:[YES] QT6:[YES]
+[2026/11/06 23:31:43] distro_check_gui_env ...
+[2026/11/06 23:31:43] Key arch is not found in json data.
+[2026/11/06 23:31:43] check <env> <DESKTOP_SESSION> <equal>
+[2026/11/06 23:31:43] Key arch is not found in json data.
+[2026/11/06 23:31:43] check <env> <DESKTOP_SESSION> <equal>
+[2026/11/06 23:31:43] Key arch is not found in json data.
+[2026/11/06 23:31:43] check <env> <DESKTOP_SESSION> <equal>
+[2026/11/06 23:31:43] Key arch is not found in json data.
+[2026/11/06 23:31:43] check <env> <DESKTOP_SESSION> <equal>
+[2026/11/06 23:31:43] Key arch is not found in json data.
+[2026/11/06 23:31:43] check <env> <DESKTOP_SESSION> <equal>
+[2026/11/06 23:31:43] Key arch is not found in json data.
+[2026/11/06 23:31:43] check <env> <DESKTOP_SESSION> <equal>
+[2026/11/06 23:31:43] Key arch is not found in json data.
+[2026/11/06 23:31:43] check <env> <DESKTOP_SESSION> <equal>
+[2026/11/06 23:31:43] Can not distinguish GTK and QT, default use GTK.
+[2026/11/06 23:31:43] This is gtk3 X environment.
+[2026/11/06 23:31:43] exe = /home/emmanuel/Downloads/ventoy-1.1.19/tool/x86_64/Ventoy2Disk.gtk3
+[2026/11/06 23:31:43] execute permission check success.
+[2026/11/06 23:31:43] === XDG_SESSION_TYPE is <NULL> ===
+[2026/11/06 23:31:43] We have root privileges, just exec /home/emmanuel/Downloads/ventoy-1.1.19/tool/x86_64/Ventoy2Disk.gtk3
+[2026/11/06 23:31:43] ================================================
+[2026/11/06 23:31:43] ===== Ventoy2Disk 1.1.19 powered by GTK3.x =====
+[2026/11/06 23:31:43] ================================================
+[2026/11/06 23:31:43] log file is <log.txt> lastsize:2666
+[2026/11/06 23:31:43] ini file is <./Ventoy2Disk.ini>
+[2026/11/06 23:31:43] ventoy_disk_enumerate_all
+[2026/11/06 23:31:43] get disk info sda
+[2026/11/06 23:31:43] is 4k native disk <sda> <0>
+[2026/11/06 23:31:43] get disk size from sysfs for sda
+[2026/11/06 23:31:43] ventoy_get_vtoy_data /dev/sda
+[2026/11/06 23:31:43] Invalid efi part2 name <LINUX>
+[2026/11/06 23:31:43] disk:</dev/sda 8:0> model:<ATA Intenso  SSD Sat (scsi)> size:253403070464 (236 GB)
+[2026/11/06 23:31:43] /dev/sda NO Ventoy detected
+[2026/11/06 23:31:43] ============= DISK DUMP ============
+[2026/11/06 23:31:43] /dev/sda [236 GB] ATA Intenso  SSD Sat (scsi)	Ventoy: NA
+[2026/11/06 23:31:43] on_init_window ...
+[2026/11/06 23:31:43] load_languages ...
+[2026/11/06 23:31:43] current language <English (English)>
+[2026/11/06 23:31:43] fill_dev_list total disk: 1 showall:0
+[2026/11/06 23:31:43] combox count:0, no active id
+[2026/11/06 23:31:43] invalid active combox id -1
+[2026/11/06 23:33:30] ventoy_disk_enumerate_all
+[2026/11/06 23:33:30] get disk info sdb
+[2026/11/06 23:33:30] is 4k native disk <sdb> <0>
+[2026/11/06 23:33:30] get disk size from sysfs for sdb
+[2026/11/06 23:33:30] ventoy_get_vtoy_data /dev/sdb
+[2026/11/06 23:33:30] Invalid mbr magic 0x0 0x0
+[2026/11/06 23:33:30] disk:</dev/sdb 8:16> model:<VendorCo ProductCode (USB)> size:16357785600 (16 GB)
+[2026/11/06 23:33:30] /dev/sdb NO Ventoy detected
+[2026/11/06 23:33:30] get disk info sda
+[2026/11/06 23:33:30] is 4k native disk <sda> <0>
+[2026/11/06 23:33:30] get disk size from sysfs for sda
+[2026/11/06 23:33:30] ventoy_get_vtoy_data /dev/sda
+[2026/11/06 23:33:30] Invalid efi part2 name <LINUX>
+[2026/11/06 23:33:30] disk:</dev/sda 8:0> model:<ATA Intenso  SSD Sat (scsi)> size:253403070464 (236 GB)
+[2026/11/06 23:33:30] /dev/sda NO Ventoy detected
+[2026/11/06 23:33:30] fill_dev_list total disk: 2 showall:0
+[2026/11/06 23:33:30] combox count:1, active:sdb id:0
+[2026/11/06 23:33:41] install_thread ...
+[2026/11/06 23:33:41] ==================================================================================
+[2026/11/06 23:33:41] ===== ventoy install /dev/sdb style:MBR secureboot:1 align4K:1 reserve:0 =========
+[2026/11/06 23:33:41] ==================================================================================
+[2026/11/06 23:33:41] /dev/sdb mounted </dev/sdb /media/emmanuel/CCCOMA_X64FRE_EN-US_DV9 udf ro,nosuid,nodev,relatime,uid=1000,gid=1000,iocharset=utf8 0 0
+>
+[2026/11/06 23:33:41] disk is mounted, now try to unmount it ...
+[2026/11/06 23:33:41] umount </dev/sdb> </media/emmanuel/CCCOMA_X64FRE_EN-US_DV9> [ success ]
+[2026/11/06 23:33:41] disk is not mounted now, we can do the install ...
+[2026/11/06 23:33:41] start install thread VendorCo ProductCode (USB) ...
+[2026/11/06 23:33:41] func handler install <{ "result" : "success" }>
+[2026/11/06 23:33:41] ventoy_install_thread run ...
+[2026/11/06 23:33:41] check disk sdb
+[2026/11/06 23:33:41] set percent 1
+[2026/11/06 23:33:41] disk is not mounted now, we can do continue ...
+[2026/11/06 23:33:41] ventoy_clean_disk fd:11 size:16357785600
+[2026/11/06 23:33:41] write disk at off:0 writelen:65536 datalen:65536
+[2026/11/06 23:33:41] write disk at off:16357720064 writelen:65536 datalen:65536
+[2026/11/06 23:33:41] set percent 4
+[2026/11/06 23:33:41] set percent 4
+[2026/11/06 23:33:41] set percent 4
+[2026/11/06 23:33:41] set percent 4
+[2026/11/06 23:33:41] set percent 4
+[2026/11/06 23:33:41] set percent 4
+[2026/11/06 23:33:41] set percent 4
+[2026/11/06 23:33:41] set percent 4
+[2026/11/06 23:33:41] set percent 4
+[2026/11/06 23:33:42] set percent 4
+[2026/11/06 23:33:42] set percent 4
+[2026/11/06 23:33:42] set percent 4
+[2026/11/06 23:33:42] set percent 4
+[2026/11/06 23:33:42] set percent 4
+[2026/11/06 23:33:42] set percent 4
+[2026/11/06 23:33:42] set percent 4
+[2026/11/06 23:33:42] set percent 4
+[2026/11/06 23:33:42] set percent 4
+[2026/11/06 23:33:42] set percent 4
+[2026/11/06 23:33:42] read core.img.xz rc:0 len:455144
+[2026/11/06 23:33:42] set percent 6
+[2026/11/06 23:33:42] ventoy_unxz_stg1_img len:455144 rc:0
+[2026/11/06 23:33:42] read disk.img.xz rc:0 len:13397912
+[2026/11/06 23:33:42] set percent 8
+[2026/11/06 23:33:42] set percent 9
+[2026/11/06 23:33:42] set percent 12
+[2026/11/06 23:33:42] set percent 16
+[2026/11/06 23:33:42] set percent 17
+[2026/11/06 23:33:42] set percent 20
+[2026/11/06 23:33:42] set percent 24
+[2026/11/06 23:33:42] set percent 29
+[2026/11/06 23:33:43] set percent 33
+[2026/11/06 23:33:43] set percent 37
+[2026/11/06 23:33:43] set percent 40
+[2026/11/06 23:33:43] set percent 43
+[2026/11/06 23:33:43] set percent 50
+[2026/11/06 23:33:43] set percent 53
+[2026/11/06 23:33:43] set percent 56
+[2026/11/06 23:33:43] ventoy_unxz_efipart_img len:13397912 rc:0 unxzlen:33554432
+[2026/11/06 23:33:43] Fill MBR part table
+[2026/11/06 23:33:43] Disk signature: 0xd9483c10
+[2026/11/06 23:33:43] no need to align with 4KB
+[2026/11/06 23:33:43] ReservedSector: 0
+[2026/11/06 23:33:43] Part1StartSector:2048 Part1SectorCount:31881216 Part2StartSector:31883264
+[2026/11/06 23:33:43] Formatting part1 exFAT /dev/sdb ...
+[0126/11/06 23:33:43] Creating... 
+[2026/11/06 23:33:43] set percent 61
+[0126/11/06 23:33:43] Flushing... 
+[2026/11/06 23:33:43] set percent 61
+[2026/11/06 23:33:43] set percent 61
+[2026/11/06 23:33:43] set percent 61
+[2026/11/06 23:33:43] set percent 61
+[2026/11/06 23:33:43] Formatting part2 EFI ...
+[2026/11/06 23:33:43] Formatting part2 EFI offset:16324231168 ...
+[2026/11/06 23:33:43] VentoyProcSecureBoot 1 ...
+[2026/11/06 23:33:43] Secure boot is enabled ...
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] set percent 66
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] write disk writelen:1048576 datalen:1048576 [ success ]
+[2026/11/06 23:33:43] Writing legacy grub ...
+[2026/11/06 23:33:43] Write MBR stage1 ...
+[2026/11/06 23:33:43] lseek offset:512(512) writelen:1048064(1048064)
+[2026/11/06 23:33:43] fsync data1...
+[2026/11/06 23:33:43] set percent 80
+[2026/11/06 23:33:43] set percent 80
+[2026/11/06 23:33:43] set percent 80
+[2026/11/06 23:33:43] set percent 80
+[2026/11/06 23:33:43] set percent 80
+[2026/11/06 23:33:43] set percent 80
+[2026/11/06 23:33:43] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:44] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:45] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:46] set percent 80
+[2026/11/06 23:33:47] set percent 80
+[2026/11/06 23:33:47] set percent 80
+[2026/11/06 23:33:47] set percent 80
+[2026/11/06 23:33:47] set percent 80
+[2026/11/06 23:33:47] set percent 80
+[2026/11/06 23:33:47] set percent 80
+[2026/11/06 23:33:47] set percent 80
+[2026/11/06 23:33:47] set percent 80
+[2026/11/06 23:33:47] set percent 80
+[2026/11/06 23:33:47] set percent 80
+[2026/11/06 23:33:47] set percent 80
+[2026/11/06 23:33:47] Checking part2 efi data /dev/sdb ...
+[2026/11/06 23:33:47] set percent 82
+[2026/11/06 23:33:47] set percent 82
+[2026/11/06 23:33:47] set percent 82
+[2026/11/06 23:33:47] set percent 82
+[2026/11/06 23:33:47] set percent 82
+[2026/11/06 23:33:47] set percent 82
+[2026/11/06 23:33:47] set percent 82
+[2026/11/06 23:33:47] set percent 83
+[2026/11/06 23:33:48] set percent 83
+[2026/11/06 23:33:48] set percent 83
+[2026/11/06 23:33:48] set percent 83
+[2026/11/06 23:33:48] set percent 83
+[2026/11/06 23:33:48] set percent 85
+[2026/11/06 23:33:48] set percent 85
+[2026/11/06 23:33:48] set percent 85
+[2026/11/06 23:33:48] set percent 85
+[2026/11/06 23:33:48] set percent 87
+[2026/11/06 23:33:48] set percent 87
+[2026/11/06 23:33:48] set percent 87
+[2026/11/06 23:33:48] set percent 87
+[2026/11/06 23:33:48] set percent 87
+[2026/11/06 23:33:48] set percent 88
+[2026/11/06 23:33:48] set percent 88
+[2026/11/06 23:33:48] set percent 88
+[2026/11/06 23:33:48] set percent 88
+[2026/11/06 23:33:48] set percent 88
+[2026/11/06 23:33:48] set percent 90
+[2026/11/06 23:33:49] set percent 90
+[2026/11/06 23:33:49] set percent 90
+[2026/11/06 23:33:49] set percent 90
+[2026/11/06 23:33:49] set percent 90
+[2026/11/06 23:33:49] set percent 91
+[2026/11/06 23:33:49] set percent 91
+[2026/11/06 23:33:49] set percent 91
+[2026/11/06 23:33:49] set percent 91
+[2026/11/06 23:33:49] set percent 91
+[2026/11/06 23:33:49] set percent 91
+[2026/11/06 23:33:49] set percent 93
+[2026/11/06 23:33:49] set percent 93
+[2026/11/06 23:33:49] set percent 93
+[2026/11/06 23:33:49] set percent 93
+[2026/11/06 23:33:49] efi part data check success
+[2026/11/06 23:33:49] Writting Partition Table style:0...
+[2026/11/06 23:33:49] Writting MBR Partition Table 0 512
+[2026/11/06 23:33:49] fsync data2...
+[2026/11/06 23:33:49] ====================================
+[2026/11/06 23:33:49] ====== ventoy install success ======
+[2026/11/06 23:33:49] ====================================
+[2026/11/06 23:33:49] set percent 100
+[2026/11/06 23:33:49] ventoy_disk_enumerate_all
+[2026/11/06 23:33:49] get disk info sdb
+[2026/11/06 23:33:49] is 4k native disk <sdb> <0>
+[2026/11/06 23:33:49] get disk size from sysfs for sdb
+[2026/11/06 23:33:49] ventoy_get_vtoy_data /dev/sdb
+[2026/11/06 23:33:49] ventoy partition layout check OK: [2048 31881216] [31883264 65536]
+[2026/11/06 23:33:49] now check secure boot for /dev/sdb ...
+[2026/11/06 23:33:49] /EFI/BOOT/grubx64_real.efi find, secure boot in enabled
+[2026/11/06 23:33:49] disk:</dev/sdb 8:16> model:<VendorCo ProductCode (USB)> size:16357785600 (16 GB)
+[2026/11/06 23:33:49] /dev/sdb Ventoy:<1.1.19> MBR secureboot:1 preserve:0
+[2026/11/06 23:33:49] get disk info sda
+[2026/11/06 23:33:49] is 4k native disk <sda> <0>
+[2026/11/06 23:33:49] get disk size from sysfs for sda
+[2026/11/06 23:33:49] ventoy_get_vtoy_data /dev/sda
+[2026/11/06 23:33:49] Invalid efi part2 name <LINUX>
+[2026/11/06 23:33:49] disk:</dev/sda 8:0> model:<ATA Intenso  SSD Sat (scsi)> size:253403070464 (236 GB)
+[2026/11/06 23:33:49] /dev/sda NO Ventoy detected
+[2026/11/06 23:33:53] set percent 0
+[2026/11/06 23:33:53] fill_dev_list total disk: 2 showall:0
+[2026/11/06 23:33:53] combox count:1, active:sdb id:0
+[2026/11/06 23:46:59] on_exit_window ...
+[2026/11/06 23:46:59] ######## Ventoy2Disk GTK 1.1.19 exit ########

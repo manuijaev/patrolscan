@@ -65,7 +65,7 @@ export async function getGuardByName(name) {
 }
 
 // Create a new guard
-export async function createGuard({ name, pin, supervisorId = null }) {
+export async function createGuard({ name, pin, pinPlaintext, supervisorId = null }) {
   const existingGuards = await Guard.findAll()
   const maxId = existingGuards.length > 0 
     ? Math.max(...existingGuards.map(g => g.id)) 
@@ -76,6 +76,7 @@ export async function createGuard({ name, pin, supervisorId = null }) {
     id: maxId + 1,
     name: name.trim(),
     pin,
+    pinPlaintext: pinPlaintext || null,
     supervisorId: normalizedSupervisorId,
     role: 'guard',
     isActive: true,
@@ -86,12 +87,13 @@ export async function createGuard({ name, pin, supervisorId = null }) {
 }
 
 // Update guard
-export async function updateGuard(id, { name, pin, supervisorId }) {
+export async function updateGuard(id, { name, pin, pinPlaintext, supervisorId }) {
   const guard = await Guard.findByPk(id)
   if (!guard) return null
   
   if (name) guard.name = name
   if (pin) guard.pin = pin
+  if (pinPlaintext !== undefined) guard.pinPlaintext = pinPlaintext
   if (supervisorId !== undefined) {
     guard.supervisorId = supervisorId ? Number(supervisorId) : null
   }

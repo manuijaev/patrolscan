@@ -1,12 +1,4 @@
 import { useState, useEffect, useCallback } from 'react'
-import {
-  IconShieldCheck,
-  IconUser,
-  IconAlertCircle,
-  IconLoader2,
-  IconCheck,
-  IconNumber,
-} from '@tabler/icons-react'
 import api from '../api/axios'
 import { useNavigate } from 'react-router-dom'
 import { saveAuth } from './authStore'
@@ -14,206 +6,175 @@ import LoginLayout from '../components/layout/LoginLayout'
 
 export default function GuardLogin() {
   const navigate = useNavigate()
-  const [username, setUsername] = useState('')
   const [pin, setPin] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
-  const [switchClass, setSwitchClass] = useState('')
-  const [entryClass, setEntryClass] = useState('')
+  const [guardProfile, setGuardProfile] = useState(null) // { guardId, guardName }
 
-  useEffect(() => {
-    const direction = sessionStorage.getItem('login_flip_in')
-    if (direction === 'left' || direction === 'right') {
-      setEntryClass(`login-flip-in-${direction}`)
-      sessionStorage.removeItem('login_flip_in')
-      const timer = setTimeout(() => setEntryClass(''), 650)
-      return () => clearTimeout(timer)
-    }
-  }, [])
-
-  const submitLogin = useCallback(async () => {
-    if (username.length < 2 || pin.length !== 4) {
-      return
-    }
+  // Verify PIN and show guard profile
+  const verifyPin = useCallback(async () => {
+    if (pin.length !== 4) return
 
     setLoading(true)
     setError('')
 
     try {
-      const res = await api.post('/auth/guard/login', { username, pin })
+      const res = await api.post('/auth/guard/verify-pin', { pin })
+      setGuardProfile({ guardId: res.data.guardId, guardName: res.data.guardName })
+      setLoading(false)
+    } catch (err) {
+      setError(err.response?.data?.message || 'Invalid PIN')
+      setPin('')
+      setGuardProfile(null)
+      setLoading(false)
+    }
+  }, [pin])
+
+  // Complete login after guard confirms
+  const submitLogin = useCallback(async () => {
+    if (!guardProfile) return
+
+    setLoading(true)
+    setError('')
+
+    try {
+      const res = await api.post('/auth/guard/login', { pin })
       setSuccess(true)
       saveAuth(res.data.token, { role: 'guard', name: res.data.guardName })
-      setTimeout(() => navigate('/scan'), 800)
+      setTimeout(() => navigate('/scan'), 500)
     } catch (err) {
-      setError(err.response?.data?.message || 'Invalid username or PIN')
+      setError(err.response?.data?.message || 'Login failed')
       setPin('')
+      setGuardProfile(null)
     } finally {
       setLoading(false)
     }
-  }, [username, pin, navigate])
+  }, [guardProfile, pin, navigate])
 
-  // Auto-submit when PIN reaches 4 digits
+  // Auto-verify when 4 digits entered
   useEffect(() => {
-    if (pin.length === 4 && username.length >= 2 && !loading) {
-      submitLogin()
+    if (pin.length === 4 && !guardProfile && !loading) {
+      verifyPin()
     }
-  }, [pin, username, loading, submitLogin])
+  }, [pin, guardProfile, loading, verifyPin])
 
-  // Handle keyboard input
   const handleKeyDown = useCallback((e) => {
-    if (e.key === 'Enter' && pin.length === 4 && username.length >= 2 && !loading) {
-      submitLogin()
-    }
     if (e.key === 'Backspace' && pin.length > 0) {
       setPin(pin.slice(0, -1))
       setError('')
+      setGuardProfile(null)
     }
-  }, [pin, username, loading, submitLogin])
+  }, [pin])
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleKeyDown])
 
-  function switchToAdminLogin() {
-    if (loading || success || switchClass) return
-    setSwitchClass('login-flip-out-right')
-    sessionStorage.setItem('login_flip_in', 'right')
-    setTimeout(() => navigate('/admin-login'), 420)
+  function appendDigit(digit) {
+    if (loading || success || pin.length >= 4 || guardProfile) return
+    setPin(prev => `${prev}${digit}`.slice(0, 4))
+    setError('')
+  }
+
+  function clearPin() {
+    if (loading || success) return
+    setPin('')
+    setError('')
+    setGuardProfile(null)
   }
 
   return (
     <LoginLayout
-      title="Guard Access"
-      subtitle="Enter your credentials to begin patrol"
-      icon={<IconShieldCheck size={24} />}
-      transitionClass={`${entryClass} ${switchClass}`.trim()}
-      footer={
-        <div className="space-y-2">
-          <p>Secure Patrol Access System</p>
-          <button
-            type="button"
-            onClick={switchToAdminLogin}
-            className="text-sm text-[color:var(--accent)] hover:text-[color:var(--accent-strong)] hover:underline transition"
-            disabled={!!switchClass}
-          >
-            Switch to Admin Login
-          </button>
-        </div>
-      }
+      role="guard"
+      title="Guard sign in"
+      subtitle="Enter your 4-digit PIN to access the patrol scanner."
     >
-      <form className="space-y-5 login-form" onSubmit={e => { e.preventDefault(); submitLogin(); }}>
+      <form className="space-y-5" onSubmit={e => { e.preventDefault(); guardProfile ? submitLogin() : verifyPin() }}>
         {error && (
-          <div className="login-alert login-alert-error flex items-center gap-2 px-4 py-3 rounded-lg bg-red-50 dark:bg-red-900/20 
-            border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm">
-            <IconAlertCircle size={16} />
-            <span>{error}</span>
+          <div className="login-alert border border-[color:var(--danger)] bg-[color:var(--danger-soft)] px-3 py-2.5 text-sm text-[color:var(--danger)]">
+            {error}
           </div>
         )}
 
         {success && (
-          <div className="login-alert login-alert-success flex items-center gap-2 px-4 py-3 rounded-lg bg-green-50 dark:bg-green-900/20 
-            border border-green-200 dark:border-green-800 text-green-600 dark:text-green-400 text-sm">
-            <IconCheck size={16} />
-            <span>Access granted. Redirecting...</span>
+          <div className="login-alert border border-[color:var(--border)] bg-[color:var(--success-soft)] px-3 py-2.5 text-sm text-[color:var(--text)]">
+            Access granted. Opening scanner...
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <label className="text-left text-xs font-medium text-[color:var(--text-muted)] uppercase tracking-wide">
-            Username
-          </label>
-          <div className="relative group login-input-wrap">
-            <IconUser className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)] 
-              group-focus-within:text-[color:var(--accent)] transition-colors" size={20} />
-            <input
-              type="text"
-              placeholder="Enter your username"
-              value={username}
-              onChange={e => { setUsername(e.target.value); setError(''); }}
-              className="login-input w-full pl-11 pr-4 py-3 rounded-lg bg-[color:var(--bg-muted)]
-                border border-[color:var(--border)] focus:outline-none focus:border-[color:var(--accent)]
-                focus:ring-2 focus:ring-[color:var(--accent)]/20 transition-all text-sm
-                placeholder:text-[color:var(--text-muted)]"
-              disabled={loading || success}
-              autoComplete="off"
-              autoFocus
-            />
+        {/* Show guard profile after PIN verification */}
+        {guardProfile && !success && (
+          <div className="border border-[color:var(--border)] bg-[color:var(--panel)] rounded-lg p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-[color:var(--accent)] text-white flex items-center justify-center text-lg font-semibold">
+                {guardProfile.guardName.charAt(0).toUpperCase()}
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[color:var(--text)]">Welcome back</p>
+                <p className="text-base font-semibold text-[color:var(--text)]">{guardProfile.guardName}</p>
+              </div>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="space-y-3">
-          <label className="text-left text-xs font-medium text-[color:var(--text-muted)] uppercase tracking-wide">
-            4-Digit PIN
+          <label className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)]">
+            {guardProfile ? 'Confirm to continue' : 'Enter your 4-digit PIN'}
           </label>
-          
-          {/* PIN Dots Display */}
-          <div className="flex justify-center gap-3 py-2">
+          <div className="pin-dots">
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-200
-                  ${pin.length > i 
-                    ? 'bg-[color:var(--accent)] text-white shadow-lg shadow-[color:var(--accent)]/30' 
-                    : 'bg-[color:var(--bg-muted)] border border-[color:var(--border)]'
-                  }`}
+                className={`pin-dot ${pin.length > i ? 'is-filled' : ''}`}
               >
-                {pin.length > i ? (
-                  <IconCheck size={20} />
-                ) : (
-                  <IconNumber size={16} className="text-[color:var(--text-muted)]" />
-                )}
+                {pin.length > i ? '•' : ''}
               </div>
             ))}
           </div>
-          
-          {/* PIN Input */}
-          <input
-            type="password"
-            inputMode="numeric"
-            maxLength={4}
-            value={pin}
-            onChange={e => {
-              const value = e.target.value.replace(/\D/g, '')
-              if (value.length <= 4) {
-                setPin(value)
-                setError('')
-              }
-            }}
-            className="login-input text-center text-xl tracking-[0.5em] font-mono w-full py-3
-              bg-[color:var(--bg-muted)] border border-[color:var(--border)] rounded-lg
-              focus:outline-none focus:border-[color:var(--accent)] focus:ring-2 
-              focus:ring-[color:var(--accent)]/20 transition-all
-              placeholder:text-[color:var(--text-muted)]"
-            placeholder="0000"
-            disabled={loading || success}
-            autoComplete="off"
-          />
+
+          {!guardProfile && (
+            <div className="pin-pad">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    if (key === 'C') clearPin()
+                    else if (key === '⌫') setPin(prev => prev.slice(0, -1))
+                    else appendDigit(key)
+                  }}
+                  className="pin-key"
+                  disabled={loading || success}
+                  aria-label={key === 'C' ? 'Clear PIN' : key === '⌫' ? 'Delete last digit' : `Digit ${key}`}
+                >
+                  {key}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        <button
-          type="submit"
-          disabled={username.length < 2 || pin.length !== 4 || loading || success}
-          className="login-cta w-full py-3 rounded-lg bg-[color:var(--accent)] text-white
-            hover:bg-[color:var(--accent-strong)] transition-all font-medium text-sm
-            disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2
-            shadow-lg shadow-[color:var(--accent)]/20"
-        >
-          {loading ? (
-            <>
-              <IconLoader2 size={18} className="animate-spin" />
-              Verifying Credentials...
-            </>
-          ) : success ? (
-            <>
-              <IconCheck size={18} />
-              Access Granted
-            </>
-          ) : (
-            'Sign In to Patrol System'
-          )}
-        </button>
+        {guardProfile && (
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={clearPin}
+              disabled={loading || success}
+              className="flex-1 py-2.5 rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition disabled:opacity-50"
+            >
+              Not you?
+            </button>
+            <button
+              type="submit"
+              disabled={loading || success}
+              className="flex-1 ui-btn ui-btn-primary py-2.5 disabled:opacity-50"
+            >
+              {loading ? 'Starting...' : success ? 'Access granted' : 'Start patrol'}
+            </button>
+          </div>
+        )}
       </form>
     </LoginLayout>
   )

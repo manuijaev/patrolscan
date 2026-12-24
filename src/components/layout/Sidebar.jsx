@@ -1,47 +1,62 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { getToken, getUser } from '../../auth/authStore'
+import api from '../../api/axios'
+import UserMenu from '../UserMenu'
 import {
-  IconLayoutDashboard,
+  IconLayoutGrid,
+  IconClock,
+  IconAlertTriangle,
+  IconList,
+  IconFileChart,
   IconUsers,
   IconMapPin,
-  IconQrcode,
-  IconAlertCircle,
-  IconShieldCheck,
-  IconLogout,
-  IconX,
-  IconCalendarTime,
-  IconShield,
-  IconSettings,
-  IconClipboardList
+  IconAdjustmentsHorizontal,
 } from '@tabler/icons-react'
-import { logout, getToken, getUser } from '../../auth/authStore'
-import api from '../../api/axios'
 
-const baseMenu = [
-  { name: 'Dashboard', path: '/dashboard', icon: IconLayoutDashboard },
-  { name: 'Upcoming Patrols', path: '/upcoming-patrols', icon: IconCalendarTime },
-  { name: 'Guard', path: '/guards', icon: IconUsers },
-  { name: 'Checkpoints', path: '/checkpoints', icon: IconMapPin },
-  { name: 'Patrols', path: '/patrols', icon: IconQrcode },
-  { name: 'Reports', path: '/reports', icon: IconClipboardList },
-  { name: 'Incidents', path: '/incidents', icon: IconAlertCircle },
-  { name: 'Settings', path: '/settings', icon: IconSettings },
-]
 const INCIDENTS_SEEN_AT_KEY = 'admin_incidents_seen_at_v1'
 
-export default function Sidebar({ variant = 'desktop', onClose }) {
+const iconProps = {
+  size: 20,
+  strokeWidth: 1.8,
+  'aria-hidden': true,
+}
+
+export default function Sidebar({ variant = 'desktop', onClose, onOpenProfile, onOpenChangePassword }) {
   const location = useLocation()
   const [incidentCount, setIncidentCount] = useState(0)
   const user = getUser()
   const isSupervisor = user?.role === 'supervisor'
-  const guardsTabLabel = isSupervisor ? 'Guard' : 'Supervisor'
-  const menuWithRoleLabel = baseMenu.map(item =>
-    item.path === '/guards' ? { ...item, name: guardsTabLabel } : item
-  )
-  const filteredBaseMenu = isSupervisor ? menuWithRoleLabel.filter(item => item.path !== '/dashboard') : menuWithRoleLabel
-  const navMenu = isSupervisor
-    ? [{ name: 'Supervisor Dashboard', path: '/supervisor-dashboard', icon: IconShield }, ...filteredBaseMenu]
-    : menuWithRoleLabel
+  const [avatar, setAvatar] = useState(user?.avatar || '')
+
+  const operations = isSupervisor
+    ? [
+        { name: 'Command Center', path: '/supervisor-dashboard', icon: IconLayoutGrid },
+        { name: 'Upcoming Patrols', path: '/upcoming-patrols', icon: IconClock },
+        { name: 'Incidents', path: '/incidents', icon: IconAlertTriangle },
+      ]
+    : [
+        { name: 'Command Center', path: '/dashboard', icon: IconLayoutGrid },
+        { name: 'Upcoming Patrols', path: '/upcoming-patrols', icon: IconClock },
+        { name: 'Incidents', path: '/incidents', icon: IconAlertTriangle },
+      ]
+
+  const evidence = [
+    { name: 'Patrol Logs', path: '/patrols', icon: IconList },
+    { name: 'Reports', path: '/reports', icon: IconFileChart },
+  ]
+
+  const setup = [
+    { name: isSupervisor ? 'Guards' : 'Staff', path: '/guards', icon: IconUsers },
+    { name: 'Checkpoints', path: '/checkpoints', icon: IconMapPin },
+    { name: 'Settings', path: '/settings', icon: IconAdjustmentsHorizontal },
+  ]
+
+  const groups = [
+    { label: 'Operations', items: operations },
+    { label: 'Evidence', items: evidence },
+    { label: 'Setup', items: setup },
+  ]
 
   function getSeenAt() {
     return localStorage.getItem(INCIDENTS_SEEN_AT_KEY)
@@ -55,7 +70,7 @@ export default function Sidebar({ variant = 'desktop', onClose }) {
   useEffect(() => {
     let active = true
 
-    if (location.pathname === '/reports') {
+    if (location.pathname === '/reports' || location.pathname === '/incidents') {
       setIncidentCount(0)
     }
 
@@ -96,7 +111,7 @@ export default function Sidebar({ variant = 'desktop', onClose }) {
 
     const onIncidentsChanged = () => loadIncidentCount()
     window.addEventListener('incidents:changed', onIncidentsChanged)
-    loadIncidentCount(location.pathname === '/reports')
+    loadIncidentCount(location.pathname === '/reports' || location.pathname === '/incidents')
     const intervalId = setInterval(loadIncidentCount, 30000)
 
     return () => {
@@ -106,10 +121,16 @@ export default function Sidebar({ variant = 'desktop', onClose }) {
     }
   }, [location.pathname])
 
-  function handleLogout() {
-    logout()
-    window.location.href = '/admin-login'
-  }
+  // Listen for profile updates
+  useEffect(() => {
+    function handleProfileUpdate() {
+      const updatedUser = getUser()
+      setAvatar(updatedUser?.avatar || '')
+    }
+
+    window.addEventListener('profile:updated', handleProfileUpdate)
+    return () => window.removeEventListener('profile:updated', handleProfileUpdate)
+  }, [])
 
   function handleNavItemClick() {
     if (typeof onClose === 'function') {
@@ -118,81 +139,71 @@ export default function Sidebar({ variant = 'desktop', onClose }) {
   }
 
   return (
-    <aside
+    <nav
+      aria-label="Main"
       className={`
         ${variant === 'desktop' ? 'hidden md:flex' : 'flex'}
-        w-64 xl:w-72 bg-[color:var(--panel)]/90 backdrop-blur-xl
-        border-r border-[color:var(--border)] flex-col
+        sidebar-nav
       `}
     >
-      {/* Logo */}
-      <div className="px-6 pt-6 pb-4 flex items-center justify-between gap-3 text-[color:var(--accent)] font-semibold text-lg">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-[color:var(--accent-soft)] ring-1 ring-[color:var(--accent)]/30 shadow-[0_0_18px_rgba(28,202,216,0.25)]">
-            <IconShieldCheck className="drop-shadow-[0_0_10px_rgba(28,202,216,0.6)]" />
-          </div>
-          <span className="whitespace-nowrap">PatrolScan</span>
+      {/* Header */}
+      <div className="sidebar-header">
+        <div className="sidebar-logo-tile">
+          <img src="/patrolscanimg.png" alt="" className="sidebar-logo-img" />
+        </div>
+        <div>
+          <p className="sidebar-brand-name">PatrolScan</p>
+          <p className="sidebar-brand-tagline">Operations</p>
         </div>
         {variant === 'mobile' && (
           <button
             type="button"
             onClick={onClose}
-            className="ml-4 p-2 rounded-lg text-[color:var(--text-muted)] hover:text-[color:var(--text)] hover:bg-[color:var(--bg-muted)] transition"
+            className="ml-auto text-xs font-semibold text-[color:var(--nav-muted)] hover:text-[color:var(--nav-text)] transition-colors"
+            aria-label="Close menu"
           >
-            <IconX size={18} />
+            Close
           </button>
         )}
       </div>
 
-      {/* Navigation */}
-      <nav className="px-4 space-y-2 mt-2">
-        {navMenu.map(({ name, path, icon: Icon }) => (
-          <NavLink
-            key={path}
-            to={path}
-            onClick={handleNavItemClick}
-            className={({ isActive }) =>
-              `
-              group flex items-center gap-3 w-full px-4 py-3 rounded-xl transition
-              ${isActive
-                ? 'bg-[color:var(--accent-soft)] text-[color:var(--accent)] ring-1 ring-[color:var(--accent)]/30'
-                : 'text-[color:var(--text-muted)] hover:bg-[color:var(--bg-muted)] hover:text-[color:var(--text)]'}
-              `
-            }
-          >
-            <Icon
-              size={20}
-              className="group-hover:text-[color:var(--accent)] transition"
-            />
-            <span className="font-medium">{name}</span>
-            {name === 'Incidents' && incidentCount > 0 && (
-              <span
-                className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-semibold text-white"
-                aria-label={`${incidentCount} incidents`}
-              >
-                {incidentCount > 99 ? '99+' : incidentCount}
-              </span>
-            )}
-          </NavLink>
+      {/* Nav sections */}
+      <div className="sidebar-scroll">
+        {groups.map(group => (
+          <section key={group.label} className="sidebar-section">
+            <h2 className="sidebar-section-heading">{group.label}</h2>
+            <div className="sidebar-nav-list">
+              {group.items.map(({ name, path, icon: Icon }) => (
+                <NavLink
+                  key={path}
+                  to={path}
+                  onClick={handleNavItemClick}
+                  className={({ isActive }) =>
+                    `sidebar-nav-item ${isActive ? 'is-active' : ''}`
+                  }
+                  aria-current={({ isActive }) => (isActive ? 'page' : undefined)}
+                >
+                  <Icon {...iconProps} />
+                  <span>{name}</span>
+                  {name === 'Incidents' && incidentCount > 0 && (
+                    <span className="sidebar-badge" aria-label={`${incidentCount} open incidents`}>
+                      {incidentCount > 99 ? '99+' : incidentCount}
+                    </span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </section>
         ))}
-      </nav>
-
-      <div className="flex-1" />
-
-      {/* Logout Button */}
-      <div className="p-4 border-t border-[color:var(--border)]">
-        <button
-          onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[color:var(--text-muted)] hover:bg-[color:var(--bg-muted)] hover:text-[color:var(--text)] transition"
-        >
-          <IconLogout size={20} />
-          <span className="font-medium">Logout</span>
-        </button>
       </div>
 
-      <div className="p-4 text-xs text-[color:var(--text-muted)]">
-        © PatrolScan
+      {/* Footer */}
+      <div className="sidebar-footer">
+        <UserMenu 
+          onOpenProfile={onOpenProfile}
+          onOpenChangePassword={onOpenChangePassword}
+        />
       </div>
-    </aside>
+    </nav>
   )
 }

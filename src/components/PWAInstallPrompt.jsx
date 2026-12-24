@@ -5,7 +5,7 @@ const PWA_CONFIG = {
   admin: {
     name: 'Patrolscan Admin',
     shortName: 'Patrolscan admin',
-    themeColor: '#7c3aed',
+    themeColor: '#c1121f',
     description: 'Install the Patrolscan Portal on your home screen for quick access.',
     icon: '/patrolscanimg.png',
     storageKey: 'adminPwaPromptDismissed'
@@ -13,7 +13,7 @@ const PWA_CONFIG = {
   guard: {
     name: 'Patrol Scan',
     shortName: 'PatrolScan',
-    themeColor: '#2563eb',
+    themeColor: '#c1121f',
     description: 'Install this app on your home screen for quick access and offline functionality.',
     icon: '/patrolscanimg.png',
     storageKey: 'guardPwaPromptDismissed'
@@ -80,7 +80,7 @@ export default function PWAInstallPrompt() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-80 bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 z-50 p-4">
+    <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-80 rounded border border-[color:var(--border)] bg-[color:var(--panel)] z-50 p-4">
       <div className="flex items-start gap-3">
         <img 
           src={config.icon} 
@@ -89,8 +89,8 @@ export default function PWAInstallPrompt() {
           style={{ borderColor: config.themeColor, borderWidth: '2px' }}
         />
         <div className="flex-1">
-          <h3 className="font-semibold text-gray-900 dark:text-white">Install {config.shortName}</h3>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+          <h3 className="font-semibold text-[color:var(--text)]">Install {config.shortName}</h3>
+          <p className="text-sm text-[color:var(--text-muted)] mt-1">
             {config.description}
           </p>
           <div className="flex gap-2 mt-3">
@@ -98,14 +98,14 @@ export default function PWAInstallPrompt() {
               onClick={handleInstall}
               className="flex-1 py-2 rounded-lg text-white font-medium text-sm transition"
               style={{ backgroundColor: config.themeColor }}
-              onMouseOver={(e) => e.target.style.backgroundColor = pwaType === 'admin' ? '#6d28d9' : '#1d4ed8'}
+              onMouseOver={(e) => e.target.style.backgroundColor = '#9b0e18'}
               onMouseOut={(e) => e.target.style.backgroundColor = config.themeColor}
             >
               Install App
             </button>
             <button
               onClick={handleClose}
-              className="px-4 py-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-medium text-sm transition"
+              className="px-4 py-2 rounded-lg bg-[color:var(--bg-muted)] text-[color:var(--text)] font-medium text-sm"
             >
               Not Now
             </button>

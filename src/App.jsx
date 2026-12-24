@@ -14,11 +14,16 @@ import Settings from './pages/Settings'
 
 import AdminLogin from './auth/AdminLogin'
 import AdminRegister from './auth/AdminRegister'
+import AdminForgotPassword from './auth/AdminForgotPassword'
+import AdminResetPassword from './auth/AdminResetPassword'
+import AdminAcceptInvite from './auth/AdminAcceptInvite'
 import GuardLogin from './auth/GuardLogin'
 import RequireAuth from './auth/RequireAuth'
 import { getUser } from './auth/authStore'
+import { useState } from 'react'
 import PWAInstallPrompt from './components/PWAInstallPrompt'
 import DynamicManifest from './components/DynamicManifest'
+import AppSplash, { shouldShowSplash } from './components/AppSplash'
 
 function GuardLoginPage() {
   const user = getUser()
@@ -44,14 +49,19 @@ function GuardLoginPage() {
 export default function App() {
   const user = getUser()
   const defaultRoute = user?.role === 'supervisor' ? '/supervisor-dashboard' : '/dashboard'
+  const [showSplash, setShowSplash] = useState(() => shouldShowSplash())
   return (
     <>
+      {showSplash && <AppSplash onDone={() => setShowSplash(false)} />}
       <DynamicManifest />
       <Routes>
       {/* Public */}
       <Route path="/" element={<Navigate to="/guard-login" replace />} />
       <Route path="/admin-login" element={<AdminLogin />} />
       <Route path="/admin-register" element={<AdminRegister />} />
+      <Route path="/forgot-password" element={<AdminForgotPassword />} />
+      <Route path="/reset-password" element={<AdminResetPassword />} />
+      <Route path="/accept-invite" element={<AdminAcceptInvite />} />
       <Route path="/guard-login" element={<GuardLoginPage />} />
 
       {/* Protected */}

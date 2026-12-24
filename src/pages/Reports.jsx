@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  IconDownload,
-  IconCalendar,
-  IconUser,
-  IconMapPin,
-  IconClock,
-  IconSearch,
-  IconLoader2,
-  IconTrash,
-  IconCheck,
-} from '@tabler/icons-react'
 import api from '../api/axios'
 import { getToken } from '../auth/authStore'
 import { exportPatrolReport } from '../utils/exportReport'
+import PageHeader from '../components/ui/PageHeader'
+import StatusBadge from '../components/ui/StatusBadge'
+import { TableSkeleton } from '../components/ui/LoadingSkeleton'
 
 function getDeletionRangeStart(range) {
   const now = new Date()
@@ -394,20 +386,17 @@ export default function Reports({ showHeading = true }) {
   return (
     <div className="space-y-6">
       {showHeading && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-xl font-semibold">Reports</h2>
-            <p className="text-sm text-[color:var(--text-muted)]">
-              View patrol scan history and export reports.
-            </p>
-          </div>
-
-          {selectionMode ? (
+        <PageHeader
+          title="Reports"
+          subtitle="View patrol scan history and export reports."
+          actions={
+          selectionMode ? (
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={deleteRange}
                 onChange={(e) => setDeleteRange(e.target.value)}
-                className="rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2 text-sm"
+                className="ui-input text-sm"
+                style={{ width: 'auto' }}
               >
                 <option value="7d">Last 7 Days</option>
                 <option value="1m">Last Month</option>
@@ -416,17 +405,16 @@ export default function Reports({ showHeading = true }) {
               </select>
               <button
                 onClick={exitSelectionMode}
-                className="px-4 py-2 rounded-xl border border-[color:var(--border)] text-sm"
+                className="ui-btn ui-btn-secondary"
               >
                 Cancel
               </button>
               <button
                 onClick={deleteSelectedScans}
                 disabled={!selectedScanIds.length || deleting}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700 transition disabled:opacity-50"
+                className="ui-btn ui-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <IconTrash size={16} />
-                {deleting ? 'Deleting...' : `Delete (${selectedScanIds.length})`}
+                {deleting ? 'Deleting…' : `Delete (${selectedScanIds.length})`}
               </button>
             </div>
           ) : (
@@ -434,34 +422,28 @@ export default function Reports({ showHeading = true }) {
               <button
                 onClick={() => setSelectionMode(true)}
                 disabled={!filteredScans.length}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition text-sm disabled:opacity-50"
+                className="ui-btn ui-btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <IconCheck size={16} />
                 Select
-              </button>
-              <button
-                onClick={exportPDF}
-                disabled={!filteredScans.length}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 text-white
-                hover:bg-red-700 transition font-medium disabled:opacity-50
-                disabled:cursor-not-allowed"
-              >
-                <IconDownload size={18} />
-                Export PDF
               </button>
               <button
                 onClick={exportCSV}
                 disabled={!filteredScans.length}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[color:var(--accent)]
-                hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50
-                disabled:cursor-not-allowed"
+                className="ui-btn ui-btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <IconDownload size={18} />
                 Export CSV
               </button>
+              <button
+                onClick={exportPDF}
+                disabled={!filteredScans.length}
+                className="ui-btn ui-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Export PDF
+              </button>
             </div>
-          )}
-        </div>
+          )
+          }
+        />
       )}
 
       {!showHeading && (
@@ -471,7 +453,8 @@ export default function Reports({ showHeading = true }) {
               <select
                 value={deleteRange}
                 onChange={(e) => setDeleteRange(e.target.value)}
-                className="rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2 text-sm"
+                className="ui-input text-sm"
+                style={{ width: 'auto' }}
               >
                 <option value="7d">Last 7 Days</option>
                 <option value="1m">Last Month</option>
@@ -480,17 +463,16 @@ export default function Reports({ showHeading = true }) {
               </select>
               <button
                 onClick={exitSelectionMode}
-                className="px-4 py-2 rounded-xl border border-[color:var(--border)] text-sm"
+                className="ui-btn ui-btn-secondary"
               >
                 Cancel
               </button>
               <button
                 onClick={deleteSelectedScans}
                 disabled={!selectedScanIds.length || deleting}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700 transition disabled:opacity-50"
+                className="ui-btn ui-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <IconTrash size={16} />
-                {deleting ? 'Deleting...' : `Delete (${selectedScanIds.length})`}
+                {deleting ? 'Deleting…' : `Delete (${selectedScanIds.length})`}
               </button>
             </>
           ) : (
@@ -498,30 +480,23 @@ export default function Reports({ showHeading = true }) {
               <button
                 onClick={() => setSelectionMode(true)}
                 disabled={!filteredScans.length}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition text-sm disabled:opacity-50"
+                className="ui-btn ui-btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <IconCheck size={16} />
                 Select
-              </button>
-              <button
-                onClick={exportPDF}
-                disabled={!filteredScans.length}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 text-white
-                hover:bg-red-700 transition font-medium disabled:opacity-50
-                disabled:cursor-not-allowed"
-              >
-                <IconDownload size={18} />
-                Export PDF
               </button>
               <button
                 onClick={exportCSV}
                 disabled={!filteredScans.length}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[color:var(--accent)]
-                hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50
-                disabled:cursor-not-allowed"
+                className="ui-btn ui-btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <IconDownload size={18} />
                 Export CSV
+              </button>
+              <button
+                onClick={exportPDF}
+                disabled={!filteredScans.length}
+                className="ui-btn ui-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Export PDF
               </button>
             </>
           )}
@@ -529,29 +504,29 @@ export default function Reports({ showHeading = true }) {
       )}
 
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400">
+        <div className="p-4 rounded bg-[color:var(--danger-soft)] border border-[color:var(--danger)] dark:border-red-800 text-[color:var(--danger)] dark:text-[color:var(--danger)]">
           <p className="text-sm font-medium">{error}</p>
         </div>
       )}
 
       {showHeading && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-4 shadow-[var(--shadow)]">
+          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-4">
             <p className="text-sm text-[color:var(--text-muted)]">Total Scans</p>
             <p className="text-2xl font-semibold">{totalScans}</p>
           </div>
-          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-4 shadow-[var(--shadow)]">
+          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-4">
             <p className="text-sm text-[color:var(--text-muted)]">Active Guards</p>
             <p className="text-2xl font-semibold">{uniqueGuards}</p>
           </div>
-          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-4 shadow-[var(--shadow)]">
+          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-4">
             <p className="text-sm text-[color:var(--text-muted)]">Checkpoints Visited</p>
             <p className="text-2xl font-semibold">{uniqueCheckpoints}</p>
           </div>
         </div>
       )}
 
-      <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-4 shadow-[var(--shadow)]">
+      <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-4">
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="flex-1">
             <label className="text-sm text-[color:var(--text-muted)] mb-1 block">Date Range</label>
@@ -559,7 +534,7 @@ export default function Reports({ showHeading = true }) {
               <select
                 value={dateRange}
                 onChange={(e) => setDateRange(e.target.value)}
-                className="flex-1 rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                className="flex-1 rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                   focus:outline-none focus:border-[color:var(--accent)] text-sm"
               >
                 <option value="today">Today</option>
@@ -575,7 +550,7 @@ export default function Reports({ showHeading = true }) {
                       type="date"
                       value={customStart}
                       onChange={(e) => setCustomStart(e.target.value)}
-                      className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                      className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                         focus:outline-none focus:border-[color:var(--accent)] text-sm"
                     />
                   </div>
@@ -584,7 +559,7 @@ export default function Reports({ showHeading = true }) {
                       type="date"
                       value={customEnd}
                       onChange={(e) => setCustomEnd(e.target.value)}
-                      className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
+                      className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                         focus:outline-none focus:border-[color:var(--accent)] text-sm"
                     />
                   </div>
@@ -596,13 +571,12 @@ export default function Reports({ showHeading = true }) {
           <div className="flex-1">
             <label className="text-sm text-[color:var(--text-muted)] mb-1 block">Search</label>
             <div className="relative">
-              <IconSearch size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)]" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search by guard, checkpoint, location, or reason..."
-                className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] pl-10 pr-3 py-2
+                className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                   focus:outline-none focus:border-[color:var(--accent)] text-sm"
               />
               {searchTerm && (
@@ -618,14 +592,9 @@ export default function Reports({ showHeading = true }) {
         </div>
       </div>
 
-      <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl overflow-hidden shadow-[var(--shadow)]">
+      <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center">
-            <div className="flex items-center justify-center gap-2 text-[color:var(--text-muted)]">
-              <IconLoader2 size={18} className="animate-spin" />
-              <span>Loading scans...</span>
-            </div>
-          </div>
+          <TableSkeleton />
         ) : displayedScans.length > 0 ? (
           <>
             <div className="sm:hidden divide-y divide-[color:var(--border)]">
@@ -647,9 +616,7 @@ export default function Reports({ showHeading = true }) {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-sm">
-                        <IconCalendar size={15} className="text-[color:var(--text-muted)]" />
                         <span>{formatDate(scanItem.scannedAt)}</span>
-                        <IconClock size={14} className="text-[color:var(--text-muted)]" />
                         <span className="text-[color:var(--text-muted)]">{formatTime(scanItem.scannedAt)}</span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -662,15 +629,7 @@ export default function Reports({ showHeading = true }) {
                             className="h-4 w-4"
                           />
                         )}
-                        <span
-                          className={`text-xs px-2 py-1 rounded-full border ${
-                            scanItem.result === 'failed'
-                              ? 'border-red-300 text-red-600 bg-red-50 dark:bg-red-900/20 dark:border-red-700'
-                              : 'border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-700'
-                          }`}
-                        >
-                          {scanItem.result === 'failed' ? 'Failed' : 'Passed'}
-                        </span>
+                        <StatusBadge>{scanItem.result === 'failed' ? 'Failed' : 'Passed'}</StatusBadge>
                       </div>
                     </div>
 
@@ -680,7 +639,7 @@ export default function Reports({ showHeading = true }) {
                       <p><span className="text-[color:var(--text-muted)]">Location:</span> {scanItem.locationText || 'No location data'}</p>
                     </div>
 
-                    <div className="rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-muted)] p-3 text-xs space-y-1">
+                    <div className="rounded border border-[color:var(--border)] bg-[color:var(--bg-muted)] p-3 text-xs space-y-1">
                       <p><span className="text-[color:var(--text-muted)]">Reason:</span> {scanItem.resultDetails.reason}</p>
                       <p><span className="text-[color:var(--text-muted)]">GPS accuracy:</span> {toMetersText(scanItem.resultDetails.gpsAccuracy)}</p>
                       <p><span className="text-[color:var(--text-muted)]">Distance / allowed:</span> {scanItem.resultDetails.distanceVsAllowed}</p>
@@ -731,21 +690,17 @@ export default function Reports({ showHeading = true }) {
                         )}
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <IconCalendar size={16} className="text-[color:var(--text-muted)] flex-shrink-0" />
                             <span className="text-sm">{formatDate(scanItem.scannedAt)}</span>
-                            <IconClock size={14} className="text-[color:var(--text-muted)] flex-shrink-0" />
                             <span className="text-sm text-[color:var(--text-muted)]">{formatTime(scanItem.scannedAt)}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <IconUser size={16} className="text-[color:var(--text-muted)] flex-shrink-0" />
                             <span className="text-sm truncate max-w-[150px]">{scanItem.guardName || 'Unknown Guard'}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <IconMapPin size={16} className="text-[color:var(--accent)] flex-shrink-0" />
                             <span className="text-sm truncate max-w-[180px]">{scanItem.checkpointName || 'Unknown Checkpoint'}</span>
                           </div>
                         </td>
@@ -753,15 +708,7 @@ export default function Reports({ showHeading = true }) {
                           <div className="text-sm text-[color:var(--text-muted)] max-w-[220px]">{scanItem.locationText || 'No location data'}</div>
                         </td>
                         <td className="px-4 py-3">
-                          <span
-                            className={`text-xs px-2 py-1 rounded-full border ${
-                              scanItem.result === 'failed'
-                                ? 'border-red-300 text-red-600 bg-red-50 dark:bg-red-900/20 dark:border-red-700'
-                                : 'border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-700'
-                            }`}
-                          >
-                            {scanItem.result === 'failed' ? 'Failed' : 'Passed'}
-                          </span>
+                          <StatusBadge>{scanItem.result === 'failed' ? 'Failed' : 'Passed'}</StatusBadge>
                         </td>
                         <td className="px-4 py-3">
                           <div className="text-sm text-[color:var(--text-muted)] max-w-[280px]">{scanItem.resultDetails.reason}</div>

@@ -1,16 +1,32 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="light">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/png" href="/patrolscanimg.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PatrolScan">
     <link rel="apple-touch-icon" href="/patrolscanimg.png">
     <link rel="manifest" href="/guard-manifest.json" id="pwa-manifest">
-    <meta name="theme-color" content="#2563eb" id="theme-color">
+    <meta name="theme-color" content="#111111" id="theme-color">
     <title>Patrol Scan</title>
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('ui_palette') !== 'wrb') {
+            localStorage.setItem('theme', 'light');
+            localStorage.setItem('ui_palette', 'wrb');
+          }
+          var stored = localStorage.getItem('theme');
+          var dark = stored === 'dark';
+          document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.classList.toggle('light', !dark);
+        } catch (e) {
+          document.documentElement.classList.add('light');
+        }
+      })();
+    </script>
     <script>
       // Dynamic manifest loader based on URL path
       (function() {
@@ -37,12 +53,12 @@
         
         if (path.includes('admin')) {
           manifestEl.setAttribute('href', '/admin-manifest.json');
-          themeEl.setAttribute('content', '#7c3aed');
+          themeEl.setAttribute('content', '#111111');
           titleEl.textContent = 'Patrolscan Admin';
           appleTitleEl.setAttribute('content', 'Patrolscan admin');
         } else {
           manifestEl.setAttribute('href', '/guard-manifest.json');
-          themeEl.setAttribute('content', '#2563eb');
+          themeEl.setAttribute('content', '#111111');
           titleEl.textContent = 'Patrol Scan';
           appleTitleEl.setAttribute('content', 'PatrolScan');
         }

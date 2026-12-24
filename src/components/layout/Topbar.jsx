@@ -1,29 +1,67 @@
-import { IconUserCircle, IconMenu2 } from '@tabler/icons-react'
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import ThemeToggle from '../ui/ThemeToggle'
 import NotificationBell from '../ui/NotificationBell'
+import { getUser } from '../../auth/authStore'
+
+function userRoleTitle() {
+  return getUser()?.role === 'supervisor' ? 'Guards' : 'Staff'
+}
+
+const PAGE_TITLES = {
+  '/dashboard': 'Command Center',
+  '/supervisor-dashboard': 'Supervisor Command Center',
+  '/upcoming-patrols': 'Upcoming Patrols',
+  '/guards': userRoleTitle(),
+  '/checkpoints': 'Checkpoints',
+  '/patrols': 'Patrol Logs',
+  '/reports': 'Reports',
+  '/incidents': 'Incidents',
+  '/settings': 'Settings',
+}
 
 export default function Topbar({ onToggleSidebar }) {
+  const location = useLocation()
+  const user = getUser()
+  const [now, setNow] = useState(() => new Date())
+  const title = PAGE_TITLES[location.pathname] || 'PatrolScan'
+  const roleLabel = user?.role === 'supervisor' ? 'Supervisor' : 'Administrator'
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
   return (
-    <header className="h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between border-b border-[color:var(--border)] bg-[color:var(--panel)]/90 backdrop-blur-xl relative z-40">
-      <div className="flex items-center gap-3">
+    <header className="h-14 px-4 sm:px-6 lg:px-8 flex items-center justify-between border-b border-[color:var(--border)] bg-[color:var(--panel)] relative z-40">
+      <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="md:hidden inline-flex items-center justify-center p-2 rounded-lg border border-[color:var(--border)] bg-[color:var(--bg-muted)] text-[color:var(--text)] hover:bg-[color:var(--panel)] transition"
+          className="md:hidden inline-flex items-center justify-center border border-[color:var(--border)] bg-[color:var(--panel)] px-2 py-1 text-xs font-semibold text-[color:var(--text)]"
           aria-label="Open navigation"
         >
-          <IconMenu2 size={18} />
+          Menu
         </button>
-        <h1 className="text-lg font-semibold tracking-wide">
-          Dashboard
-        </h1>
+        <div className="min-w-0">
+          <h1 className="text-sm font-semibold tracking-wide truncate">{title}</h1>
+          <p className="hidden sm:block text-[11px] uppercase tracking-wider text-[color:var(--text-muted)]">
+            {roleLabel}
+          </p>
+        </div>
       </div>
 
-      <div className="flex items-center gap-5">
+      <div className="flex items-center gap-3">
+        <time className="hidden md:block text-xs tabular-nums text-[color:var(--text-muted)]">
+          {now.toLocaleString([], {
+            weekday: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })}
+        </time>
         <ThemeToggle />
         <NotificationBell />
-
-        <IconUserCircle className="text-[color:var(--text-muted)] hover:text-[color:var(--text)] transition" />
       </div>
     </header>
   )

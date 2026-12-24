@@ -1,19 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import {
-  IconPlus,
-  IconTrash,
-  IconX,
-  IconCheck,
-  IconUser,
-  IconMapPin,
-  IconRefresh,
-  IconArrowRight,
-  IconClock
-} from '@tabler/icons-react'
 import { toast } from 'react-hot-toast'
 import api from '../api/axios'
 import { getToken } from '../auth/authStore'
+import PageHeader from '../components/ui/PageHeader'
+import LoadingSkeleton from '../components/ui/LoadingSkeleton'
 
 export default function UpcomingPatrols() {
   const [searchParams] = useSearchParams()
@@ -178,18 +169,14 @@ export default function UpcomingPatrols() {
   }
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-      </div>
-    )
+    return <LoadingSkeleton variant="list" />
   }
 
   if (error) {
     return (
       <div className="text-center py-8">
-        <p className="text-red-600">Error: {error}</p>
-        <button onClick={() => window.location.reload()} className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg">
+        <p className="text-[color:var(--danger)]">Error: {error}</p>
+        <button onClick={() => window.location.reload()} className="mt-4 px-4 py-2 bg-[color:var(--accent)] text-white rounded-lg">
           Retry
         </button>
       </div>
@@ -198,25 +185,22 @@ export default function UpcomingPatrols() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-semibold">Upcoming Patrols</h2>
-          <p className="text-sm text-[color:var(--text-muted)]">
-            Manage guard patrol assignments and checkpoints.
-          </p>
-        </div>
-        <button
-          onClick={() => setShowAssignModal(true)}
-          disabled={guards.length === 0 || checkpoints.length === 0}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50"
-        >
-          <IconPlus size={18} />
-          Assign Checkpoint
-        </button>
-      </div>
+      <PageHeader
+        title="Upcoming Patrols"
+        subtitle="Manage guard patrol assignments and checkpoints."
+        actions={
+          <button
+            onClick={() => setShowAssignModal(true)}
+            disabled={guards.length === 0 || checkpoints.length === 0}
+            className="ui-btn ui-btn-primary disabled:opacity-50"
+          >
+            Assign Checkpoint
+          </button>
+        }
+      />
 
       {/* Patrol Assignments */}
-      <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 shadow-[var(--shadow)]">
+      <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold">Patrol Assignments</h3>
           <span className="text-sm text-[color:var(--text-muted)]">
@@ -226,14 +210,12 @@ export default function UpcomingPatrols() {
 
         {guards.length === 0 || checkpoints.length === 0 ? (
           <div className="text-center py-8 text-[color:var(--text-muted)]">
-            <IconMapPin size={48} className="mx-auto mb-2 opacity-50" />
             <p>Cannot create patrol assignments.</p>
             {guards.length === 0 && <p className="text-sm">Please create guards first in the Guards tab.</p>}
             {checkpoints.length === 0 && <p className="text-sm">Please create checkpoints first in the Checkpoints tab.</p>}
           </div>
         ) : patrols.length === 0 ? (
           <div className="text-center py-8 text-[color:var(--text-muted)]">
-            <IconMapPin size={48} className="mx-auto mb-2 opacity-50" />
             <p>No patrol assignments yet.</p>
             <p className="text-sm">Click "Assign Checkpoint" to create one.</p>
           </div>
@@ -242,13 +224,13 @@ export default function UpcomingPatrols() {
             {patrols.map(patrol => (
               <div
                 key={patrol.guardId}
-                className="rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-muted)] overflow-hidden"
+                className="rounded border border-[color:var(--border)] bg-[color:var(--bg-muted)] overflow-hidden"
               >
                 {/* Guard Header */}
                 <div className="flex items-center justify-between p-4 bg-[color:var(--panel)]">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-[color:var(--accent-soft)] flex items-center justify-center">
-                      <IconUser size={20} className="text-[color:var(--accent)]" />
+                    <div className="ui-initials">
+                      {(patrol.guardName || 'G').slice(0, 2).toUpperCase()}
                     </div>
                     <div>
                       <p className="font-medium">{patrol.guardName}</p>
@@ -257,10 +239,10 @@ export default function UpcomingPatrols() {
                       </p>
                     </div>
                   </div>
-                  <div className={`px-3 py-1 rounded-full text-xs font-medium ${
+                  <div className={`px-3 py-1 text-xs font-medium ${
                     patrol.completedToday === patrol.totalAssigned
-                      ? 'bg-green-500 text-white'
-                      : 'bg-blue-500 text-white'
+                      ? 'bg-[color:var(--text)] text-[color:var(--panel)]'
+                      : 'bg-[color:var(--accent)] text-white'
                   }`}>
                     {patrol.completedToday === patrol.totalAssigned ? 'Complete' : 'In Progress'}
                   </div>
@@ -278,11 +260,9 @@ export default function UpcomingPatrols() {
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        {cp.status === 'completed' ? (
-                          <IconCheck size={18} className="text-green-500" />
-                        ) : (
-                          <IconClock size={18} className="text-blue-400" />
-                        )}
+                        <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--text-muted)]">
+                          {cp.status === 'completed' ? 'Done' : 'Open'}
+                        </span>
                         <div>
                           <p className="font-medium text-sm">{cp.name}</p>
                           {cp.location && (
@@ -296,14 +276,14 @@ export default function UpcomingPatrols() {
                           className="p-2 rounded-lg hover:bg-[color:var(--bg-muted)] text-[color:var(--text-muted)]"
                           title="Change guard"
                         >
-                          <IconArrowRight size={16} />
+                          Move
                         </button>
                         <button
                           onClick={() => handleRemove(patrol.guardId, cp.checkpointId)}
-                          className="p-2 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 text-red-600"
+                          className="p-2 rounded-lg hover:bg-[color:var(--danger-soft)] text-[color:var(--danger)]"
                           title="Remove"
                         >
-                          <IconTrash size={16} />
+                          Remove
                         </button>
                       </div>
                     </div>
@@ -318,7 +298,7 @@ export default function UpcomingPatrols() {
       {/* Assign Modal */}
       {showAssignModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 w-full max-w-md mx-4">
+          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6 w-full max-w-md mx-4">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">Assign Checkpoint</h3>
               <button
@@ -327,9 +307,9 @@ export default function UpcomingPatrols() {
                   setSelectedGuard(null)
                   setSelectedCheckpoint(null)
                 }}
-                className="p-2 rounded-lg hover:bg-[color:var(--border)]"
+                className="px-2 py-1 text-xs font-semibold border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)]"
               >
-                <IconX size={18} />
+                Close
               </button>
             </div>
 
@@ -339,7 +319,7 @@ export default function UpcomingPatrols() {
                 <select
                   value={selectedGuard || ''}
                   onChange={e => setSelectedGuard(Number(e.target.value))}
-                  className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2 focus:outline-none focus:border-[color:var(--accent)]"
+                  className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2 focus:outline-none focus:border-[color:var(--accent)]"
                 >
                   <option value="">Choose a guard...</option>
                   {guards.map(g => (
@@ -347,7 +327,7 @@ export default function UpcomingPatrols() {
                   ))}
                 </select>
                 {guards.length === 0 && (
-                  <p className="text-xs text-amber-600 mt-1">No guards registered. Create guards first in the Guards tab.</p>
+                  <p className="text-xs text-[color:var(--text-muted)] mt-1">No guards registered. Create guards first in the Guards tab.</p>
                 )}
               </div>
 
@@ -356,7 +336,7 @@ export default function UpcomingPatrols() {
                 <select
                   value={selectedCheckpoint || ''}
                   onChange={e => setSelectedCheckpoint(e.target.value)}
-                  className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2 focus:outline-none focus:border-[color:var(--accent)]"
+                  className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2 focus:outline-none focus:border-[color:var(--accent)]"
                 >
                   <option value="">Choose a checkpoint...</option>
                   {getUnassignedCheckpoints().map(cp => (
@@ -364,18 +344,17 @@ export default function UpcomingPatrols() {
                   ))}
                 </select>
                 {getUnassignedCheckpoints().length === 0 && checkpoints.length === 0 ? (
-                  <p className="text-xs text-amber-600 mt-1">No checkpoints available. Create checkpoints first.</p>
+                  <p className="text-xs text-[color:var(--text-muted)] mt-1">No checkpoints available. Create checkpoints first.</p>
                 ) : getUnassignedCheckpoints().length === 0 && (
-                  <p className="text-xs text-amber-600 mt-1">All checkpoints are assigned</p>
+                  <p className="text-xs text-[color:var(--text-muted)] mt-1">All checkpoints are assigned</p>
                 )}
               </div>
 
               <button
                 onClick={handleAssign}
                 disabled={!selectedGuard || !selectedCheckpoint}
-                className="w-full py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition font-medium disabled:opacity-50 flex items-center justify-center gap-1"
+                className="w-full py-2 rounded bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50 flex items-center justify-center gap-1"
               >
-                <IconCheck size={16} />
                 Assign
               </button>
             </div>
@@ -386,7 +365,7 @@ export default function UpcomingPatrols() {
       {/* Change Guard Modal */}
       {showChangeGuardModal && selectedPatrol && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 w-full max-w-md mx-4">
+          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6 w-full max-w-md mx-4">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">Change Guard</h3>
               <button
@@ -395,9 +374,9 @@ export default function UpcomingPatrols() {
                   setSelectedPatrol(null)
                   setNewGuardId(null)
                 }}
-                className="p-2 rounded-lg hover:bg-[color:var(--border)]"
+                className="px-2 py-1 text-xs font-semibold border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)]"
               >
-                <IconX size={18} />
+                Close
               </button>
             </div>
 
@@ -413,7 +392,7 @@ export default function UpcomingPatrols() {
                 <select
                   value={newGuardId || ''}
                   onChange={e => setNewGuardId(Number(e.target.value))}
-                  className="w-full rounded-xl bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2 focus:outline-none focus:border-[color:var(--accent)]"
+                  className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2 focus:outline-none focus:border-[color:var(--accent)]"
                 >
                   <option value="">Choose a guard...</option>
                   {guards.filter(g => g.id !== selectedPatrol.guardId).map(g => (
@@ -425,9 +404,8 @@ export default function UpcomingPatrols() {
               <button
                 onClick={handleChangeGuard}
                 disabled={!newGuardId}
-                className="w-full py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition font-medium disabled:opacity-50 flex items-center justify-center gap-1"
+                className="w-full py-2 rounded bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50 flex items-center justify-center gap-1"
               >
-                <IconCheck size={16} />
                 Change Guard
               </button>
             </div>

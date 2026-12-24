@@ -1,19 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import {
-  IconAlertCircle,
-  IconClock,
-  IconMapPin,
-  IconUser,
-  IconTrash,
-  IconX,
-  IconPhoto,
-  IconDownload,
-} from '@tabler/icons-react'
 import { toast } from 'react-hot-toast'
 import api from '../api/axios'
 import { getToken } from '../auth/authStore'
 import { createPortal } from 'react-dom'
+import PageHeader from '../components/ui/PageHeader'
+import { TableSkeleton } from '../components/ui/LoadingSkeleton'
 
 export default function Incidents({ showHeading = true }) {
   const location = useLocation()
@@ -159,16 +151,15 @@ export default function Incidents({ showHeading = true }) {
                   }}
                   className="flex items-center gap-2 rounded-full border border-black/20 bg-black/10 px-3 py-1 text-[12px] font-semibold uppercase tracking-wide text-[color:var(--text)] transition hover:bg-black/15"
                 >
-                  <IconDownload size={14} />
                   Download
                 </button>
                 <button
                   type="button"
                   onClick={closePreview}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[color:var(--border)] bg-[color:var(--panel)] transition hover:bg-[color:var(--panel-strong)]"
+                  className="px-2 py-1 text-xs font-semibold border border-[color:var(--border)] bg-[color:var(--panel)]"
                   aria-label="Close preview"
                 >
-                  <IconX size={16} />
+                  Close
                 </button>
               </div>
             </div>
@@ -176,7 +167,7 @@ export default function Incidents({ showHeading = true }) {
               <img
                 src={previewImage}
                 alt={previewTitle || 'Incident preview'}
-                className="max-h-[78vh] w-full rounded-xl object-contain"
+                className="max-h-[78vh] w-full rounded object-contain"
               />
             </div>
           </div>
@@ -261,37 +252,32 @@ export default function Incidents({ showHeading = true }) {
   return (
     <div className="space-y-6">
         {showHeading && (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-xl font-semibold">Incident Reports</h2>
-              <p className="text-sm text-[color:var(--text-muted)]">
-                View incidents reported by guards, including photos and notes.
-              </p>
-            </div>
-            <div className="inline-flex items-center gap-3 rounded-xl border border-[color:var(--border)] bg-[color:var(--panel)] px-3 py-2 text-xs">
-              <span className="font-semibold">{incidents.length}</span>
-              <span className="text-[color:var(--text-muted)]">Reports</span>
-              <span className="h-4 w-px bg-[color:var(--border)]" />
-              <span className="font-semibold">{totalPhotos}</span>
-              <span className="text-[color:var(--text-muted)]">Photos</span>
-            </div>
-          </div>
+          <PageHeader
+            title="Incident Reports"
+            subtitle="View incidents reported by guards, including photos and notes."
+            actions={
+              <div className="inline-flex items-center gap-3 rounded-lg border border-[color:var(--border)] bg-[color:var(--panel)] px-3 py-2 text-xs">
+                <span className="font-semibold">{incidents.length}</span>
+                <span className="text-[color:var(--text-muted)]">Reports</span>
+                <span className="h-4 w-px bg-[color:var(--border)]" />
+                <span className="font-semibold">{totalPhotos}</span>
+                <span className="text-[color:var(--text-muted)]">Photos</span>
+              </div>
+            }
+          />
         )}
 
         {error && (
-          <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="rounded border border-[color:var(--danger)] bg-[color:var(--danger-soft)] px-4 py-3 text-sm text-[color:var(--danger)]">
             {error}
           </div>
         )}
 
         {/* Alert banner - shown when navigating from notification bell */}
         {alertData && (
-          <div className="rounded-2xl border-2 border-red-500 bg-red-50 dark:bg-red-900/30 p-4 space-y-3">
-            <div className="flex items-center gap-2">
-              <IconAlertCircle size={24} className="text-red-600 dark:text-red-400" />
-              <h3 className="text-lg font-bold text-red-700 dark:text-red-300">Emergency Alert</h3>
-            </div>
-            <div className="text-sm text-red-800 dark:text-red-200 space-y-1">
+          <div className="rounded border-2 border-[color:var(--danger)] bg-[color:var(--danger-soft)] dark:bg-red-900/30 p-4 space-y-3">
+            <h3 className="text-lg font-bold text-[color:var(--danger)]">Emergency Alert</h3>
+            <div className="text-sm text-[color:var(--text)] space-y-1">
               <p><span className="font-semibold">Guard:</span> {alertData.guardName || 'Unknown'}</p>
               <p><span className="font-semibold">Location:</span> {alertData.checkpointNames || 'Unknown'}</p>
               <p><span className="font-semibold">Time:</span> {alertData.time ? new Date(alertData.time).toLocaleString() : 'Recent'}</p>
@@ -299,18 +285,17 @@ export default function Incidents({ showHeading = true }) {
                 <p><span className="font-semibold">Message:</span> {alertData.message}</p>
               )}
             </div>
-            <p className="text-xs text-red-600 dark:text-red-400 mt-2">
+            <p className="text-xs text-[color:var(--danger)] dark:text-[color:var(--danger)] mt-2">
               This alert was triggered by a guard. Acknowledge the alert in the notification panel.
             </p>
           </div>
         )}
 
-        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-2xl p-6 shadow-[var(--shadow)]">
+        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6">
         {loading ? (
-          <p className="text-sm text-[color:var(--text-muted)]">Loading incidents…</p>
+          <TableSkeleton />
         ) : incidents.length === 0 ? (
           <div className="text-center py-10 text-[color:var(--text-muted)]">
-            <IconAlertCircle size={40} className="mx-auto mb-3 opacity-60" />
             <p className="font-medium">No incidents reported yet.</p>
             <p className="text-sm mt-1">
               When guards submit incident reports, they will appear here.
@@ -322,7 +307,7 @@ export default function Incidents({ showHeading = true }) {
               <div
                 key={incident.id}
                 id={`incident-${incident.id}`}
-                className={`rounded-2xl border p-4 space-y-3 transition-all duration-300 hover:shadow-[var(--shadow)] hover:-translate-y-0.5 ${
+                className={`rounded border p-4 space-y-3 transition-all duration-300 hover: hover:-translate-y-0.5 ${
                   highlightedIncidentId === incident.id
                     ? 'border-[color:var(--accent)] ring-2 ring-[color:var(--accent)]/35 bg-[color:var(--accent-soft)]'
                     : 'border-[color:var(--border)] bg-[color:var(--bg-muted)]'
@@ -330,22 +315,14 @@ export default function Incidents({ showHeading = true }) {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-[color:var(--accent-soft)] flex items-center justify-center">
-                      <IconAlertCircle size={18} className="text-[color:var(--accent)]" />
-                    </div>
+                    <div className="ui-initials">!</div>
                     <div>
                       <p className="font-semibold">
                         {incident.checkpointName || 'Unknown Checkpoint'}
                       </p>
                       <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[color:var(--text-muted)] mt-1">
-                        <span className="flex items-center gap-1">
-                          <IconUser size={14} />
-                          {incident.guardName || 'Unknown Guard'}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <IconClock size={14} />
-                          {formatDateTime(incident.createdAt)}
-                        </span>
+                        <span>{incident.guardName || 'Unknown Guard'}</span>
+                        <span>{formatDateTime(incident.createdAt)}</span>
                       </div>
                     </div>
                   </div>
@@ -353,10 +330,10 @@ export default function Incidents({ showHeading = true }) {
                     type="button"
                     onClick={() => handleDeleteIncident(incident.id)}
                     disabled={deletingId === incident.id}
-                    className="inline-flex items-center justify-center rounded-lg border border-red-200 bg-red-50 p-2 text-red-600 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300"
+                    className="inline-flex items-center justify-center border border-[color:var(--danger)] bg-[color:var(--danger-soft)] p-2 text-[color:var(--danger)] transition hover:bg-[color:var(--danger-soft)] disabled:opacity-60"
                     aria-label="Delete incident"
                   >
-                    <IconTrash size={16} className={deletingId === incident.id ? 'animate-pulse' : ''} />
+                    {deletingId === incident.id ? '…' : 'Delete'}
                   </button>
                 </div>
 
@@ -376,7 +353,7 @@ export default function Incidents({ showHeading = true }) {
                         return (
                           <div
                             key={imageKey}
-                            className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--panel)] shadow-[var(--shadow)] transition hover:border-[color:var(--accent)]"
+                            className="relative h-20 w-20 shrink-0 overflow-hidden rounded border border-[color:var(--border)] bg-[color:var(--panel)] transition hover:border-[color:var(--accent)]"
                           >
                             <button
                               type="button"
@@ -392,7 +369,6 @@ export default function Incidents({ showHeading = true }) {
                                 />
                                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                                 <div className="pointer-events-none absolute left-1 bottom-1 flex items-center gap-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[9px] font-semibold text-white">
-                                  <IconPhoto size={9} />
                                   {idx + 1}
                                 </div>
                               </div>
@@ -407,8 +383,7 @@ export default function Incidents({ showHeading = true }) {
                               className="absolute top-1 right-1 z-10 flex items-center gap-1 rounded-full border border-white/70 bg-black/60 px-1.5 py-1 text-[8px] font-semibold uppercase tracking-wide text-white transition hover:bg-black/80 disabled:cursor-wait disabled:opacity-70"
                               aria-label={`Download incident photo ${idx + 1}`}
                             >
-                              <IconDownload size={12} className={isDownloading ? 'animate-spin' : ''} />
-                              <span className="hidden sm:inline">Download</span>
+                              <span>{isDownloading ? 'Saving' : 'Download'}</span>
                             </button>
                           </div>
                         )

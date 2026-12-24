@@ -7,10 +7,20 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['patrolscanimg.png', 'robots.txt'],
+      includeAssets: [
+        'patrolscanimg.png',
+        'patrolscanimg-192.png',
+        'patrolscanimg-512.png',
+        'patrolscanimg-maskable-512.png',
+        'robots.txt',
+        'splash/patrolscan-splash-phone.mp4',
+        'splash/patrolscan-splash-desktop.mp4',
+        'splash/patrolscan-splash-phone.jpg',
+        'splash/patrolscan-splash-desktop.jpg',
+      ],
       manifest: false, // Using custom manifest files in public folder
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff2,mp4}'],
         runtimeCaching: [
           {
             urlPattern: ({ request }) => request.destination === 'document',
@@ -64,7 +74,7 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
   },
-  base: './',
+  base: '/',
   build: {
     sourcemap: true,
     rollupOptions: {
