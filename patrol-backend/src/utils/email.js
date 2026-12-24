@@ -18,7 +18,37 @@ function createTransporter() {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
     },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
   })
+}
+
+// Uses EmailJS's HTTPS API when its keys are set (works where SMTP ports are
+// blocked), then SMTP. Returns null when neither is configured.
+// The EmailJS template must have To = {{to_email}}, Subject = {{subject}} and
+// a body of {{{html}}}.
+function createMailer() {
+  const { EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, EMAILJS_PUBLIC_KEY, EMAILJS_PRIVATE_KEY } = process.env
+  if (!EMAILJS_SERVICE_ID) return createTransporter()
+
+  return {
+    async sendMail({ to, subject, html }) {
+      const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          service_id: EMAILJS_SERVICE_ID,
+          template_id: EMAILJS_TEMPLATE_ID,
+          user_id: EMAILJS_PUBLIC_KEY,
+          accessToken: EMAILJS_PRIVATE_KEY,
+          template_params: { to_email: to, subject, html },
+        }),
+        signal: AbortSignal.timeout(10000),
+      })
+      if (!res.ok) throw new Error(`EmailJS rejected the email (${res.status}): ${await res.text()}`)
+    },
+  }
 }
 
 // Resolved inline so it is never computed before dotenv runs
@@ -32,7 +62,7 @@ function fromAddress() {
  * @param {string} resetUrl  Full URL including the token, e.g. https://app.patrolscan.app/reset-password?token=xxx
  */
 export async function sendAdminPasswordResetEmail(toEmail, resetUrl) {
-  const transporter = createTransporter()
+  const transporter = createMailer()
 
   const html = `
     <div style="font-family:IBM Plex Sans,Arial,sans-serif;max-width:480px;margin:0 auto;background:#111111;color:#f5f5f5;border-radius:4px;overflow:hidden">
@@ -85,7 +115,7 @@ export async function sendAdminPasswordResetEmail(toEmail, resetUrl) {
  * @param {string} invitedBy    Email of the admin who sent the invite
  */
 export async function sendStaffInviteEmail(toEmail, role, inviteUrl, invitedBy) {
-  const transporter = createTransporter()
+  const transporter = createMailer()
 
   const roleLabel = role === 'supervisor' ? 'Supervisor' : 'Admin'
 
@@ -144,7 +174,7 @@ export async function sendStaffInviteEmail(toEmail, role, inviteUrl, invitedBy) 
  * @param {string} token        6-digit token the guard types on the reset screen
  */
 export async function sendGuardPinResetEmail(adminEmail, guardName, token) {
-  const transporter = createTransporter()
+  const transporter = createMailer()
 
   const html = `
     <div style="font-family:IBM Plex Sans,Arial,sans-serif;max-width:480px;margin:0 auto;background:#111111;color:#f5f5f5;border-radius:4px;overflow:hidden">
