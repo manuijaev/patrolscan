@@ -7,10 +7,16 @@ import {
   assignCheckpointsController,
   unassignCheckpointController,
 } from '../controllers/guards.controller.js'
+import { getMyPatrol, getOpenRounds } from '../controllers/guards-patrol.controller.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 
 const router = express.Router()
 
+// Guard-only endpoints (authenticated as guard)
+router.get('/me/patrol', requireAuth, requireRole(['guard']), getMyPatrol)
+router.get('/me/open-rounds', requireAuth, requireRole(['guard']), getOpenRounds)
+
+// Admin/Supervisor endpoints
 router.get('/', requireAuth, requireRole(['admin', 'supervisor']), listGuards)
 router.post('/', requireAuth, requireRole(['admin', 'supervisor']), createGuard)
 router.put('/:id', requireAuth, requireRole(['admin', 'supervisor']), updateGuardController)

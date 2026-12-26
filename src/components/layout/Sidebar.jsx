@@ -34,11 +34,13 @@ export default function Sidebar({ variant = 'desktop', onClose, onOpenProfile, o
     ? [
         { name: 'Command Center', path: '/supervisor-dashboard', icon: IconLayoutGrid },
         { name: 'Upcoming Patrols', path: '/upcoming-patrols', icon: IconClock },
+        { name: 'Assignments', path: '/assignments', icon: IconList },
         { name: 'Incidents', path: '/incidents', icon: IconAlertTriangle },
       ]
     : [
         { name: 'Command Center', path: '/dashboard', icon: IconLayoutGrid },
         { name: 'Upcoming Patrols', path: '/upcoming-patrols', icon: IconClock },
+        { name: 'Assignments', path: '/assignments', icon: IconList },
         { name: 'Incidents', path: '/incidents', icon: IconAlertTriangle },
       ]
 

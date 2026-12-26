@@ -9,6 +9,7 @@ import IncidentReports from './pages/IncidentReports'
 import Incidents from './pages/Incidents'
 import ScanQR from './pages/ScanQR'
 import UpcomingPatrols from './pages/UpcomingPatrols'
+import UpcomingAssignments from './pages/UpcomingAssignments'
 import SupervisorDashboard from './pages/SupervisorDashboard'
 import Settings from './pages/Settings'
 
@@ -82,6 +83,7 @@ export default function App() {
         <Route path="checkpoints" element={<Checkpoints />} />
         <Route path="patrols" element={<Patrols />} />
         <Route path="upcoming-patrols" element={<UpcomingPatrols />} />
+        <Route path="assignments" element={<UpcomingAssignments />} />
         <Route path="reports" element={<IncidentReports />} />
         <Route path="incidents" element={<Incidents />} />
         <Route path="settings" element={<Settings />} />

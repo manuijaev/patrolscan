@@ -2,6 +2,7 @@ import app from './app.js'
 import dotenv from 'dotenv'
 import { testConnection, syncDatabase } from './db/config.js'
 import { getAllAdmins } from './db/models/index.js'
+import { initializePatrolJobs } from './jobs/patrol-jobs.js'
 
 dotenv.config()
 
@@ -27,6 +28,9 @@ async function startServer() {
       console.log('Run: npm run seed')
       console.log('This will create a super-admin account using SUPER_ADMIN_PASSWORD from .env\n')
     }
+    
+    // Initialize background jobs (cron jobs for patrol system)
+    initializePatrolJobs()
     
     // Start the server
     app.listen(PORT, () => {

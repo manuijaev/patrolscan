@@ -16,6 +16,10 @@ import {
 import { getGuardWithCheckpoints } from '../db/models/index.js'
 import { filterGuardsByUser, guardIdSet, filterScansByGuardIds } from '../utils/access.js'
 import { generateSlots, isTimeInScheduledSlot } from '../utils/schedule.js'
+import { matchScanToRound } from '../utils/scan-matcher.js'
+import { updateRoundStatus } from '../utils/rounds.js'
+import RoundCheckpoint from '../db/models/RoundCheckpoint.js'
+import sequelize from '../db/config.js'
 
 function toRad(value) {
   return (value * Math.PI) / 180
@@ -60,8 +64,8 @@ async function getAccessibleGuards(req) {
   }
 }
 
-async function validateAndPersistScan({ guardId, payload }) {
-  const { checkpointId, location, failureReason, scannedAt, timestamp, latitude, longitude, accuracy } = payload
+async function validateAndPersistScan({ guardId, payload, transaction }) {
+  const { checkpointId, location, failureReason, scannedAt, timestamp, latitude, longitude, accuracy, clientScanId } = payload
 
   if (!checkpointId) {
     return {
@@ -74,40 +78,6 @@ async function validateAndPersistScan({ guardId, payload }) {
   const guard = await getGuardWithCheckpoints(guardId)
   const isDesignated = guard && guard.assignedCheckpoints &&
     guard.assignedCheckpoints.some(cpId => String(cpId) === String(checkpointId))
-
-  if (!isDesignated) {
-    const scanLat = Number(payload.latitude)
-    const scanLon = Number(payload.longitude)
-    const scanAccuracy = Number(payload.accuracy)
-    const hasLocationPayload =
-      Number.isFinite(scanLat) &&
-      Number.isFinite(scanLon) &&
-      Number.isFinite(scanAccuracy)
-
-    await dbCreateScan({
-      guardId,
-      checkpointId,
-      location: hasLocationPayload
-        ? {
-            latitude: scanLat,
-            longitude: scanLon,
-            accuracy: scanAccuracy
-          }
-        : (location || null),
-      result: 'failed',
-      failureReason: 'Unauthorized attempt: guard not assigned to checkpoint',
-      scannedAt: scannedAt || timestamp || new Date().toISOString()
-    })
-
-    return {
-      ok: false,
-      status: 403,
-      body: {
-        designated: false,
-        message: 'You are not assigned to this checkpoint'
-      }
-    }
-  }
 
   const checkpoint = await getCheckpointById(checkpointId)
   if (!checkpoint) {
@@ -164,12 +134,7 @@ async function validateAndPersistScan({ guardId, payload }) {
   }
 
   const distanceMeters = haversineDistanceMeters(scanLat, scanLon, checkpointLat, checkpointLon)
-  // Use overlap logic: pass when GPS uncertainty still allows the true
-  // position to be within the allowed radius.
-  // Distance uncertainty interval is [distance-accuracy, distance+accuracy].
-  // If the lower bound is within allowed radius, scan can be valid.
   const minPossibleDistance = Math.max(0, distanceMeters - scanAccuracy)
-  const maxPossibleDistance = distanceMeters + scanAccuracy
   const withinRadius = minPossibleDistance <= allowedRadius
   const validationResult = withinRadius ? 'passed' : 'failed'
   const validationFailureReason = withinRadius
@@ -177,45 +142,33 @@ async function validateAndPersistScan({ guardId, payload }) {
     : `Out of range. Distance ${distanceMeters.toFixed(2)}m (+/- ${scanAccuracy.toFixed(2)}m accuracy), allowed ${allowedRadius.toFixed(2)}m.`
 
   // ============================================================
-  // SCHEDULED MODE: Check if scan is within allowed time slots
+  // PHASE 2: Match scan to a round
   // ============================================================
-  const scanTime = new Date(scannedAt || timestamp || new Date().toISOString())
+  const scanTime = scannedAt || timestamp || new Date().toISOString()
+  const adminId = guard.adminId || 1
   
-  // Get admin's patrol mode
-  const admin = await getAdminById(guard.adminId || 1)
-  const patrolMode = admin?.patrolMode || 'FREE'
+  let roundInfo = null
+  let scanFlag = null
   
-  let scheduleViolation = null
+  // Try to match scan to a round
+  const matchResult = await matchScanToRound(guardId, checkpointId, scanTime, adminId, transaction)
   
-  if (patrolMode === 'SCHEDULED') {
-    // Get schedule config for this admin
-    const ScheduleConfig = (await import('../db/models/ScheduleConfig.js')).default
-    const scheduleConfig = await ScheduleConfig.findOne({
-      where: { adminId: guard.adminId || 1 }
-    })
-    
-    if (scheduleConfig) {
-      const slots = generateSlots({
-        startTime: scheduleConfig.startTime,
-        endTime: scheduleConfig.endTime,
-        frequencyMinutes: scheduleConfig.frequencyMinutes
-      })
-      
-      // Use time-of-day based slot checking (ignores dates, uses Nairobi timezone)
-      const slotResult = isTimeInScheduledSlot(scanTime, slots)
-      
-      if (!slotResult.inSlot) {
-        // Convert scan time to Nairobi timezone for display
-        const nairobiOffset = 3 * 60 * 60 * 1000 // +3 hours
-        const scanTimeNairobi = new Date(scanTime.getTime() + nairobiOffset)
-        const scanTimeStr = scanTimeNairobi.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })
-        const intervalTime = `${slotResult.slotStart} - ${slotResult.slotEnd}`
-        scheduleViolation = `Scanned outside scheduled hours. Scan time: ${scanTimeStr}, scheduled: ${intervalTime}`
-      }
+  if (matchResult.matched) {
+    roundInfo = {
+      roundId: matchResult.round.id,
+      assignmentId: matchResult.round.assignmentId,
+      onTime: matchResult.onTime
     }
+  } else {
+    // Scan doesn't match any round
+    scanFlag = matchResult.flag
   }
 
+  // Create the scan record
+  const scanId = `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+  
   const scan = await dbCreateScan({
+    id: scanId,
     guardId,
     checkpointId,
     location: location || {
@@ -226,25 +179,51 @@ async function validateAndPersistScan({ guardId, payload }) {
       checkpointLongitude: checkpointLon,
       allowedRadius,
       computedDistanceMeters: Number(distanceMeters.toFixed(3)),
-      minPossibleDistanceMeters: Number(minPossibleDistance.toFixed(3)),
-      maxPossibleDistanceMeters: Number(maxPossibleDistance.toFixed(3))
+      minPossibleDistanceMeters: Number(minPossibleDistance.toFixed(3))
     },
     result: validationResult,
-    failureReason: validationFailureReason || failureReason || scheduleViolation || null,
-    scannedAt: scannedAt || timestamp || new Date().toISOString()
+    failureReason: validationFailureReason || failureReason || null,
+    scannedAt: scanTime,
+    clientScanId: clientScanId || null,
+    receivedAt: new Date(),
+    flag: scanFlag
   })
 
-  // Note: Schedule violations are logged as warnings but scan still passes
-  // This allows guards to scan outside hours with a note for review
+  // If matched to a round, fill the round checkpoint
+  if (roundInfo) {
+    await RoundCheckpoint.update(
+      {
+        scanId: scan.id,
+        onTime: roundInfo.onTime,
+        scannedAt: scanTime
+      },
+      {
+        where: {
+          roundId: roundInfo.roundId,
+          checkpointId: String(checkpointId)
+        },
+        transaction
+      }
+    )
+    
+    // Update round status
+    await updateRoundStatus(roundInfo.roundId, transaction)
+  }
 
   return {
     ok: true,
     status: 201,
     body: {
       ...scan.toJSON(),
-      designated: true,
+      designated: isDesignated,
       result: validationResult,
-      failureReason: validationFailureReason || failureReason || scheduleViolation
+      failureReason: validationFailureReason || failureReason,
+      roundInfo: roundInfo ? {
+        roundId: roundInfo.roundId,
+        assignmentId: roundInfo.assignmentId,
+        countedAs: roundInfo.onTime ? 'on_time' : 'late'
+      } : null,
+      flag: scanFlag
     }
   }
 }
@@ -291,11 +270,55 @@ export async function getByDateRange(req, res) {
 
 // Record a scan (guard)
 export async function recordScan(req, res) {
+  const transaction = await sequelize.transaction()
+  
   try {
     const guardId = req.user.id
-    const outcome = await validateAndPersistScan({ guardId, payload: req.body })
+    const { 
+      checkpointId, 
+      location, 
+      failureReason, 
+      scannedAt, 
+      timestamp, 
+      latitude, 
+      longitude, 
+      accuracy,
+      clientScanId // UUID from mobile app for deduplication
+    } = req.body
+    
+    // Check for duplicate by clientScanId
+    if (clientScanId) {
+      const existingScan = await Scan.findOne({
+        where: { clientScanId },
+        transaction
+      })
+      
+      if (existingScan) {
+        await transaction.commit()
+        return res.status(200).json({
+          ...existingScan.toJSON(),
+          message: 'Scan already recorded (deduplicated)',
+          duplicate: true
+        })
+      }
+    }
+    
+    const outcome = await validateAndPersistScan({ 
+      guardId, 
+      payload: req.body,
+      transaction
+    })
+    
+    if (!outcome.ok) {
+      await transaction.rollback()
+      return res.status(outcome.status).json(outcome.body)
+    }
+    
+    await transaction.commit()
     return res.status(outcome.status).json(outcome.body)
   } catch (error) {
+    await transaction.rollback()
+    console.error('Error recording scan:', error)
     res.status(500).json({ error: error.message })
   }
 }

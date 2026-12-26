@@ -5,6 +5,10 @@ import Checkpoint from './Checkpoint.js'
 import Scan from './Scan.js'
 import { defineIncidentModel } from './Incident.js'
 import ScheduleConfig from './ScheduleConfig.js'
+import Assignment from './Assignment.js'
+import AssignmentCheckpoint from './AssignmentCheckpoint.js'
+import PatrolRound from './PatrolRound.js'
+import RoundCheckpoint from './RoundCheckpoint.js'
 
 let Incident = null
 
@@ -43,7 +47,7 @@ export async function initIncidentModel() {
 export function getIncident() { return Incident }
 
 // Export models
-export { Admin, Guard, Checkpoint, Scan, ScheduleConfig }
+export { Admin, Guard, Checkpoint, Scan, ScheduleConfig, Assignment, AssignmentCheckpoint, PatrolRound, RoundCheckpoint }
 
 // ==================== GUARD OPERATIONS ====================
 

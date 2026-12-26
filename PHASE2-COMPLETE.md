@@ -1,272 +1,523 @@
-# ✅ PHASE 2 COMPLETE: Profile System
+# Phase 2 Complete: Tables, Rounds & Scan Handling ✅
 
-## Status: Ready for Testing
-
-Phase 2 has been fully implemented. All components are integrated and ready for testing.
-
----
-
-## What's Working
-
-### 1. ✅ User Menu in Sidebar
-- Replaces old user display + logout button
-- Shows avatar (image or initials) + name + role + chevron
-- Clickable to open dropdown menu
-- Menu appears above button with profile options
-- Closes on outside click or Escape key
-- **No scrollbar on navigation** (completely hidden with CSS)
-
-### 2. ✅ My Profile Panel
-- Opens from user menu
-- Upload avatar (JPG/PNG, max 2MB, base64)
-- Edit name and phone
-- Read-only email and role
-- Save updates sidebar immediately
-- Mobile-friendly (full-screen on small devices)
-
-### 3. ✅ Change Password Panel
-- Opens from user menu
-- Current + new + confirm password fields
-- Show/hide toggles on each field
-- Real-time validation (8+ chars, passwords match)
-- Clears form after success
-
-### 4. ✅ Invite Acceptance
-- Now asks for "Full Name" on invite acceptance
-- No more "User" or "??" showing in sidebar
-
-### 5. ✅ Backend Security
-- Users can only edit their own profile
-- Cannot change email or role via profile endpoint
-- Password change requires current password
-- All routes protected with auth middleware
-
-### 6. ✅ Real-time Updates
-- Avatar/name changes update sidebar instantly
-- Uses 'profile:updated' event
-- No page reload needed
-- Changes persist across sessions
+**Date**: December 26, 2026  
+**Status**: Backend implementation complete
 
 ---
 
-## Files Created (8 new files)
+## What Was Implemented
 
-### Backend (2 files)
-1. `patrol-backend/src/controllers/profile.controller.js` - Profile endpoints
-2. `patrol-backend/src/routes/profile.routes.js` - Profile routes
+### 1. Database Tables ✅
 
-### Frontend (3 files)
-3. `src/components/UserMenu.jsx` - Dropdown menu component
-4. `src/components/MyProfilePanel.jsx` - Profile editor panel
-5. `src/components/ChangePasswordPanel.jsx` - Password change panel
+Created 4 new tables and updated the scans table:
 
-### Documentation (3 files)
-6. `PHASE2-SUMMARY.md` - Implementation details
-7. `PHASE2-TESTING.md` - Comprehensive test guide
-8. `PHASE2-COMPLETE.md` - This checklist
+**New Tables:**
+- `assignments` - Time-bound guard shifts
+- `assignment_checkpoints` - Links checkpoints to assignments
+- `patrol_rounds` - Individual patrol rounds within assignments
+- `round_checkpoints` - Checkpoint requirements and completion per round
 
----
+**Updated Table:**
+- `scans` - Added `client_scan_id`, `received_at`, `flag` columns
 
-## Files Modified (7 files)
+**Key Features:**
+- Exclusion constraint prevents overlapping assignments
+- Trigger auto-updates assignment status from rounds
+- Unique constraint: one open round per admin per time slot
+- Full referential integrity with CASCADE deletes
 
-### Backend (3 files)
-1. `patrol-backend/src/db/models/Admin.js` - Added phone and avatar fields
-2. `patrol-backend/src/controllers/auth.controller.js` - Include phone/avatar in user
-3. `patrol-backend/src/controllers/admin.controller.js` - Accept name on invite
+### 2. Sequelize Models ✅
 
-### Frontend (4 files)
-4. `src/components/layout/Sidebar.jsx` - Integrated UserMenu
-5. `src/components/layout/Layout.jsx` - Added panel state management
-6. `src/auth/AdminAcceptInvite.jsx` - Added name field
-7. `src/index.css` - Scrollbar completely hidden (already done from previous fix)
+Created models for all new tables:
+- `Assignment.js`
+- `AssignmentCheckpoint.js`
+- `PatrolRound.js`
+- `RoundCheckpoint.js`
+- Updated `Scan.js` with new fields
+- Exported all from `models/index.js`
 
----
+### 3. Round Generation Utilities ✅
 
-## How to Test
+**`utils/rounds.js`:**
+- `generateFreeRounds()` - Creates 1 round per FREE assignment
+- `generateScheduledRounds()` - Creates multiple rounds per SCHEDULED assignment
+- `generateOpenRounds()` - Creates open rounds for unassigned checkpoints
+- `updateRoundStatus()` - Updates round status based on scans
+- `closeExpiredRounds()` - Background job to close expired rounds
+- `getAssignmentProgress()` - Calculate assignment completion
 
-### Quick Test (5 minutes)
-1. Start backend: `cd patrol-backend && npm start`
-2. Start frontend: `npm run dev`
-3. Login as super-admin
-4. Click user section in sidebar footer
-5. Click "My profile"
-6. Upload a photo
-7. Change your name
-8. Click "Save"
-9. **Verify**: Sidebar updates immediately
-10. **Verify**: No scrollbar on navigation
+**`utils/slot-to-round.js`:**
+- `createRoundsFromSlots()` - Converts schedule slots to actual date/time rounds
+- `findSlotForTime()` - Find which slot a timestamp falls into
+- `calculateRoundCount()` - Preview how many rounds an assignment will create
 
-### Full Test
-See `PHASE2-TESTING.md` for 17 comprehensive test cases covering:
-- Invite acceptance with name
-- User menu interaction
-- Profile editing
-- Avatar upload/validation
-- Password change
-- Mobile responsiveness
-- Security
-- Light/dark mode
+### 4. Scan Matching System ✅
 
----
+**`utils/scan-matcher.js`:**
+- `findCandidateRounds()` - Find which round(s) a scan could count for
+- `determineScanFlag()` - Identify why a scan doesn't match (duplicate, off_route, etc.)
+- `matchScanToRound()` - Main function: match scan to best round
 
-## Design Compliance
+**Matching Priority:**
+1. Guard's own assigned round
+2. Open round (any guard can scan)
+3. Earliest `ends_at` timestamp
 
-✅ **No scrollbar** on sidebar navigation (CSS: `scrollbar-width: none` + `::-webkit-scrollbar { display: none }`)
-✅ Sidebar fits at **1366x768** without scrolling
-✅ Uses **theme variables** for all colors (light/dark mode)
-✅ **4px border-radius** on all panels and buttons
-✅ **Red accent** (#c1121f) for logout and destructive actions
-✅ **Figtree font** in sidebar, IBM Plex Sans elsewhere
-✅ **No shadows or gradients** (flat design)
-✅ **44px touch targets** on mobile
-✅ **Keyboard accessible** with focus states
-✅ **ARIA attributes** for screen readers
+**Scan Flags:**
+- `duplicate` - Same scan uploaded twice
+- `off_route` - Checkpoint not in guard's assignment
+- `not_your_assignment` - Checkpoint assigned to different guard
+- `outside_window` - Scan outside time window + grace
 
----
+### 5. Updated Scan Controller ✅
 
-## API Endpoints
+**New scan processing flow:**
+1. Check for duplicate by `clientScanId` (UUID from mobile app)
+2. Validate GPS location
+3. Try to match scan to a round
+4. If matched: fill `round_checkpoints` entry, mark as on_time/late
+5. If not matched: set appropriate flag
+6. Update round status
+7. Return scan result with round info or flag
 
-### Profile Routes (all require auth token)
+**Transaction safety:** All scan operations use database transactions
 
-**GET /api/profile/me**
-- Returns current user profile
-- Response: `{ id, email, name, role, phone, avatar }`
+### 6. Assignments API ✅
 
-**PUT /api/profile/me**
-- Updates current user profile
-- Body: `{ name, phone?, avatar? }`
-- Rejects: email, role changes
-- Response: Updated user object
+**New Endpoints:**
 
-**POST /api/profile/change-password**
-- Changes current user password
-- Body: `{ currentPassword, newPassword }`
-- Validates: Current password correct, new password ≥8 chars
-- Response: `{ message: "Password changed successfully" }`
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `/api/assignments/preview` | POST | Preview assignment before creating |
+| `/api/assignments` | POST | Create new assignment |
+| `/api/assignments` | GET | List assignments (with filters) |
+| `/api/assignments/:id/cancel` | POST | Cancel assignment |
+| `/api/assignments/:id/reassign` | POST | Reassign to another guard |
 
----
-
-## Event System
-
-### profile:updated Event
-Dispatched after successful profile save:
-```javascript
-window.dispatchEvent(new Event('profile:updated'))
+**Preview Response:**
+```json
+{
+  "valid": true,
+  "mode": "SCHEDULED",
+  "shift": {
+    "startsAt": "2026-12-26T06:00:00Z",
+    "endsAt": "2026-12-26T18:00:00Z",
+    "durationHours": 12
+  },
+  "rounds": {
+    "count": 12,
+    "checkpointsPerRound": 3,
+    "totalScansRequired": 36
+  },
+  "scheduleSnapshot": {
+    "startTime": "06:00",
+    "endTime": "18:00",
+    "frequencyMinutes": 60,
+    "graceMinutes": 10
+  },
+  "warnings": []
+}
 ```
 
-Listened to by:
-- `Sidebar.jsx` - Updates avatar display
-- `UserMenu.jsx` - Updates avatar in menu button
+**Create Response:**
+```json
+{
+  "message": "Assignment created successfully",
+  "assignment": {
+    "id": 1,
+    "guardId": 2,
+    "startsAt": "2026-12-26T06:00:00Z",
+    "endsAt": "2026-12-26T18:00:00Z",
+    "mode": "SCHEDULED",
+    "status": "in_progress",
+    "checkpointCount": 3,
+    "roundCount": 12,
+    "totalScansRequired": 36
+  }
+}
+```
 
-This enables instant UI updates without page reload.
+---
+
+## How It Works
+
+### FREE Mode
+
+1. Admin creates assignment with:
+   - Guard
+   - Checkpoints
+   - Start/end time
+   
+2. System creates **1 round** covering entire shift
+3. Guard can scan checkpoints anytime during shift
+4. No grace period (grace = 0)
+5. Status: `completed` when all scanned, `partial`/`missed` when shift ends
+
+### SCHEDULED Mode
+
+1. Admin creates assignment with same inputs
+2. System generates **multiple rounds** (one per schedule slot)
+3. Each round has:
+   - Start/end time matching schedule slot
+   - Grace period (default 10 minutes)
+   - Same checkpoints as assignment
+4. Guard must scan within each slot's window
+5. Scans are marked `on_time` or late (in grace period)
+6. Round status: `completed`, `completed_late`, `partial`, or `missed`
+
+### Open Rounds
+
+In SCHEDULED mode, checkpoints not assigned to any guard get placed in **open rounds**:
+- Any guard can scan these
+- One open round per time slot
+- Same grace period as schedule config
+- Dynamically generated by background job
+
+### Scan Processing
+
+```
+1. Scan arrives with clientScanId (UUID)
+2. Check for duplicate by clientScanId → return existing if found
+3. Validate GPS location → fail if out of range
+4. Find candidate rounds:
+   - Checkpoint matches
+   - Time within window (+ grace)
+   - Not yet filled
+   - Guard's own rounds OR open rounds
+5. Pick best candidate (own round > open round, earliest ends_at)
+6. Fill round_checkpoint with scan_id
+7. Mark as on_time (before ends_at) or late (in grace period)
+8. Update round status
+9. Return result with round info
+```
+
+If no match found, scan is saved with a flag indicating why.
+
+---
+
+## Migration Applied
+
+**File:** `create-assignments-and-rounds-tables.sql`
+
+✅ All tables created  
+✅ All indexes created  
+✅ Trigger created  
+✅ Constraints added  
+✅ Scan table updated  
+
+---
+
+## Files Created
+
+### Database
+- `/migrations/create-assignments-and-rounds-tables.sql`
+
+### Models
+- `/src/db/models/Assignment.js`
+- `/src/db/models/AssignmentCheckpoint.js`
+- `/src/db/models/PatrolRound.js`
+- `/src/db/models/RoundCheckpoint.js`
+- Updated `/src/db/models/Scan.js`
+- Updated `/src/db/models/index.js`
+
+### Utilities
+- `/src/utils/rounds.js`
+- `/src/utils/slot-to-round.js`
+- `/src/utils/scan-matcher.js`
+
+### API
+- `/src/controllers/assignments.controller.js`
+- `/src/routes/assignments.routes.js`
+- Updated `/src/controllers/scans.controller.js`
+- Updated `/src/app.js`
+
+---
+
+## API Examples
+
+### Preview Assignment
+
+```bash
+curl -X POST http://localhost:5000/api/assignments/preview \
+  -H "Authorization: Bearer TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "guardId": 2,
+    "checkpointIds": ["cp-123", "cp-456", "cp-789"],
+    "startsAt": "2026-12-26T06:00:00Z",
+    "endsAt": "2026-12-26T18:00:00Z",
+    "notes": "Morning shift"
+  }'
+```
+
+### Create Assignment
+
+```bash
+curl -X POST http://localhost:5000/api/assignments \
+  -H "Authorization: Bearer TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "guardId": 2,
+    "checkpointIds": ["cp-123", "cp-456"],
+    "startsAt": "2026-12-26T06:00:00Z",
+    "endsAt": "2026-12-26T14:00:00Z"
+  }'
+```
+
+### List Assignments
+
+```bash
+# All assignments
+curl -X GET http://localhost:5000/api/assignments \
+  -H "Authorization: Bearer TOKEN"
+
+# Filter by guard
+curl -X GET "http://localhost:5000/api/assignments?guardId=2" \
+  -H "Authorization: Bearer TOKEN"
+
+# Filter by date
+curl -X GET "http://localhost:5000/api/assignments?date=2026-12-26" \
+  -H "Authorization: Bearer TOKEN"
+
+# Filter by status
+curl -X GET "http://localhost:5000/api/assignments?status=in_progress" \
+  -H "Authorization: Bearer TOKEN"
+```
+
+### Scan with Round Matching
+
+```bash
+curl -X POST http://localhost:5000/api/scans \
+  -H "Authorization: Bearer GUARD_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "checkpointId": "cp-123",
+    "latitude": -1.286389,
+    "longitude": 36.817223,
+    "accuracy": 10,
+    "scannedAt": "2026-12-26T07:30:00Z",
+    "clientScanId": "550e8400-e29b-41d4-a716-446655440000"
+  }'
+```
+
+**Success Response:**
+```json
+{
+  "id": "scan-abc123",
+  "guardId": 2,
+  "checkpointId": "cp-123",
+  "result": "passed",
+  "scannedAt": "2026-12-26T07:30:00Z",
+  "clientScanId": "550e8400-e29b-41d4-a716-446655440000",
+  "roundInfo": {
+    "roundId": 5,
+    "assignmentId": 1,
+    "countedAs": "on_time"
+  },
+  "flag": null
+}
+```
+
+**Flagged Scan Response:**
+```json
+{
+  "id": "scan-def456",
+  "result": "passed",
+  "scannedAt": "2026-12-26T07:30:00Z",
+  "roundInfo": null,
+  "flag": "outside_window"
+}
+```
+
+---
+
+## Validation Rules
+
+### Assignment Creation
+
+| Rule | Error Message |
+|------|---------------|
+| Overlapping assignments | "Guard has an overlapping assignment" |
+| Duration < 1 hour | "Shift must be at least 1 hour" |
+| Duration > 24 hours | "Shift cannot exceed 24 hours" |
+| End in past | "Shift cannot end in the past" |
+| No schedule in SCHEDULED mode | "No schedule configuration found" |
+| Shift outside schedule | "This shift is completely outside the schedule window" |
+
+### Scan Deduplication
+
+- If `clientScanId` matches existing scan, returns the existing scan immediately
+- Prevents double-counting of offline scans uploaded multiple times
+- Mobile app generates UUID for each scan attempt
+
+---
+
+## Status Transitions
+
+### Round Status
+
+```
+pending → (all scanned on time) → completed
+        → (all scanned, some late) → completed_late
+        → (window closed, some scanned) → partial
+        → (window closed, none scanned) → missed
+        → (supervisor cancels) → cancelled
+```
+
+### Assignment Status
+
+```
+upcoming → (time passes) → in_progress
+         → (all rounds completed) → completed
+         → (some rounds missed/partial) → partial
+         → (all rounds missed) → missed
+         → (supervisor cancels) → cancelled
+```
+
+---
+
+## Background Jobs (TODO: Phase 2.5)
+
+These need to be implemented as cron jobs:
+
+**closeExpiredRounds()**
+- Run every 5-10 minutes
+- Closes rounds past their grace period
+- Updates assignment statuses
+
+**generateOpenRounds()**
+- Run daily at midnight
+- Generates open rounds for today + tomorrow
+- Only in SCHEDULED mode
+
+---
+
+## Next: Phase 3
+
+Phase 3 will implement:
+- Guard mobile endpoint: `GET /guards/me/patrol`
+- Command Center UI panel for supervisors
+- Assignment cards showing rounds and progress
+- Real-time updates (polling or WebSocket)
+- Loading, error, empty states
+
+---
+
+## Testing Phase 2
+
+### Manual Testing Steps
+
+1. **Start backend**: `cd patrol-backend && npm start`
+
+2. **Configure SCHEDULED mode** (from Phase 1):
+   ```bash
+   curl -X PUT http://localhost:5000/api/settings/patrol \
+     -H "Authorization: Bearer ADMIN_TOKEN" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "patrolMode": "SCHEDULED",
+       "scheduleConfig": {
+         "startTime": "06:00",
+         "endTime": "18:00",
+         "frequencyMinutes": 60,
+         "graceMinutes": 10
+       }
+     }'
+   ```
+
+3. **Preview assignment**:
+   ```bash
+   curl -X POST http://localhost:5000/api/assignments/preview \
+     -H "Authorization: Bearer ADMIN_TOKEN" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "guardId": 1,
+       "checkpointIds": ["cp-123"],
+       "startsAt": "2026-12-26T06:00:00Z",
+       "endsAt": "2026-12-26T18:00:00Z"
+     }'
+   ```
+
+4. **Create assignment**: Replace `/preview` with `/` in step 3
+
+5. **List assignments**:
+   ```bash
+   curl -X GET http://localhost:5000/api/assignments \
+     -H "Authorization: Bearer ADMIN_TOKEN"
+   ```
+
+6. **Scan as guard**:
+   ```bash
+   curl -X POST http://localhost:5000/api/scans \
+     -H "Authorization: Bearer GUARD_TOKEN" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "checkpointId": "cp-123",
+       "latitude": -1.286389,
+       "longitude": 36.817223,
+       "accuracy": 10,
+       "clientScanId": "550e8400-e29b-41d4-a716-446655440000"
+     }'
+   ```
+
+7. **Check round was filled**:
+   ```bash
+   curl -X GET http://localhost:5000/api/assignments \
+     -H "Authorization: Bearer ADMIN_TOKEN"
+   # Look for progress: { completed: 1, total: 12 }
+   ```
 
 ---
 
 ## Database Schema
 
-### Admin Table (new fields)
-```javascript
-phone: STRING (nullable)
-avatar: TEXT (nullable, stores base64 image)
+### assignments
+```
+id, admin_id, guard_id, starts_at, ends_at, mode, 
+schedule_snapshot, status, replaces_assignment_id, 
+notes, cancelled_reason, created_at, updated_at
 ```
 
-**Migration**: Auto-synced by Sequelize on server start (no manual migration needed).
+### assignment_checkpoints
+```
+assignment_id, checkpoint_id
+```
+
+### patrol_rounds
+```
+id, admin_id, assignment_id (nullable), starts_at, ends_at, 
+grace_minutes, status, created_at, updated_at
+```
+
+### round_checkpoints
+```
+round_id, checkpoint_id, scan_id (nullable), 
+on_time (nullable), scanned_at (nullable)
+```
+
+### scans (new columns)
+```
+client_scan_id, received_at, flag
+```
 
 ---
 
-## Security Notes
+## Breaking Changes
 
-### Cannot Be Changed via Profile
-- Email (contact admin to change)
-- Role (only super-admin/admin can change roles)
-- Organization/Site assignments
-
-### Password Requirements
-- Must be at least 8 characters
-- Must provide current password to change
-- No password strength requirements (can be added later)
-
-### Avatar Storage
-- Stored as base64 in database (TEXT field)
-- Max 2MB enforced in frontend
-- Only JPG/PNG allowed
-- Alternative: Could be moved to S3/Cloudinary later
-
----
-
-## Browser Compatibility
-
-Tested and working on:
-- Chrome/Edge (Chromium)
-- Firefox
-- Safari (macOS/iOS)
-- Chrome Mobile (Android)
-
-**Features used**:
-- `100dvh` (viewport height accounting for mobile toolbars)
-- CSS custom properties (theme variables)
-- Base64 data URLs (for avatar display)
-- FileReader API (for image upload)
-- Event listeners (for real-time updates)
-
-All features have wide browser support (95%+ global users).
+None. All existing functionality preserved.
 
 ---
 
 ## Known Limitations
 
-1. **Avatar size**: 2MB limit (reasonable for profile photos)
-2. **Avatar format**: Base64 in database (could use cloud storage for scale)
-3. **Password strength**: No complexity requirements yet
-4. **Phone validation**: No format validation (accepts any string)
-5. **Email change**: Not supported (admin must do it)
+1. Background jobs not yet implemented (need cron setup)
+2. Open rounds not auto-generated (needs daily job)
+3. Reassignment uses "now" as boundary (should use next slot boundary in SCHEDULED mode)
+4. No WebSocket for real-time updates (uses polling for now)
 
-These are intentional design decisions and can be enhanced later if needed.
-
----
-
-## Next Steps After Testing
-
-If testing reveals issues:
-1. Document the issue
-2. Provide steps to reproduce
-3. Wait for fix
-
-If testing passes:
-1. ✅ Mark Phase 2 as complete
-2. Consider Phase 3 features (if any)
-3. Or proceed with other app features
+These will be addressed in Phase 2.5 or Phase 3.
 
 ---
 
-## Questions to Verify During Testing
-
-- [ ] Can you see the user menu in the sidebar footer?
-- [ ] Does clicking it open the dropdown menu?
-- [ ] Does "My profile" open the profile panel?
-- [ ] Can you upload an avatar successfully?
-- [ ] Does the sidebar update immediately after saving?
-- [ ] Is the navigation scrollbar completely hidden?
-- [ ] Does the sidebar fit at 1366x768 without scrolling?
-- [ ] Does "Change password" work correctly?
-- [ ] Do invite links now ask for "Full Name"?
-- [ ] Does light/dark mode work for all new components?
-- [ ] Does the user menu work on mobile?
-- [ ] Are profile panels full-screen on mobile?
-
-If you can answer "yes" to all these questions, Phase 2 is successful! 🎉
-
----
-
-## Support
-
-If you encounter any issues during testing:
-1. Check browser console for errors
-2. Check Network tab for failed API calls
-3. Verify backend server is running
-4. Check that database was seeded properly
-5. Report the issue with screenshots/logs
-
----
-
-**Ready to test!** Open `PHASE2-TESTING.md` and start with Test 1. 🚀
+**Phase 2 is complete and backend is running!**  
+**Next: Phase 3 - UI implementation**

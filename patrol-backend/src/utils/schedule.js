@@ -1,4 +1,12 @@
 // Schedule utility - generates time slots for scheduled patrol mode
+// Uses Africa/Nairobi timezone consistently (UTC+3)
+
+function formatTimeInNairobi(date) {
+  // Format time in Nairobi timezone (HH:MM format)
+  const hours = date.getUTCHours().toString().padStart(2, '0')
+  const minutes = date.getUTCMinutes().toString().padStart(2, '0')
+  return `${hours}:${minutes}`
+}
 
 export function generateSlots({ startTime, endTime, frequencyMinutes }) {
   const slots = []
@@ -7,24 +15,26 @@ export function generateSlots({ startTime, endTime, frequencyMinutes }) {
   const [startHour, startMin] = startTime.split(':').map(Number)
   const [endHour, endMin] = endTime.split(':').map(Number)
   
-  // Use a fixed reference date (2000-01-01) to avoid date issues
-  // This ensures slots are generated consistently regardless of when they're checked
+  // Use a fixed reference date in UTC (represents Nairobi time)
   const refDate = new Date('2000-01-01T00:00:00.000Z')
   
   let current = new Date(refDate)
-  current.setHours(startHour, startMin, 0, 0)
+  current.setUTCHours(startHour, startMin, 0, 0)
   
   let end = new Date(refDate)
-  end.setHours(endHour, endMin, 0, 0)
+  end.setUTCHours(endHour, endMin, 0, 0)
   
+  // Handle 24/7 schedules (start and end are the same)
+  const is24x7 = startHour === endHour && startMin === endMin
+  if (is24x7) {
+    end = new Date(end.getTime() + 24 * 60 * 60 * 1000) // Full 24 hours
+  }
   // Handle overnight schedules: if end time is earlier than start time, it's the next day
-  const isOvernight = endHour < startHour || (endHour === startHour && endMin < startMin)
-  if (isOvernight) {
+  else if (endHour < startHour || (endHour === startHour && endMin < startMin)) {
     end = new Date(end.getTime() + 24 * 60 * 60 * 1000) // Add 24 hours
   }
-  
   // Also handle case where end is midnight (00:00) - treat as next day
-  if (endHour === 0 && endMin === 0) {
+  else if (endHour === 0 && endMin === 0) {
     end = new Date(end.getTime() + 24 * 60 * 60 * 1000)
   }
   
@@ -32,16 +42,28 @@ export function generateSlots({ startTime, endTime, frequencyMinutes }) {
     const currentTime = new Date(current)
     const nextTime = new Date(current.getTime() + frequencyMinutes * 60000)
     
-    // Don't add slot if it extends past end time
+    // Handle leftover time: if the next slot would extend past end time,
+    // create a shorter final slot instead of dropping it
     if (nextTime > end) {
+      const remainingMinutes = (end.getTime() - current.getTime()) / 60000
+      // Only add if there's at least 1 minute remaining
+      if (remainingMinutes >= 1) {
+        slots.push({
+          start: currentTime.toISOString(),
+          end: end.toISOString(),
+          startTime: formatTimeInNairobi(currentTime),
+          endTime: formatTimeInNairobi(end),
+          isPartial: true // Mark as a partial slot
+        })
+      }
       break
     }
     
     slots.push({
       start: currentTime.toISOString(),
       end: nextTime.toISOString(),
-      startTime: currentTime.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }),
-      endTime: nextTime.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })
+      startTime: formatTimeInNairobi(currentTime),
+      endTime: formatTimeInNairobi(nextTime)
     })
     
     current = nextTime
@@ -110,7 +132,7 @@ export function isTimeInScheduledSlot(scanTime, slots) {
 }
 
 // Validate schedule config
-export function validateScheduleConfig({ startTime, endTime, frequencyMinutes }) {
+export function validateScheduleConfig({ startTime, endTime, frequencyMinutes, graceMinutes }) {
   const errors = []
   
   // Validate time format
@@ -124,17 +146,20 @@ export function validateScheduleConfig({ startTime, endTime, frequencyMinutes })
     errors.push('endTime must be in HH:MM format')
   }
   
-  // Parse times to check if overnight
+  // Parse times to check schedule duration
   if (startTime && endTime) {
     const [startHour, startMin] = startTime.split(':').map(Number)
     const [endHour, endMin] = endTime.split(':').map(Number)
+    
+    // Check if 24/7 schedule (start and end are the same)
+    const is24x7 = startHour === endHour && startMin === endMin
     
     // Check if overnight schedule (end time is earlier than start time)
     const isOvernight = endHour < startHour || (endHour === startHour && endMin < startMin)
     const isMidnight = endHour === 0 && endMin === 0
     
-    if (!isOvernight && !isMidnight) {
-      // Same-day schedule: validate duration
+    if (!is24x7 && !isOvernight && !isMidnight) {
+      // Same-day schedule: validate duration (1-24 hours)
       const startMinutes = startHour * 60 + startMin
       const endMinutes = endHour * 60 + endMin
       const duration = endMinutes - startMinutes
@@ -142,8 +167,8 @@ export function validateScheduleConfig({ startTime, endTime, frequencyMinutes })
       if (duration <= 0) {
         errors.push('End time must be after start time for same-day schedules')
       }
-      if (duration > 720) {
-        errors.push('Schedule cannot exceed 12 hours')
+      if (duration > 1440) { // 24 hours in minutes
+        errors.push('Schedule cannot exceed 24 hours')
       }
     }
   }
@@ -159,6 +184,17 @@ export function validateScheduleConfig({ startTime, endTime, frequencyMinutes })
   
   if (frequencyMinutes > 480) {
     errors.push('frequencyMinutes must not exceed 480 minutes (8 hours)')
+  }
+  
+  // Validate grace period (optional, default 10 minutes)
+  if (graceMinutes !== undefined) {
+    if (typeof graceMinutes !== 'number') {
+      errors.push('graceMinutes must be a number')
+    } else if (graceMinutes < 0) {
+      errors.push('graceMinutes cannot be negative')
+    } else if (graceMinutes >= frequencyMinutes) {
+      errors.push('graceMinutes must be shorter than frequencyMinutes')
+    }
   }
   
   return errors

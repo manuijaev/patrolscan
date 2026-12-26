@@ -46,6 +46,23 @@ const Scan = sequelize.define('Scan', {
   alertAcknowledged: {
     type: DataTypes.BOOLEAN,
     defaultValue: false
+  },
+  // Phase 2: Deduplication and round tracking
+  clientScanId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    unique: true,
+    field: 'client_scan_id'
+  },
+  receivedAt: {
+    type: DataTypes.DATE,
+    defaultValue: DataTypes.NOW,
+    field: 'received_at'
+  },
+  flag: {
+    type: DataTypes.STRING(50),
+    allowNull: true,
+    // Possible flags: duplicate, off_route, not_your_assignment, outside_window
   }
 }, {
   tableName: 'scans',

@@ -27,6 +27,12 @@ const ScheduleConfig = sequelize.define('ScheduleConfig', {
     allowNull: false,
     field: 'frequency_minutes'
   },
+  graceMinutes: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 10,
+    field: 'grace_minutes'
+  },
   createdAt: {
     type: DataTypes.DATE,
     defaultValue: DataTypes.NOW,
