@@ -206,6 +206,18 @@ export default function ActivityLog() {
         </div>
       </div>
 
+      {/* Permissions Info Card */}
+      <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl p-4">
+        <h3 className="font-semibold text-blue-900 dark:text-blue-100 mb-2">Activity Log Permissions</h3>
+        <div className="text-sm text-blue-800 dark:text-blue-200 space-y-1">
+          <p><strong>What you see:</strong> All actions performed in your branch (guard creation, assignment changes, settings updates, etc.)</p>
+          <p><strong>Who can view:</strong> Admins and Supervisors can view activity logs</p>
+          <p><strong>Who can export:</strong> Only Admins can export activity logs to CSV</p>
+          <p><strong>What's logged:</strong> Every create, update, delete, cancel, and reassign action with timestamp, actor, and details</p>
+          <p className="text-xs mt-2 opacity-80">Sensitive data (PINs, passwords, tokens) are automatically excluded from logs</p>
+        </div>
+      </div>
+
       {/* Stats Cards */}
       {stats && (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -441,9 +453,22 @@ export default function ActivityLog() {
 
       {/* Detail Modal */}
       {showDetailModal && selectedLog && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowDetailModal(false)}>
-          <div className="bg-[color:var(--surface)] rounded-xl max-w-2xl w-full max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="sticky top-0 bg-[color:var(--surface)] border-b border-[color:var(--border)] p-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0, 0, 0, 0.75)' }} onClick={() => setShowDetailModal(false)}>
+          <div 
+            className="rounded-xl max-w-2xl w-full max-h-[80vh] overflow-y-auto shadow-2xl border"
+            style={{ 
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--border)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div 
+              className="sticky top-0 border-b p-4 flex items-center justify-between z-10"
+              style={{ 
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border)'
+              }}
+            >
               <h3 className="text-lg font-semibold text-[color:var(--text)]">Activity Details</h3>
               <button
                 onClick={() => setShowDetailModal(false)}
@@ -453,7 +478,7 @@ export default function ActivityLog() {
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4" style={{ backgroundColor: 'var(--surface)' }}>
               <div>
                 <label className="text-sm font-medium text-[color:var(--text-secondary)]">Date & Time</label>
                 <p className="text-[color:var(--text)] mt-1">{new Date(selectedLog.createdAt).toLocaleString()}</p>
