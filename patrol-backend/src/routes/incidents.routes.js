@@ -9,6 +9,7 @@ router.post('/', requireAuth(), create)
 
 // Admin can view all incidents
 router.get('/', requireAuth(['admin', 'supervisor']), getAll)
-router.delete('/:id', requireAuth(['admin', 'supervisor']), remove)
+// Supervisors cannot delete incidents (v3 spec)
+router.delete('/:id', requireAuth(['admin']), remove)
 
 export default router

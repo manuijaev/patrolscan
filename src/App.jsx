@@ -12,7 +12,6 @@ import UpcomingPatrols from './pages/UpcomingPatrols'
 import UpcomingAssignments from './pages/UpcomingAssignments'
 import SupervisorDashboard from './pages/SupervisorDashboard'
 import Settings from './pages/Settings'
-
 import AdminLogin from './auth/AdminLogin'
 import AdminRegister from './auth/AdminRegister'
 import AdminForgotPassword from './auth/AdminForgotPassword'
@@ -86,7 +85,15 @@ export default function App() {
         <Route path="assignments" element={<UpcomingAssignments />} />
         <Route path="reports" element={<IncidentReports />} />
         <Route path="incidents" element={<Incidents />} />
-        <Route path="settings" element={<Settings />} />
+        {/* Settings: admin and super-admin only — supervisors redirected to supervisor-dashboard */}
+        <Route
+          path="settings"
+          element={
+            <RequireAuth role={['admin']}>
+              <Settings />
+            </RequireAuth>
+          }
+        />
       </Route>
 
       {/* Guard App */}
