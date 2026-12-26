@@ -11,43 +11,46 @@ import {
   getAllGuards
 } from '../db/models/index.js'
 import { getAllScans } from '../db/models/index.js'
-import { filterGuardsByUser, guardIdSet, guardBelongsToUser } from '../utils/access.js'
+import { getBranchAdminId, guardBelongsToUser } from '../utils/access.js'
+import Admin from '../db/models/Admin.js'
+import { Op } from 'sequelize'
 
 export async function listGuards(req, res) {
-  const guards = await getGuardsWithCheckpoints()
-  const accessibleGuards = filterGuardsByUser(req.user, guards)
-  const guardIds = guardIdSet(accessibleGuards)
-  const scans = (await getAllScans()).filter(scan => guardIds.has(Number(scan.guardId)))
+  const { getBranchAdminId: branchFn, getAccessibleGuardIds } = await import('../utils/access.js')
+  const branchAdminId = await branchFn(req.user)
+  
+  const allGuards = await getGuardsWithCheckpoints()
+  const accessibleIds = new Set(await getAccessibleGuardIds(req.user, branchAdminId))
+  const accessibleGuards = allGuards.filter(g => accessibleIds.has(g.id) && g.isActive !== false)
+
+  const scans = await getAllScans()
+  const guardIdSet = new Set(accessibleGuards.map(g => g.id))
+  const accessibleScans = scans.filter(s => guardIdSet.has(Number(s.guardId)))
   
   const now = new Date()
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   
-  // Get checkpoints completed today for each guard, respecting reset dates
   const guardsWithStatus = await Promise.all(accessibleGuards.map(async g => {
     const guardScans = []
     
     for (const cpId of (g.assignedCheckpoints || [])) {
-      // Get the reset date for this checkpoint
       const resetDate = await getCheckpointResetDate(g.id, cpId)
       const resetDateObj = resetDate ? new Date(resetDate) : null
       
-      const hasScan = scans.some(s => 
+      const hasScan = accessibleScans.some(s => 
         Number(s.guardId) === Number(g.id) && 
         String(s.checkpointId) === String(cpId) &&
         s.result !== 'failed' &&
         (!resetDateObj || new Date(s.scannedAt) >= resetDateObj)
       )
       
-      if (hasScan) {
-        guardScans.push(cpId)
-      }
+      if (hasScan) guardScans.push(cpId)
     }
     
     return {
       id: g.id,
       name: g.name,
       role: g.role,
-      pin: g.pinPlaintext || '****', // Show plaintext PIN to supervisors/admins
+      pin: g.pinPlaintext || '****',
       supervisorId: g.supervisorId || null,
       assignedCheckpoints: g.assignedCheckpoints || [],
       completedCheckpoints: guardScans,

@@ -1,8 +1,9 @@
 import jwt from 'jsonwebtoken'
 import { matchesAnyRole } from '../utils/access.js'
+import Admin from '../db/models/Admin.js'
 
 export function requireAuth(role = null) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     const authHeader = req.headers.authorization
 
     if (!authHeader) {
@@ -21,7 +22,22 @@ export function requireAuth(role = null) {
         }
       }
 
-      req.user = decoded
+      // For supervisors load manager_id from DB so getBranchAdminId works
+      if (decoded.role === 'supervisor') {
+        const record = await Admin.findByPk(decoded.id, {
+          attributes: ['id', 'email', 'role', 'name', 'managerId', 'isActive']
+        })
+        if (!record || !record.isActive) {
+          return res.status(401).json({ message: 'Account not found or deactivated' })
+        }
+        req.user = {
+          ...decoded,
+          managerId: record.managerId  // camelCase Sequelize alias for manager_id
+        }
+      } else {
+        req.user = decoded
+      }
+
       next()
     } catch {
       return res.status(401).json({ message: 'Invalid token' })

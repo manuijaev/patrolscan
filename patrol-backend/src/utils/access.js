@@ -44,11 +44,12 @@ export async function getBranchAdminId(user) {
       throw new Error(`Supervisor not found: ${user.id}`)
     }
     
-    if (!supervisor.manager_id) {
+    // managerId is the Sequelize camelCase alias for manager_id column
+    if (!supervisor.managerId) {
       throw new Error(`Supervisor ${user.id} has no manager_id assigned`)
     }
     
-    return supervisor.manager_id
+    return supervisor.managerId
   }
 
   // Guard: look up supervisor, then supervisor's manager_id
@@ -113,7 +114,7 @@ export async function getAccessibleGuardIds(user, branchAdminId) {
     const supervisors = await Admin.findAll({
       where: {
         role: 'supervisor',
-        manager_id: branchAdminId,
+        managerId: branchAdminId,  // camelCase Sequelize alias for manager_id
         isActive: true
       }
     })

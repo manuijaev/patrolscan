@@ -14,7 +14,7 @@ import {
   getGuardById
 } from '../db/models/index.js'
 import { getGuardWithCheckpoints } from '../db/models/index.js'
-import { filterGuardsByUser, guardIdSet, filterScansByGuardIds } from '../utils/access.js'
+import { getBranchAdminId, getAccessibleGuardIds, filterScansByGuardIds } from '../utils/access.js'
 import { generateSlots, isTimeInScheduledSlot } from '../utils/schedule.js'
 import { matchScanToRound } from '../utils/scan-matcher.js'
 import { updateRoundStatus } from '../utils/rounds.js'
@@ -56,11 +56,13 @@ function enrichScansWithNames(scans, guards, checkpoints) {
 }
 
 async function getAccessibleGuards(req) {
+  const branchAdminId = await getBranchAdminId(req.user)
+  const accessibleIds = await getAccessibleGuardIds(req.user, branchAdminId)
   const allGuards = await getGuardsWithCheckpoints()
-  const guards = filterGuardsByUser(req.user, allGuards)
+  const guards = allGuards.filter(g => accessibleIds.includes(g.id))
   return {
     guards,
-    guardIds: guardIdSet(guards)
+    guardIds: new Set(accessibleIds)
   }
 }
 
