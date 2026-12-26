@@ -238,13 +238,68 @@ export default function Checkpoints() {
     }
   }
 
-  function downloadQr() {
+  async function downloadQr() {
     if (!qrDataUrl || !selectedCheckpoint) return
 
-    const link = document.createElement('a')
-    link.download = `checkpoint-${selectedCheckpoint.name.replace(/\s+/g, '-')}.png`
-    link.href = qrDataUrl
-    link.click()
+    // Create a printable canvas with QR code and checkpoint name
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    
+    // Set canvas size for printing (A6 size at 300 DPI: 1240x1748 pixels)
+    // Using slightly smaller for better compatibility: 800x600
+    canvas.width = 800
+    canvas.height = 600
+    
+    // White background
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    
+    // Add border
+    ctx.strokeStyle = '#cccccc'
+    ctx.lineWidth = 2
+    ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20)
+    
+    // Load and draw QR code (larger for better scanning)
+    const qrImage = new Image()
+    qrImage.src = qrDataUrl
+    
+    await new Promise((resolve) => {
+      qrImage.onload = () => {
+        // Draw QR code centered horizontally, positioned in upper portion
+        const qrSize = 400 // Larger QR code for better scanning
+        const qrX = (canvas.width - qrSize) / 2
+        const qrY = 80
+        ctx.drawImage(qrImage, qrX, qrY, qrSize, qrSize)
+        
+        // Add checkpoint name above QR code
+        ctx.fillStyle = '#000000'
+        ctx.font = 'bold 32px "IBM Plex Sans", Arial, sans-serif'
+        ctx.textAlign = 'center'
+        ctx.fillText('CHECKPOINT', canvas.width / 2, 50)
+        
+        // Add checkpoint name below QR code
+        ctx.font = 'bold 36px "IBM Plex Sans", Arial, sans-serif'
+        const checkpointName = selectedCheckpoint.name.toUpperCase()
+        ctx.fillText(checkpointName, canvas.width / 2, qrY + qrSize + 50)
+        
+        // Add ID below name in smaller font
+        ctx.font = '20px "IBM Plex Sans", Arial, sans-serif'
+        ctx.fillStyle = '#666666'
+        ctx.fillText(`ID: ${selectedCheckpoint.id}`, canvas.width / 2, qrY + qrSize + 85)
+        
+        resolve()
+      }
+    })
+    
+    // Convert canvas to blob and download
+    canvas.toBlob((blob) => {
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.download = `checkpoint-${selectedCheckpoint.name.replace(/\s+/g, '-')}-printable.png`
+      link.href = url
+      link.click()
+      URL.revokeObjectURL(url)
+    }, 'image/png')
   }
 
   return (
