@@ -373,7 +373,14 @@ export default function ActivityLog() {
                 </thead>
                 <tbody>
                   {logs.map((log) => (
-                    <tr key={log.id} className="border-b border-[color:var(--border)] hover:bg-[color:var(--hover)] transition-colors">
+                    <tr 
+                      key={log.id} 
+                      className="border-b border-[color:var(--border)] hover:bg-[color:var(--hover)] transition-colors cursor-pointer"
+                      onClick={() => {
+                        setSelectedLog(log)
+                        setShowDetailModal(true)
+                      }}
+                    >
                       <td className="p-3 text-sm text-[color:var(--text)]">
                         {formatDate(log.createdAt)}
                       </td>
@@ -453,32 +460,32 @@ export default function ActivityLog() {
 
       {/* Detail Modal */}
       {showDetailModal && selectedLog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0, 0, 0, 0.75)' }} onClick={() => setShowDetailModal(false)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }} onClick={() => setShowDetailModal(false)}>
           <div 
-            className="rounded-xl max-w-2xl w-full max-h-[80vh] overflow-y-auto shadow-2xl border"
+            className="rounded-xl max-w-2xl w-full max-h-[80vh] overflow-hidden shadow-2xl"
             style={{ 
-              backgroundColor: 'var(--surface)',
-              borderColor: 'var(--border)'
+              backgroundColor: 'var(--panel)',
+              border: '1px solid var(--border)'
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div 
-              className="sticky top-0 border-b p-4 flex items-center justify-between z-10"
+              className="sticky top-0 p-4 flex items-center justify-between"
               style={{ 
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--border)'
+                backgroundColor: 'var(--panel)',
+                borderBottom: '1px solid var(--border)'
               }}
             >
               <h3 className="text-lg font-semibold text-[color:var(--text)]">Activity Details</h3>
               <button
                 onClick={() => setShowDetailModal(false)}
-                className="p-2 rounded-lg hover:bg-[color:var(--hover)] transition-colors"
+                className="p-2 rounded-lg hover:bg-[color:var(--bg-muted)] transition-colors"
               >
                 <IconX size={20} />
               </button>
             </div>
 
-            <div className="p-6 space-y-4" style={{ backgroundColor: 'var(--surface)' }}>
+            <div className="p-6 space-y-4 overflow-y-auto" style={{ backgroundColor: 'var(--panel)', maxHeight: 'calc(80vh - 73px)' }}>
               <div>
                 <label className="text-sm font-medium text-[color:var(--text-secondary)]">Date & Time</label>
                 <p className="text-[color:var(--text)] mt-1">{new Date(selectedLog.createdAt).toLocaleString()}</p>
