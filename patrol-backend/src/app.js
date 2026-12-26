@@ -54,3 +54,4 @@ app.use('/api/admins', adminsRoutes)
 app.use('/api/settings', settingsRoutes)
 
 export default app
+

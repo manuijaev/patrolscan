@@ -8,6 +8,7 @@ import Checkpoints from './pages/Checkpoints'
 import IncidentReports from './pages/IncidentReports'
 import Incidents from './pages/Incidents'
 import ScanQR from './pages/ScanQR'
+import GuardDashboard from './pages/GuardDashboard'
 import UpcomingPatrols from './pages/UpcomingPatrols'
 import UpcomingAssignments from './pages/UpcomingAssignments'
 import SupervisorDashboard from './pages/SupervisorDashboard'
@@ -29,9 +30,9 @@ import AppSplash, { shouldShowSplash } from './components/AppSplash'
 function GuardLoginPage() {
   const user = getUser()
   
-  // If guard is already logged in, stay on guard login (PWA behavior)
+  // If guard is already logged in, redirect to guard dashboard
   if (user?.role === 'guard') {
-    return <GuardLogin />
+    return <Navigate to="/guard-dashboard" replace />
   }
   
   // If admin is logged in, redirect to dashboard
@@ -97,6 +98,14 @@ export default function App() {
       </Route>
 
       {/* Guard App */}
+      <Route
+        path="guard-dashboard"
+        element={
+          <RequireAuth role="guard" loginPath="/guard-login">
+            <GuardDashboard />
+          </RequireAuth>
+        }
+      />
       <Route
         path="scan"
         element={

@@ -42,7 +42,7 @@ export default function GuardLogin() {
       const res = await api.post('/auth/guard/login', { pin })
       setSuccess(true)
       saveAuth(res.data.token, { role: 'guard', name: res.data.guardName })
-      setTimeout(() => navigate('/scan'), 500)
+      setTimeout(() => navigate('/guard-dashboard'), 500)
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed')
       setPin('')
@@ -100,7 +100,7 @@ export default function GuardLogin() {
 
         {success && (
           <div className="login-alert border border-[color:var(--border)] bg-[color:var(--success-soft)] px-3 py-2.5 text-sm text-[color:var(--text)]">
-            Access granted. Opening scanner...
+            Access granted. Opening dashboard...
           </div>
         )}
 

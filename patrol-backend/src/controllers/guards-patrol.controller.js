@@ -202,6 +202,84 @@ export async function getMyPatrol(req, res) {
 }
 
 /**
+ * Check if guard is authorized to scan checkpoints
+ * Returns: authorized (boolean), reason (string)
+ */
+export async function getScanAuthorization(req, res) {
+  try {
+    const guardId = req.user.id
+    const adminId = req.user.adminId
+    const now = new Date()
+    
+    // Check 1: Does guard have an active assignment?
+    const activeAssignment = await Assignment.findOne({
+      where: {
+        guardId,
+        status: 'in_progress',
+        startsAt: { [Op.lte]: now },
+        endsAt: { [Op.gt]: now }
+      }
+    })
+    
+    if (activeAssignment) {
+      return res.json({
+        authorized: true,
+        reason: 'Active assignment',
+        assignmentId: activeAssignment.id,
+        mode: activeAssignment.mode
+      })
+    }
+    
+    // Check 2: Are there open rounds available? (SCHEDULED mode)
+    const openRounds = await PatrolRound.findAll({
+      where: {
+        adminId,
+        assignmentId: null,
+        status: 'pending',
+        startsAt: { [Op.lte]: now },
+        endsAt: { [Op.gte]: now }
+      },
+      limit: 1
+    })
+    
+    if (openRounds.length > 0) {
+      return res.json({
+        authorized: true,
+        reason: 'Open rounds available',
+        mode: 'SCHEDULED'
+      })
+    }
+    
+    // Check 3: Is there an upcoming assignment soon?
+    const upcomingAssignment = await Assignment.findOne({
+      where: {
+        guardId,
+        status: 'upcoming',
+        startsAt: { [Op.gt]: now }
+      },
+      order: [['startsAt', 'ASC']]
+    })
+    
+    if (upcomingAssignment) {
+      return res.json({
+        authorized: false,
+        reason: `Your patrol starts at ${upcomingAssignment.startsAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Please wait until then.`,
+        upcomingAt: upcomingAssignment.startsAt
+      })
+    }
+    
+    // Not authorized
+    return res.json({
+      authorized: false,
+      reason: 'You are not assigned to any patrol. Contact your supervisor for assignment.'
+    })
+  } catch (error) {
+    console.error('Error checking scan authorization:', error)
+    res.status(500).json({ error: 'Failed to check authorization' })
+  }
+}
+
+/**
  * Get open rounds that this guard can scan (SCHEDULED mode only)
  */
 export async function getOpenRounds(req, res) {
