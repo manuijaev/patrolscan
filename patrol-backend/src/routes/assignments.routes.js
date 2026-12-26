@@ -4,7 +4,8 @@ import {
   createAssignment,
   getAssignments,
   cancelAssignment,
-  reassignAssignment
+  reassignAssignment,
+  getAssignmentRounds
 } from '../controllers/assignments.controller.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 
@@ -18,6 +19,9 @@ router.post('/', requireAuth, requireRole(['admin', 'supervisor']), createAssign
 
 // Get assignments (with optional filters)
 router.get('/', requireAuth, requireRole(['admin', 'supervisor']), getAssignments)
+
+// Get rounds for a specific assignment
+router.get('/:id/rounds', requireAuth, requireRole(['admin', 'supervisor']), getAssignmentRounds)
 
 // Cancel assignment
 router.post('/:id/cancel', requireAuth, requireRole(['admin', 'supervisor']), cancelAssignment)

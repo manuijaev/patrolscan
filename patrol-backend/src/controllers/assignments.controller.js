@@ -589,6 +589,61 @@ async function getUnscannedCheckpoints(assignmentId, transaction) {
 }
 
 /**
+ * Get rounds for a specific assignment
+ */
+export async function getAssignmentRounds(req, res) {
+  try {
+    const { id } = req.params
+    
+    // Get branch admin ID
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
+    
+    // Verify assignment exists and belongs to branch
+    const assignment = await Assignment.findOne({
+      where: { 
+        id, 
+        adminId: branchAdminId 
+      }
+    })
+    
+    if (!assignment) {
+      return res.status(404).json({ error: 'Assignment not found' })
+    }
+    
+    // Get all rounds for this assignment
+    const rounds = await PatrolRound.findAll({
+      where: { assignmentId: id },
+      order: [['startsAt', 'ASC']]
+    })
+    
+    // Enrich rounds with checkpoint progress
+    const enrichedRounds = await Promise.all(rounds.map(async (round) => {
+      const roundCheckpoints = await RoundCheckpoint.findAll({
+        where: { roundId: round.id }
+      })
+      
+      const completed = roundCheckpoints.filter(rc => rc.scanId !== null).length
+      const total = roundCheckpoints.length
+      
+      return {
+        ...round.toJSON(),
+        progress: {
+          completed,
+          total,
+          percentage: total > 0 ? Math.round((completed / total) * 100) : 0
+        }
+      }
+    }))
+    
+    res.json({ rounds: enrichedRounds })
+  } catch (error) {
+    console.error('Error getting assignment rounds:', error)
+    res.status(500).json({ error: 'Failed to get rounds' })
+  }
+}
+
+/**
  * Reassign to another guard (before shift or mid-shift handover)
  */
 export async function reassignAssignment(req, res) {
