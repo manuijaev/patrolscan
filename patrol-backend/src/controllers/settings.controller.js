@@ -6,6 +6,7 @@ import ScheduleConfig from '../db/models/ScheduleConfig.js'
 import PatrolRound from '../db/models/PatrolRound.js'
 import RoundCheckpoint from '../db/models/RoundCheckpoint.js'
 import { triggerOpenRoundsGeneration } from '../jobs/patrol-jobs.js'
+import { logActivity } from '../utils/activityLog.js'
 import sequelize from '../db/config.js'
 import { Op } from 'sequelize'
 
@@ -99,6 +100,20 @@ export const updatePatrolSettings = async (req, res) => {
     
     // Update admin patrol mode
     await admin.update({ patrolMode }, { transaction })
+    
+    // Log activity
+    await logActivity(transaction, {
+      adminId:    branchAdminId,
+      actorId:    req.user.id,
+      actorRole:  req.user.role,
+      action:     'settings.update',
+      targetType: 'settings',
+      targetId:   null,
+      details: {
+        patrolMode,
+        scheduleConfig: scheduleSnapshot || null
+      }
+    })
     
     // Commit transaction
     await transaction.commit()

@@ -9,6 +9,7 @@ import { generateFreeRounds, generateScheduledRounds, getAssignmentProgress } fr
 import { calculateRoundCount } from '../utils/slot-to-round.js'
 import { datetimeLocalToUtc } from '../utils/timezone.js'
 import { triggerOpenRoundsGeneration } from '../jobs/patrol-jobs.js'
+import { logActivity } from '../utils/activityLog.js'
 import sequelize from '../db/config.js'
 import { Op } from 'sequelize'
 
@@ -273,6 +274,24 @@ export async function createAssignment(req, res) {
       rounds = await generateScheduledRounds(assignment, checkpointIds, scheduleSnapshot, transaction)
     }
     
+    // Log activity (same transaction)
+    await logActivity(transaction, {
+      adminId:    branchAdminId,
+      actorId:    req.user.id,
+      actorRole:  req.user.role,
+      action:     'assignment.create',
+      targetType: 'assignment',
+      targetId:   assignment.id,
+      details: {
+        guardId,
+        checkpointIds,
+        startsAt: start.toISOString(),
+        endsAt:   end.toISOString(),
+        mode:     patrolMode,
+        roundCount: rounds.length
+      }
+    })
+    
     await transaction.commit()
     
     // Trigger open rounds generation for SCHEDULED mode (non-blocking)
@@ -439,6 +458,17 @@ export async function cancelAssignment(req, res) {
       cancelledReason: reason || 'Cancelled by supervisor',
       cancelledBy: req.user.id  // Track who cancelled it
     }, { transaction })
+    
+    // Log activity
+    await logActivity(transaction, {
+      adminId:    branchAdminId,
+      actorId:    req.user.id,
+      actorRole:  req.user.role,
+      action:     'assignment.cancel',
+      targetType: 'assignment',
+      targetId:   assignment.id,
+      reason:     reason || 'Cancelled by supervisor'
+    })
     
     await transaction.commit()
     
@@ -641,6 +671,22 @@ export async function reassignAssignment(req, res) {
         await generateScheduledRounds(assignment, checkpointIds, assignment.scheduleSnapshot, transaction)
       }
       
+      // Log activity
+      await logActivity(transaction, {
+        adminId:    branchAdminId,
+        actorId:    req.user.id,
+        actorRole:  req.user.role,
+        action:     'assignment.reassign',
+        targetType: 'assignment',
+        targetId:   assignment.id,
+        details: {
+          from: assignment.guardId,
+          to: newGuardId,
+          timing: 'before_start'
+        },
+        reason: notes || `Reassigned before shift started`
+      })
+      
       await transaction.commit()
       
       return res.json({
@@ -777,6 +823,24 @@ export async function reassignAssignment(req, res) {
     } else {
       await generateScheduledRounds(newAssignment, checkpointIds, assignment.scheduleSnapshot, transaction)
     }
+    
+    // Log activity
+    await logActivity(transaction, {
+      adminId:    branchAdminId,
+      actorId:    req.user.id,
+      actorRole:  req.user.role,
+      action:     'assignment.reassign',
+      targetType: 'assignment',
+      targetId:   assignment.id,
+      details: {
+        from: assignment.guardId,
+        to: newGuardId,
+        timing: 'mid_shift',
+        splitBoundary: splitBoundary.toISOString(),
+        newAssignmentId: newAssignment.id
+      },
+      reason: notes || `Mid-shift reassignment at ${splitBoundary.toISOString()}`
+    })
     
     await transaction.commit()
     
