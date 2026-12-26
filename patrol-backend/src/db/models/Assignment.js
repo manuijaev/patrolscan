@@ -74,6 +74,21 @@ const Assignment = sequelize.define('Assignment', {
     allowNull: true,
     field: 'cancelled_reason'
   },
+  createdBy: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    field: 'created_by'
+  },
+  supervisorId: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    field: 'supervisor_id'
+  },
+  cancelledBy: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    field: 'cancelled_by'
+  },
   createdAt: {
     type: DataTypes.DATE,
     defaultValue: DataTypes.NOW,

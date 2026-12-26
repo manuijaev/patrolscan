@@ -99,10 +99,10 @@ export async function generateScheduledRounds(assignment, checkpointIds, schedul
  * SAFETY: Never modifies or deletes rounds that have already started or have scans
  */
 export async function generateOpenRounds(adminId, scheduleConfig, startDate, endDate, transaction) {
-  // Get all active checkpoints for this admin
+  // Get all active checkpoints for this branch (admin_id, not created_by!)
   const allCheckpoints = await getAllCheckpoints()
-  // Filter by created_by field (which stores adminId)
-  const adminCheckpoints = allCheckpoints.filter(cp => cp.created_by === adminId || cp.created_by === null)
+  // Filter by adminId (Sequelize camelCase mapping for admin_id column)
+  const adminCheckpoints = allCheckpoints.filter(cp => cp.adminId === adminId)
   
   // Generate slots
   const slots = generateSlots({

@@ -3,8 +3,13 @@ import * as checkpointsDb from '../db/models/index.js'
 // Get all checkpoints
 export const getAll = async (req, res) => {
   try {
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
+    
     const allCheckpoints = await checkpointsDb.getAllCheckpoints()
-    res.json(allCheckpoints)
+    // Filter by branch using adminId (Sequelize camelCase mapping for admin_id)
+    const branchCheckpoints = allCheckpoints.filter(cp => cp.adminId === branchAdminId)
+    res.json(branchCheckpoints)
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch checkpoints' })
   }
@@ -53,6 +58,10 @@ export const create = async (req, res) => {
       })
     }
 
+    // Get branch admin ID
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
+
     const newCheckpoint = await checkpointsDb.createCheckpoint({
       name,
       location: location || '',
@@ -62,6 +71,7 @@ export const create = async (req, res) => {
       allowed_radius: allowedRadius,
       gps_accuracy_at_creation: accuracy,
       created_by: req.user?.id || null,
+      adminId: branchAdminId  // Set branch ownership (Sequelize camelCase for admin_id)
     })
 
     res.status(201).json(newCheckpoint)

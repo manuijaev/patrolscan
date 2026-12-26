@@ -19,7 +19,10 @@ import { Op } from 'sequelize'
 export async function previewAssignment(req, res) {
   try {
     const { guardId, checkpointIds, startsAt, endsAt, notes } = req.body
-    const adminId = req.user.id
+    
+    // Get branch admin ID
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
     
     // Validate inputs
     if (!guardId || !checkpointIds || !startsAt || !endsAt) {
@@ -80,8 +83,8 @@ export async function previewAssignment(req, res) {
       })
     }
     
-    // Get admin and patrol mode
-    const admin = await getAdminById(adminId)
+    // Get admin and patrol mode using branch admin ID
+    const admin = await getAdminById(branchAdminId)
     const patrolMode = admin?.patrolMode || 'FREE'
     
     // Check for overlapping assignments
@@ -114,9 +117,9 @@ export async function previewAssignment(req, res) {
     let scheduleSnapshot = null
     
     if (patrolMode === 'SCHEDULED') {
-      // Get schedule config
+      // Get schedule config using branch admin ID
       const scheduleConfig = await ScheduleConfig.findOne({
-        where: { adminId }
+        where: { adminId: branchAdminId }
       })
       
       if (!scheduleConfig) {
@@ -189,7 +192,10 @@ export async function createAssignment(req, res) {
   
   try {
     const { guardId, checkpointIds, startsAt, endsAt, notes } = req.body
-    const adminId = req.user.id
+    
+    // Get branch admin ID
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
     
     // Validate (same as preview)
     if (!guardId || !checkpointIds || !startsAt || !endsAt) {
@@ -211,14 +217,14 @@ export async function createAssignment(req, res) {
       })
     }
     
-    // Get admin and mode
-    const admin = await getAdminById(adminId)
+    // Get admin and mode using branch admin ID
+    const admin = await getAdminById(branchAdminId)
     const patrolMode = admin?.patrolMode || 'FREE'
     
     let scheduleSnapshot = null
     if (patrolMode === 'SCHEDULED') {
       const scheduleConfig = await ScheduleConfig.findOne({
-        where: { adminId },
+        where: { adminId: branchAdminId },
         transaction
       })
       
@@ -237,16 +243,18 @@ export async function createAssignment(req, res) {
       }
     }
     
-    // Create assignment
+    // Create assignment with branch admin ID and audit trail
     const assignment = await Assignment.create({
-      adminId,
+      adminId: branchAdminId,  // Always use branch admin ID
       guardId,
       startsAt: start,
       endsAt: end,
       mode: patrolMode,
       scheduleSnapshot,
       status: start <= new Date() ? 'in_progress' : 'upcoming',
-      notes: notes || null
+      notes: notes || null,
+      createdBy: req.user.id,  // Track who created it
+      supervisorId: req.user.role === 'supervisor' ? req.user.id : null  // Track supervisor if applicable
     }, { transaction })
     
     // Link checkpoints
@@ -301,9 +309,16 @@ export async function createAssignment(req, res) {
 export async function getAssignments(req, res) {
   try {
     const { guardId, status, date, startDate, endDate } = req.query
-    const adminId = req.user.id
     
-    const where = { adminId }
+    // Get branch admin ID and accessible guard IDs
+    const { getBranchAdminId, getAccessibleGuardIds } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
+    const accessibleGuardIds = await getAccessibleGuardIds(req.user, branchAdminId)
+    
+    const where = { 
+      adminId: branchAdminId,  // Only assignments in this branch
+      guardId: { [Op.in]: accessibleGuardIds }  // Only accessible guards
+    }
     
     if (guardId) {
       where.guardId = Number(guardId)
@@ -383,10 +398,16 @@ export async function cancelAssignment(req, res) {
   try {
     const { id } = req.params
     const { reason } = req.body
-    const adminId = req.user.id
+    
+    // Get branch admin ID
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
     
     const assignment = await Assignment.findOne({
-      where: { id, adminId },
+      where: { 
+        id, 
+        adminId: branchAdminId  // Ensure it's in this branch
+      },
       transaction
     })
     
@@ -412,16 +433,17 @@ export async function cancelAssignment(req, res) {
       }
     )
     
-    // Update assignment
+    // Update assignment with cancellation audit
     await assignment.update({
       status: 'cancelled',
-      cancelledReason: reason || 'Cancelled by supervisor'
+      cancelledReason: reason || 'Cancelled by supervisor',
+      cancelledBy: req.user.id  // Track who cancelled it
     }, { transaction })
     
     await transaction.commit()
     
     // Trigger open rounds generation for SCHEDULED mode (non-blocking)
-    const admin = await getAdminById(adminId)
+    const admin = await getAdminById(branchAdminId)
     if (admin && admin.patrolMode === 'SCHEDULED') {
       triggerOpenRoundsGeneration().catch(err => 
         console.error('Error triggering open rounds generation:', err)
@@ -545,7 +567,10 @@ export async function reassignAssignment(req, res) {
   try {
     const { id } = req.params
     const { newGuardId, notes } = req.body
-    const adminId = req.user.id
+    
+    // Get branch admin ID
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
     
     if (!newGuardId) {
       await transaction.rollback()
@@ -553,7 +578,10 @@ export async function reassignAssignment(req, res) {
     }
     
     const assignment = await Assignment.findOne({
-      where: { id, adminId },
+      where: { 
+        id, 
+        adminId: branchAdminId  // Ensure it's in this branch
+      },
       transaction
     })
     
@@ -722,7 +750,7 @@ export async function reassignAssignment(req, res) {
     
     // Create new assignment for replacement guard (from split boundary to original end)
     const newAssignment = await Assignment.create({
-      adminId,
+      adminId: branchAdminId,  // Use branch admin ID
       guardId: newGuardId,
       startsAt: splitBoundary,
       endsAt: originalEnd,
@@ -730,7 +758,9 @@ export async function reassignAssignment(req, res) {
       scheduleSnapshot: assignment.scheduleSnapshot,
       status: splitBoundary <= now ? 'in_progress' : 'upcoming',
       replacesAssignmentId: assignment.id,
-      notes: notes || `Taking over from guard ${assignment.guardId} at ${splitBoundary.toISOString()}`
+      notes: notes || `Taking over from guard ${assignment.guardId} at ${splitBoundary.toISOString()}`,
+      createdBy: req.user.id,  // Track who created reassignment
+      supervisorId: req.user.role === 'supervisor' ? req.user.id : null  // Track supervisor if applicable
     }, { transaction })
     
     // Link checkpoints

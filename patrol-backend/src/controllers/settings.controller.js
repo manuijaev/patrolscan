@@ -15,7 +15,10 @@ export const updatePatrolSettings = async (req, res) => {
   
   try {
     const { patrolMode, scheduleConfig } = req.body
-    const adminId = req.user.id
+    
+    // Get branch admin ID
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
     
     // Validate patrol mode
     if (!patrolMode || !['FREE', 'SCHEDULED'].includes(patrolMode)) {
@@ -23,7 +26,7 @@ export const updatePatrolSettings = async (req, res) => {
       return res.status(400).json({ error: 'patrolMode must be FREE or SCHEDULED' })
     }
     
-    const admin = await getAdminById(adminId)
+    const admin = await getAdminById(branchAdminId)
     if (!admin) {
       await transaction.rollback()
       return res.status(404).json({ error: 'Admin not found' })
@@ -72,7 +75,7 @@ export const updatePatrolSettings = async (req, res) => {
       
       // Save or update schedule config
       const existingConfig = await ScheduleConfig.findOne({
-        where: { adminId },
+        where: { adminId: branchAdminId },
         transaction
       })
       
@@ -85,7 +88,7 @@ export const updatePatrolSettings = async (req, res) => {
         }, { transaction })
       } else {
         await ScheduleConfig.create({
-          adminId,
+          adminId: branchAdminId,
           startTime,
           endTime,
           frequencyMinutes,
@@ -111,7 +114,7 @@ export const updatePatrolSettings = async (req, res) => {
       const now = new Date()
       await PatrolRound.destroy({
         where: {
-          adminId,
+          adminId: branchAdminId,
           assignmentId: null,
           startsAt: { [Op.gte]: now },
           status: 'pending'
@@ -121,7 +124,7 @@ export const updatePatrolSettings = async (req, res) => {
       // Also delete their checkpoints
       const openRounds = await PatrolRound.findAll({
         where: {
-          adminId,
+          adminId: branchAdminId,
           assignmentId: null
         }
       })
@@ -137,7 +140,7 @@ export const updatePatrolSettings = async (req, res) => {
     
     // Get updated config to return
     const updatedConfig = await ScheduleConfig.findOne({
-      where: { adminId }
+      where: { adminId: branchAdminId }
     })
     
     res.json({
@@ -189,8 +192,9 @@ export const updatePatrolMode = async (req, res) => {
 // Get current patrol mode
 export const getPatrolMode = async (req, res) => {
   try {
-    const adminId = req.user.id
-    const admin = await getAdminById(adminId)
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
+    const admin = await getAdminById(branchAdminId)
     
     if (!admin) {
       return res.status(404).json({ error: 'Admin not found' })
@@ -271,10 +275,11 @@ export const saveScheduleConfig = async (req, res) => {
 // Get schedule config
 export const getScheduleConfig = async (req, res) => {
   try {
-    const adminId = req.user.id
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
     
     const config = await ScheduleConfig.findOne({
-      where: { adminId }
+      where: { adminId: branchAdminId }
     })
     
     if (!config) {
