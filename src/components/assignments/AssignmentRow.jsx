@@ -427,13 +427,6 @@ export default function AssignmentRow({
       </Modal>
       
       {/* Rounds Detail Modal (SCHEDULED mode only) */}
-      {showRoundsModal && assignment.mode === 'SCHEDULED' && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowRoundsModal(false)}>
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-4xl w-full max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-6">
-              <div>
-      
-      {/* Rounds Detail Modal (SCHEDULED mode only) */}
       <Modal
         isOpen={showRoundsModal && assignment.mode === 'SCHEDULED'}
         onClose={() => setShowRoundsModal(false)}
