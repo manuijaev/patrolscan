@@ -213,37 +213,39 @@ export default function CreateAssignmentModal({ guards, checkpoints, patrolMode,
           <>
             {/* Preview */}
             <div className="mb-4 p-4 bg-[color:var(--bg-muted)] rounded border border-[color:var(--border)]">
-              <h3 className="font-semibold mb-3">Assignment Preview</h3>
+              <h3 className="font-semibold mb-3 text-base">Assignment Preview</h3>
               
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-[color:var(--text-muted)]">Guard:</span>
-                  <span className="font-medium">{selectedGuard?.name}</span>
+              <div className="space-y-2.5 text-sm">
+                <div className="grid grid-cols-2 gap-2">
+                  <span className="text-[color:var(--text-muted)]">Guard</span>
+                  <span className="font-medium text-right">{selectedGuard?.name}</span>
                 </div>
                 
-                <div className="flex justify-between">
-                  <span className="text-[color:var(--text-muted)]">Mode:</span>
-                  <span className="font-medium">{preview.mode}</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <span className="text-[color:var(--text-muted)]">Mode</span>
+                  <span className="font-medium text-right">
+                    {preview.mode === 'FREE' ? 'Free Patrol' : 'Scheduled'}
+                  </span>
                 </div>
                 
-                <div className="flex justify-between">
-                  <span className="text-[color:var(--text-muted)]">Duration:</span>
-                  <span>{preview.shift.durationHours} hours</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <span className="text-[color:var(--text-muted)]">Duration</span>
+                  <span className="text-right">{preview.shift.durationHours} hours</span>
                 </div>
                 
-                <div className="flex justify-between">
-                  <span className="text-[color:var(--text-muted)]">Rounds:</span>
-                  <span className="font-medium">{preview.rounds.count}</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <span className="text-[color:var(--text-muted)]">Rounds</span>
+                  <span className="font-medium text-right">{preview.rounds.count}</span>
                 </div>
                 
-                <div className="flex justify-between">
-                  <span className="text-[color:var(--text-muted)]">Checkpoints per round:</span>
-                  <span>{preview.rounds.checkpointsPerRound}</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <span className="text-[color:var(--text-muted)]">Checkpoints/round</span>
+                  <span className="text-right">{preview.rounds.checkpointsPerRound}</span>
                 </div>
                 
-                <div className="flex justify-between border-t border-[color:var(--border)] pt-2 mt-2">
-                  <span className="text-[color:var(--text-muted)]">Total scans required:</span>
-                  <span className="font-semibold text-lg">{preview.rounds.totalScansRequired}</span>
+                <div className="grid grid-cols-2 gap-2 border-t border-[color:var(--border)] pt-2.5 mt-2">
+                  <span className="text-[color:var(--text-muted)] font-medium">Total scans</span>
+                  <span className="font-semibold text-lg text-right">{preview.rounds.totalScansRequired}</span>
                 </div>
               </div>
 

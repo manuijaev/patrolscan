@@ -83,16 +83,12 @@ export async function previewAssignment(req, res) {
       })
     }
     
-    // For FREE mode, allow any duration (guard can patrol throughout the entire period)
-    // For SCHEDULED mode, enforce 24-hour limit per shift
+    // Get admin and patrol mode
     const admin = await getAdminById(branchAdminId)
     const patrolMode = admin?.patrolMode || 'FREE'
     
-    if (patrolMode === 'SCHEDULED' && durationHours > 24) {
-      return res.status(400).json({
-        error: 'Scheduled shifts cannot exceed 24 hours'
-      })
-    }
+    // Both FREE and SCHEDULED modes now allow any duration
+    // Admin sets start/end dates/times, system generates appropriate rounds
     
     if (end < now) {
       return res.status(400).json({
