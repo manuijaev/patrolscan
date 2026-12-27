@@ -275,11 +275,11 @@ export default function Modal({
             </div>
           )}
 
-          {/* Header */}
-          <div className="flex-shrink-0 flex items-center justify-between gap-4 px-6 py-4 border-b border-zinc-200 dark:border-zinc-800">
+          {/* Header - Compact */}
+          <div className="flex-shrink-0 flex items-center justify-between gap-3 px-5 py-3 border-b border-zinc-200 dark:border-zinc-800">
             <h2
               id="modal-title"
-              className="text-lg font-semibold text-zinc-900 dark:text-white"
+              className="text-base font-semibold text-zinc-900 dark:text-white"
             >
               {title}
             </h2>
@@ -288,28 +288,28 @@ export default function Modal({
               <button
                 type="button"
                 onClick={handleClose}
-                className="flex-shrink-0 p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-500 dark:text-zinc-400"
+                className="flex-shrink-0 p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-500 dark:text-zinc-400"
                 aria-label="Close"
               >
-                <IconX size={20} />
+                <IconX size={18} />
               </button>
             )}
           </div>
 
-          {/* Content */}
-          <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4">
+          {/* Content - Compact spacing */}
+          <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">
             {children}
           </div>
 
-          {/* Footer */}
+          {/* Footer - Compact */}
           {(primaryAction || secondaryAction) && (
-            <div className="flex-shrink-0 flex items-center justify-end gap-3 px-6 py-4 border-t border-zinc-200 dark:border-zinc-800">
+            <div className="flex-shrink-0 flex items-center justify-end gap-2 px-5 py-3 border-t border-zinc-200 dark:border-zinc-800">
               {secondaryAction && (
                 <button
                   type="button"
                   onClick={secondaryAction.onClick}
                   disabled={secondaryAction.disabled}
-                  className="px-4 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-sm font-medium text-zinc-700 dark:text-zinc-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-3.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-sm font-medium text-zinc-700 dark:text-zinc-300 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {secondaryAction.label}
                 </button>
@@ -321,7 +321,7 @@ export default function Modal({
                   onClick={primaryAction.onClick}
                   disabled={primaryAction.disabled || primaryAction.loading}
                   className={`
-                    px-4 py-2 rounded-lg transition-colors text-sm font-medium
+                    px-3.5 py-1.5 rounded-lg transition-colors text-sm font-medium
                     disabled:opacity-50 disabled:cursor-not-allowed
                     ${primaryAction.variant === 'danger'
                       ? 'bg-red-600 hover:bg-red-700 text-white'
@@ -332,8 +332,8 @@ export default function Modal({
                   `}
                 >
                   {primaryAction.loading ? (
-                    <span className="flex items-center gap-2">
-                      <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span className="flex items-center gap-1.5">
+                      <span className="inline-block w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                       {primaryAction.loadingLabel || primaryAction.label}
                     </span>
                   ) : (
