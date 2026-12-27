@@ -115,10 +115,10 @@ export const updatePatrolSettings = async (req, res) => {
       }
     })
     
-    // Commit transaction
+    // Commit transaction first
     await transaction.commit()
     
-    // Handle open rounds based on mode change (admin already updated above)
+    // Handle open rounds based on mode change (outside transaction, after commit)
     if (patrolMode === 'SCHEDULED') {
       // Trigger open rounds generation for SCHEDULED mode (non-blocking)
       triggerOpenRoundsGeneration().catch(err => 
@@ -171,7 +171,10 @@ export const updatePatrolSettings = async (req, res) => {
       note: 'Changes apply to shifts and slots that have not started yet'
     })
   } catch (error) {
-    await transaction.rollback()
+    // Only rollback if transaction hasn't been committed yet
+    if (!transaction.finished) {
+      await transaction.rollback()
+    }
     console.error('Error updating patrol settings:', error)
     res.status(500).json({ error: 'Failed to update patrol settings' })
   }
