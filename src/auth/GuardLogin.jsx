@@ -42,7 +42,7 @@ export default function GuardLogin() {
       const res = await api.post('/auth/guard/login', { pin })
       setSuccess(true)
       saveAuth(res.data.token, { role: 'guard', name: res.data.guardName })
-      setTimeout(() => navigate('/guard-dashboard'), 500)
+      setTimeout(() => navigate('/guard'), 500)
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed')
       setPin('')

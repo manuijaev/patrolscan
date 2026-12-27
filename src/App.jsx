@@ -11,6 +11,7 @@ import Incidents from './pages/Incidents'
 import Analytics from './pages/Analytics'
 import ScanQR from './pages/ScanQR'
 import GuardDashboard from './pages/GuardDashboard'
+import GuardHome from './pages/GuardHome'
 import UpcomingPatrols from './pages/UpcomingPatrols'
 import UpcomingAssignments from './pages/UpcomingAssignments'
 import SupervisorDashboard from './pages/SupervisorDashboard'
@@ -33,9 +34,9 @@ import AppSplash, { shouldShowSplash } from './components/AppSplash'
 function GuardLoginPage() {
   const user = getUser()
   
-  // If guard is already logged in, redirect to guard dashboard
+  // If guard is already logged in, redirect to guard home
   if (user?.role === 'guard') {
-    return <Navigate to="/guard-dashboard" replace />
+    return <Navigate to="/guard" replace />
   }
   
   // If admin is logged in, redirect to dashboard
@@ -105,10 +106,19 @@ export default function App() {
 
       {/* Guard App */}
       <Route
+        path="guard"
+        element={
+          <RequireAuth role="guard" loginPath="/guard-login">
+            <GuardHome />
+          </RequireAuth>
+        }
+      />
+      {/* Redirects for backward compatibility */}
+      <Route
         path="guard-dashboard"
         element={
           <RequireAuth role="guard" loginPath="/guard-login">
-            <GuardDashboard />
+            <Navigate to="/guard" replace />
           </RequireAuth>
         }
       />
@@ -116,7 +126,7 @@ export default function App() {
         path="scan"
         element={
           <RequireAuth role="guard" loginPath="/guard-login">
-            <ScanQR />
+            <Navigate to="/guard" replace />
           </RequireAuth>
         }
       />
