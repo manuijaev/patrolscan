@@ -96,10 +96,15 @@ export async function previewAssignment(req, res) {
       })
     }
     
-    // Check for overlapping assignments
+    // Check for overlapping assignments (only within the user's hierarchy)
+    // A guard can't have overlapping assignments from the same admin hierarchy
+    const { getAccessibleAdminIds } = await import('../utils/access.js')
+    const accessibleAdminIds = await getAccessibleAdminIds(req.user, branchAdminId)
+    
     const overlapping = await Assignment.findOne({
       where: {
         guardId,
+        adminId: { [Op.in]: accessibleAdminIds },  // Check within hierarchy
         status: { [Op.ne]: 'cancelled' },
         [Op.or]: [
           {
@@ -335,20 +340,194 @@ export async function createAssignment(req, res) {
 }
 
 /**
+ * Get display fields for an assignment (scansToday, currentRound, etc.)
+ * These fields are needed by the frontend for proper display
+ */
+async function getAssignmentDisplayFields(assignment) {
+  const now = new Date()
+  const nairobiOffset = 3 * 60 * 60 * 1000 // EAT is UTC+3
+  
+  // Get timezone boundaries for "today" in Nairobi
+  const nairobiNow = new Date(now.getTime() + nairobiOffset)
+  const nairobiMidnight = new Date(nairobiNow)
+  nairobiMidnight.setHours(0, 0, 0, 0)
+  const todayStartUTC = new Date(nairobiMidnight.getTime() - nairobiOffset)
+  const todayEndUTC = new Date(todayStartUTC.getTime() + 24 * 60 * 60 * 1000)
+  
+  if (assignment.mode === 'FREE') {
+    // For FREE mode: count scans today
+    // Get all round IDs for this assignment
+    const rounds = await PatrolRound.findAll({
+      where: { 
+        assignmentId: assignment.id,
+        status: { [Op.notIn]: ['cancelled'] }
+      },
+      attributes: ['id']
+    })
+    
+    const roundIds = rounds.map(r => r.id)
+    
+    // Count scanned checkpoints today across all rounds
+    let scannedToday = 0
+    if (roundIds.length > 0) {
+      const scannedCheckpoints = await RoundCheckpoint.count({
+        where: {
+          roundId: { [Op.in]: roundIds },
+          scanId: { [Op.ne]: null },  // Has a scan
+          scannedAt: {
+            [Op.gte]: todayStartUTC,
+            [Op.lt]: todayEndUTC
+          }
+        }
+      })
+      scannedToday = scannedCheckpoints
+    }
+    
+    return {
+      scansToday: scannedToday
+    }
+  } else {
+    // For SCHEDULED mode: get round info and next checkpoint
+    const rounds = await PatrolRound.findAll({
+      where: { 
+        assignmentId: assignment.id,
+        status: { [Op.notIn]: ['cancelled'] }
+      },
+      order: [['startsAt', 'ASC']],
+      attributes: ['id', 'startsAt', 'endsAt', 'graceMinutes', 'status']
+    })
+    
+    if (rounds.length === 0) {
+      return {
+        currentRound: 0,
+        totalRounds: 0,
+        nextCheckpoint: null,
+        timeToNext: null
+      }
+    }
+    
+    // Find current or next round
+    let currentRoundIndex = -1
+    let nextCheckpoint = null
+    let timeToNext = null
+    
+    for (let i = 0; i < rounds.length; i++) {
+      const round = rounds[i]
+      const roundStart = new Date(round.startsAt)
+      const roundEnd = new Date(round.endsAt)
+      const graceEnd = new Date(roundEnd.getTime() + (round.graceMinutes || 10) * 60000)
+      
+      // If round is active or upcoming
+      if (now >= roundStart && now <= graceEnd) {
+        currentRoundIndex = i
+        
+        // Get checkpoints for this round
+        const roundCheckpoints = await RoundCheckpoint.findAll({
+          where: { roundId: round.id },
+          order: [['id', 'ASC']]
+        })
+        
+        // Find next uncompleted checkpoint in this round
+        const nextUncompleted = roundCheckpoints.find(rc => !rc.scanId)
+        if (nextUncompleted) {
+          // Get checkpoint details
+          const allCheckpoints = await getAllCheckpoints()
+          const checkpoint = allCheckpoints.find(cp => String(cp.id) === String(nextUncompleted.checkpointId))
+          
+          if (checkpoint) {
+            nextCheckpoint = {
+              name: checkpoint.name,
+              id: checkpoint.id
+            }
+            
+            // Calculate time to end of round
+            const timeLeft = graceEnd - now
+            const minutesLeft = Math.floor(timeLeft / (60 * 1000))
+            
+            if (minutesLeft < 60) {
+              timeToNext = `${minutesLeft} min`
+            } else {
+              const hoursLeft = Math.floor(minutesLeft / 60)
+              const remainingMins = minutesLeft % 60
+              timeToNext = remainingMins > 0 
+                ? `${hoursLeft}h ${remainingMins}m` 
+                : `${hoursLeft}h`
+            }
+          }
+        }
+        break
+      } else if (now < roundStart) {
+        // This is a future round, use it as next
+        currentRoundIndex = Math.max(0, i - 1)
+        
+        // Get checkpoints for this round
+        const roundCheckpoints = await RoundCheckpoint.findAll({
+          where: { roundId: round.id },
+          order: [['id', 'ASC']]
+        })
+        
+        // Get first checkpoint of this round
+        if (roundCheckpoints.length > 0) {
+          const firstCheckpoint = roundCheckpoints[0]
+          const allCheckpoints = await getAllCheckpoints()
+          const checkpoint = allCheckpoints.find(cp => String(cp.id) === String(firstCheckpoint.checkpointId))
+          
+          if (checkpoint) {
+            nextCheckpoint = {
+              name: checkpoint.name,
+              id: checkpoint.id
+            }
+            
+            // Calculate time until round starts
+            const timeUntilStart = roundStart - now
+            const minutesUntil = Math.floor(timeUntilStart / (60 * 1000))
+            
+            if (minutesUntil < 60) {
+              timeToNext = `${minutesUntil} min`
+            } else {
+              const hoursUntil = Math.floor(minutesUntil / 60)
+              const remainingMins = minutesUntil % 60
+              timeToNext = remainingMins > 0 
+                ? `${hoursUntil}h ${remainingMins}m` 
+                : `${hoursUntil}h`
+            }
+          }
+        }
+        break
+      }
+    }
+    
+    // If no current round found, use last completed round
+    if (currentRoundIndex === -1) {
+      // All rounds are in the past
+      currentRoundIndex = rounds.length - 1
+    }
+    
+    return {
+      currentRound: currentRoundIndex + 1,
+      totalRounds: rounds.length,
+      nextCheckpoint,
+      timeToNext
+    }
+  }
+}
+
+/**
  * Get all assignments (with filters)
  */
 export async function getAssignments(req, res) {
   try {
     const { guardId, status, date, startDate, endDate } = req.query
     
-    // Get branch admin ID and accessible guard IDs
-    const { getBranchAdminId, getAccessibleGuardIds } = await import('../utils/access.js')
+    // Get branch admin ID, accessible admin IDs, and accessible guard IDs
+    const { getBranchAdminId, getAccessibleGuardIds, getAccessibleAdminIds } = await import('../utils/access.js')
     const branchAdminId = await getBranchAdminId(req.user)
     const accessibleGuardIds = await getAccessibleGuardIds(req.user, branchAdminId)
+    const accessibleAdminIds = await getAccessibleAdminIds(req.user, branchAdminId)
     
     const where = { 
-      adminId: branchAdminId,  // Only assignments in this branch
-      guardId: { [Op.in]: accessibleGuardIds }  // Only accessible guards
+      adminId: { [Op.in]: accessibleAdminIds },  // Show assignments from hierarchy
+      guardId: { [Op.in]: accessibleGuardIds }   // Only accessible guards
     }
     
     if (guardId) {
@@ -395,7 +574,7 @@ export async function getAssignments(req, res) {
       ]
     })
     
-    // Enrich with guard names, checkpoints, and progress
+    // Enrich with guard names, checkpoints, progress, and display fields
     const enriched = await Promise.all(assignments.map(async (assignment) => {
       const guard = await getGuardById(assignment.guardId)
       
@@ -405,11 +584,15 @@ export async function getAssignments(req, res) {
       
       const progress = await getAssignmentProgress(assignment.id)
       
+      // Get additional display fields based on mode
+      const displayFields = await getAssignmentDisplayFields(assignment)
+      
       return {
         ...assignment.toJSON(),
         guardName: guard?.name || 'Unknown',
         checkpoints: checkpoints.map(c => c.checkpointId),
-        progress
+        progress,
+        ...displayFields
       }
     }))
     
@@ -939,5 +1122,286 @@ export async function reassignAssignment(req, res) {
     await transaction.rollback()
     console.error('Error reassigning assignment:', error)
     res.status(500).json({ error: 'Failed to reassign assignment' })
+  }
+}
+
+
+/**
+ * Update an existing assignment
+ * PATCH /api/assignments/:id
+ * 
+ * Allowed updates depend on assignment status:
+ * - Upcoming: guard, start, end, checkpoints, notes
+ * - Active: end, checkpoints, notes (guard change uses reassign)
+ * - Ended/Cancelled: notes only
+ */
+export async function updateAssignment(req, res) {
+  const transaction = await sequelize.transaction()
+  
+  try {
+    const { id } = req.params
+    const updates = req.body
+    
+    console.log('[updateAssignment] Request:', { id, updates, user: req.user })
+    
+    // Get branch admin ID
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
+    
+    // Get existing assignment
+    const assignment = await Assignment.findByPk(id, { transaction })
+    
+    if (!assignment) {
+      await transaction.rollback()
+      return res.status(404).json({ error: 'Assignment not found' })
+    }
+    
+    // Check permissions
+    if (assignment.adminId !== branchAdminId && req.user.role !== 'super-admin') {
+      await transaction.rollback()
+      return res.status(403).json({ error: 'Access denied: Assignment belongs to different branch' })
+    }
+    
+    // Validate what can be edited based on status
+    const { validateStatusPermissions, validateShiftDuration, checkGuardOverlap, validateCheckpoints } = await import('../utils/assignment-validator.js')
+    
+    const permissionCheck = validateStatusPermissions(assignment.status, updates)
+    if (!permissionCheck.valid) {
+      await transaction.rollback()
+      return res.status(400).json({ 
+        error: permissionCheck.error,
+        allowedFields: permissionCheck.allowedFields,
+        disallowedFields: permissionCheck.disallowedFields
+      })
+    }
+    
+    // Store old values for activity log
+    const oldValues = {
+      guardId: assignment.guardId,
+      startsAt: assignment.startsAt,
+      endsAt: assignment.endsAt,
+      notes: assignment.notes
+    }
+    
+    // Get old checkpoint IDs
+    const oldCheckpoints = await AssignmentCheckpoint.findAll({
+      where: { assignmentId: id },
+      transaction
+    })
+    oldValues.checkpointIds = oldCheckpoints.map(ac => ac.checkpointId)
+    
+    // Track what actually changed
+    const changes = {}
+    const warnings = []
+    
+    // Validate and apply updates
+    
+    // 1. Guard ID (only for upcoming assignments)
+    if (updates.guardId && updates.guardId !== assignment.guardId) {
+      const guard = await getGuardById(updates.guardId)
+      if (!guard) {
+        await transaction.rollback()
+        return res.status(404).json({ error: 'Guard not found' })
+      }
+      
+      if (guard.adminId !== branchAdminId) {
+        await transaction.rollback()
+        return res.status(403).json({ error: 'Guard belongs to different branch' })
+      }
+      
+      changes.guardId = { from: oldValues.guardId, to: updates.guardId }
+      assignment.guardId = updates.guardId
+    }
+    
+    // 2. Start time (only for upcoming assignments)
+    if (updates.startsAt && updates.startsAt !== assignment.startsAt.toISOString()) {
+      changes.startsAt = { from: oldValues.startsAt, to: updates.startsAt }
+      assignment.startsAt = new Date(updates.startsAt)
+    }
+    
+    // 3. End time
+    if (updates.endsAt && updates.endsAt !== assignment.endsAt.toISOString()) {
+      changes.endsAt = { from: oldValues.endsAt, to: updates.endsAt }
+      assignment.endsAt = new Date(updates.endsAt)
+    }
+    
+    // Validate duration if start or end changed
+    if (changes.startsAt || changes.endsAt) {
+      const durationCheck = validateShiftDuration(assignment.startsAt, assignment.endsAt)
+      
+      if (!durationCheck.valid) {
+        await transaction.rollback()
+        return res.status(400).json({ error: durationCheck.error })
+      }
+      
+      // Show warning if > 24 hours but allow it
+      if (durationCheck.warnings) {
+        warnings.push(...durationCheck.warnings)
+      }
+    }
+    
+    // Check for overlaps if guard or time changed
+    if (changes.guardId || changes.startsAt || changes.endsAt) {
+      const { getAccessibleAdminIds } = await import('../utils/access.js')
+      const accessibleAdminIds = await getAccessibleAdminIds(req.user, branchAdminId)
+      
+      const overlapCheck = await checkGuardOverlap(
+        assignment.guardId,
+        accessibleAdminIds,  // Pass array of accessible admin IDs
+        assignment.startsAt,
+        assignment.endsAt,
+        assignment.id,
+        transaction
+      )
+      
+      if (overlapCheck.hasOverlap) {
+        await transaction.rollback()
+        return res.status(409).json({ 
+          error: 'Guard already has assignment during this time',
+          conflictingAssignment: {
+            id: overlapCheck.conflictingAssignment.id,
+            startsAt: overlapCheck.conflictingAssignment.startsAt,
+            endsAt: overlapCheck.conflictingAssignment.endsAt
+          }
+        })
+      }
+    }
+    
+    // 4. Checkpoints
+    let checkpointIds = oldValues.checkpointIds
+    if (updates.checkpointIds && Array.isArray(updates.checkpointIds)) {
+      // Validate checkpoints
+      const guard = await getGuardById(assignment.guardId)
+      const allCheckpoints = await getAllCheckpoints()
+      
+      const checkpointValidation = validateCheckpoints(updates.checkpointIds, guard, allCheckpoints)
+      if (!checkpointValidation.valid) {
+        await transaction.rollback()
+        return res.status(400).json({ 
+          error: checkpointValidation.error,
+          invalidCheckpoints: checkpointValidation.invalidCheckpoints
+        })
+      }
+      
+      // Check if checkpoints actually changed
+      const oldIds = oldValues.checkpointIds.sort()
+      const newIds = updates.checkpointIds.map(String).sort()
+      
+      if (JSON.stringify(oldIds) !== JSON.stringify(newIds)) {
+        changes.checkpointIds = { from: oldIds, to: newIds }
+        checkpointIds = updates.checkpointIds
+        
+        // Delete old checkpoint associations
+        await AssignmentCheckpoint.destroy({
+          where: { assignmentId: id },
+          transaction
+        })
+        
+        // Create new checkpoint associations
+        const newAssignmentCheckpoints = updates.checkpointIds.map(cpId => ({
+          assignmentId: id,
+          checkpointId: String(cpId)
+        }))
+        
+        await AssignmentCheckpoint.bulkCreate(newAssignmentCheckpoints, { transaction })
+      }
+    }
+    
+    // 5. Notes
+    if (updates.notes !== undefined && updates.notes !== assignment.notes) {
+      changes.notes = { from: oldValues.notes, to: updates.notes }
+      assignment.notes = updates.notes
+    }
+    
+    // Check if anything actually changed
+    if (Object.keys(changes).length === 0) {
+      await transaction.rollback()
+      return res.status(200).json({ 
+        message: 'No changes detected',
+        assignment: assignment.toJSON()
+      })
+    }
+    
+    // Save assignment
+    await assignment.save({ transaction })
+    
+    // Rebuild rounds if needed
+    let rebuiltRounds = null
+    const { needsRoundRebuild, rebuildAssignmentRounds } = await import('../utils/round-rebuilder.js')
+    
+    if (needsRoundRebuild(assignment, updates)) {
+      console.log('[updateAssignment] Rebuilding rounds...')
+      
+      // Get schedule config
+      const scheduleConfig = await ScheduleConfig.findOne({
+        where: { adminId: branchAdminId },
+        transaction
+      })
+      
+      const config = scheduleConfig ? scheduleConfig.toJSON() : {
+        startTime: '06:00',
+        endTime: '18:00',
+        frequencyMinutes: 60,
+        graceMinutes: 10
+      }
+      
+      // Rebuild rounds
+      rebuiltRounds = await rebuildAssignmentRounds(
+        assignment,
+        { ...assignment.toJSON(), ...oldValues }, // old assignment
+        checkpointIds,
+        config,
+        transaction
+      )
+      
+      console.log('[updateAssignment] Rounds rebuilt:', rebuiltRounds)
+    }
+    
+    // Log activity
+    await logActivity(transaction, {
+      adminId: branchAdminId,
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'assignment.edit',
+      targetType: 'assignment',
+      targetId: id,
+      details: {
+        changes,
+        rebuiltRounds: rebuiltRounds ? {
+          deleted: rebuiltRounds.deleted,
+          created: rebuiltRounds.created,
+          kept: rebuiltRounds.kept,
+          updated: rebuiltRounds.updated
+        } : null
+      }
+    })
+    
+    await transaction.commit()
+    
+    // Calculate updated progress
+    const progress = await getAssignmentProgress(id)
+    
+    // Return response
+    return res.status(200).json({
+      assignment: {
+        ...assignment.toJSON(),
+        progress
+      },
+      changes,
+      rebuiltRounds: rebuiltRounds ? {
+        deleted: rebuiltRounds.deleted,
+        created: rebuiltRounds.created,
+        kept: rebuiltRounds.kept,
+        updated: rebuiltRounds.updated
+      } : null,
+      warnings
+    })
+    
+  } catch (error) {
+    await transaction.rollback()
+    console.error('[updateAssignment] Error:', error)
+    return res.status(500).json({ 
+      error: 'Failed to update assignment: ' + error.message 
+    })
   }
 }

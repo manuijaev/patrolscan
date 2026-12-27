@@ -26,8 +26,7 @@ const Guard = sequelize.define('Guard', {
   },
   supervisorId: {
     type: DataTypes.INTEGER,
-    allowNull: true,
-    field: 'supervisor_id'  // Map to snake_case column
+    allowNull: true
   },
   isActive: {
     type: DataTypes.BOOLEAN,
