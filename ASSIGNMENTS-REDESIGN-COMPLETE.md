@@ -142,31 +142,37 @@ Use test scenarios from `ASSIGNMENTS-REDESIGN-STATUS.md`:
 
 ---
 
-## ⚠️ Backend Data Requirements
+## ⚠️ Backend Data Requirements ✅ COMPLETED
 
-The frontend expects these fields that may need backend support:
+The frontend now receives these fields automatically from the backend:
 
-### For FREE Mode
+### For FREE Mode ✅
 ```javascript
 {
   scansToday: 5  // Count of scans for current day (midnight to midnight Nairobi time)
 }
 ```
+**Implementation**: Counts scans with `scannedAt` between midnight and midnight Nairobi time (UTC+3).
 
-### For SCHEDULED Mode
+### For SCHEDULED Mode ✅
 ```javascript
 {
-  currentRound: 2,           // Which round is currently active
+  currentRound: 2,           // Which round is currently active (or last completed)
   totalRounds: 5,            // Total rounds for this assignment
-  nextCheckpoint: {          // Next checkpoint due
+  nextCheckpoint: {          // Next checkpoint due in current/upcoming round
     name: "Gate A",
-    // other checkpoint fields...
+    id: 123
   },
-  timeToNext: "15 min"       // Formatted time remaining
+  timeToNext: "15 min"       // Formatted time remaining (or time until round starts)
 }
 ```
+**Implementation**: 
+- Finds current/next round based on round start/end times with grace period
+- Locates next uncompleted checkpoint in that round
+- Calculates time remaining until grace period ends (or round starts)
+- Formats as "X min" or "Xh Ym"
 
-### For All Modes
+### For All Modes ✅
 ```javascript
 {
   progress: {
@@ -176,8 +182,9 @@ The frontend expects these fields that may need backend support:
   }
 }
 ```
+**Implementation**: Already handled by existing `getAssignmentProgress` utility.
 
-**If these are not available yet**, the UI will gracefully degrade (show placeholders or hide sections).
+**Status**: All fields are now populated by the backend! The UI will display correctly.
 
 ---
 
@@ -241,20 +248,24 @@ Create a test report with:
 
 ---
 
-## 🔄 Git Status
+**Git Status**
 
 **Branch**: `feature/assignments-redesign`  
 **Commits**:
 1. `e5e35bc` - Backend implementation (validator, rebuilder, PATCH endpoint)
 2. `1f4832a` - Frontend implementation (components, page redesign)
 3. `2e47b40` - Documentation updates
+4. `0a9e5d0` - Comprehensive completion summary
+5. `0404d76` - Backend display fields (scansToday, currentRound, nextCheckpoint)
 
 **Files Changed**:
 - 11 new files created
-- 3 existing files modified
-- ~1,200 lines of code added
+- 4 existing files modified
+- ~1,400 lines of code added
 
 **Status**: Not merged to master - safe to test without production impact
+
+**All Features Complete**: Backend + Frontend + Data Population ✅
 
 ---
 
@@ -306,8 +317,8 @@ Add issues to this document or create a separate issue report.
 
 ---
 
-**Implementation Status**: ✅ Complete  
+**Implementation Status**: ✅ Complete (Backend + Frontend + Data)  
 **Testing Status**: ⏳ Pending  
 **Merge Status**: ⏳ Awaiting approval  
 
-Ready for your review and testing! 🎯
+Ready for your review and testing! All backend fields are now populated. 🎯
