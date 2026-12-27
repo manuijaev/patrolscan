@@ -136,3 +136,46 @@ export function isInPast(date) {
     return false
   }
 }
+
+/**
+ * Format closesAt with grace period info for SCHEDULED assignments
+ * Shows: "Ends 14:30 · scans accepted until 14:40"
+ * Includes date when closesAt crosses midnight
+ * 
+ * @param {string|Date} endsAt - Assignment end time
+ * @param {string|Date} closesAt - When scans are no longer accepted (endsAt + grace)
+ * @returns {string}
+ */
+export function formatClosesAt(endsAt, closesAt) {
+  if (!endsAt || !closesAt) return ''
+  
+  try {
+    const endsDate = typeof endsAt === 'string' ? parseISO(endsAt) : endsAt
+    const closesDate = typeof closesAt === 'string' ? parseISO(closesAt) : closesAt
+    
+    // Format shift end time
+    const endsTime = formatNairobiTime(endsDate, 'HH:mm')
+    
+    // Check if closesAt is on a different day
+    const endsDay = formatInTimeZone(endsDate, NAIROBI_TZ, 'yyyy-MM-dd')
+    const closesDay = formatInTimeZone(closesDate, NAIROBI_TZ, 'yyyy-MM-dd')
+    
+    const crossesMidnight = endsDay !== closesDay
+    
+    // Format closes time (with date if it crosses midnight)
+    const closesTime = crossesMidnight
+      ? formatNairobiTime(closesDate, 'dd MMM, HH:mm')
+      : formatNairobiTime(closesDate, 'HH:mm')
+    
+    // Check if there's actually a grace period
+    if (endsDate.getTime() === closesDate.getTime()) {
+      // No grace period
+      return `Ends ${endsTime}`
+    }
+    
+    return `Ends ${endsTime} · scans accepted until ${closesTime}`
+  } catch (error) {
+    console.error('Error formatting closesAt:', error)
+    return ''
+  }
+}

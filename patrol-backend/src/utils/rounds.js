@@ -8,6 +8,36 @@ import { getAllCheckpoints } from '../db/models/index.js'
 import { Op } from 'sequelize'
 
 /**
+ * Compute closesAt for an assignment
+ * - SCHEDULED: returns the later of endsAt or the last slot's end + grace
+ * - FREE: returns endsAt (no grace)
+ * 
+ * @param {Object} assignment - Assignment model instance with mode, endsAt
+ * @param {Array} rounds - Array of PatrolRound instances for this assignment
+ * @returns {Date} The timestamp when scans are no longer accepted
+ */
+export function computeClosesAt(assignment, rounds = []) {
+  if (assignment.mode === 'FREE') {
+    // FREE mode: no grace period, closes at shift end
+    return new Date(assignment.endsAt)
+  }
+
+  // SCHEDULED mode: find the latest grace-end across all slots
+  if (rounds.length === 0) {
+    // No slots yet, fall back to shift end
+    return new Date(assignment.endsAt)
+  }
+
+  const lastGraceEnd = rounds.reduce((max, round) => {
+    const roundEnd = new Date(round.endsAt).getTime()
+    const graceEnd = roundEnd + (round.graceMinutes || 0) * 60000
+    return graceEnd > max ? graceEnd : max
+  }, new Date(assignment.endsAt).getTime())
+
+  return new Date(lastGraceEnd)
+}
+
+/**
  * Generate rounds for a FREE mode assignment
  * Creates one round covering the entire shift
  */

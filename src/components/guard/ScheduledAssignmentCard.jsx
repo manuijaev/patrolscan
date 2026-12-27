@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { IconCheck, IconClock, IconChevronDown, IconChevronUp, IconAlertCircle } from '@tabler/icons-react'
+import { formatClosesAt } from '../../utils/timezone'
 
 export default function ScheduledAssignmentCard({ assignment, patrolData }) {
   const [showUpcoming, setShowUpcoming] = useState(false)
@@ -36,7 +37,6 @@ export default function ScheduledAssignmentCard({ assignment, patrolData }) {
 
   const currentSlot   = patrolData?.currentSlot ?? patrolData?.currentRound  // server provides slotNumber
   const upcomingSlots = patrolData?.upcomingRounds || []
-  const scansToday    = patrolData?.assignment?.scansToday ?? assignment?.scansToday ?? 0
 
   // All slot counts come from the server — no local derivation
   const totalSlots  = patrolData?.assignment?.totalSlots  ?? assignment?.totalSlots  ?? assignment?.totalRounds  ?? 0
@@ -55,19 +55,43 @@ export default function ScheduledAssignmentCard({ assignment, patrolData }) {
     <div className="bg-zinc-900 rounded-xl p-5 border border-zinc-800">
       {/* Shift Info */}
       <div className="mb-4">
-        <div className="flex items-center gap-2 text-zinc-400 text-sm mb-2">
-          <IconClock size={16} />
-          <span>
-            {formatDateTime(assignment?.startsAt)} - {formatDateTime(assignment?.endsAt)}
-          </span>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 text-zinc-400 text-sm">
+            <IconClock size={16} />
+            <span>
+              {formatDateTime(assignment?.startsAt)} - {formatDateTime(assignment?.endsAt)}
+            </span>
+          </div>
+          {assignment?.closesAt && (
+            <div className="text-xs text-zinc-500 pl-6">
+              {formatClosesAt(assignment.endsAt, assignment.closesAt)}
+            </div>
+          )}
         </div>
       </div>
       
-      {/* Scans Today Count */}
+      {/* Progress Summary */}
       <div className="mb-4 pb-4 border-b border-zinc-800">
-        <p className="text-sm text-zinc-300">
-          Scans today: <span className="text-red-500 font-semibold">{scansToday}</span>
-        </p>
+        <div className="flex items-center gap-4 text-sm">
+          <div>
+            <span className="text-green-500 font-semibold">{doneSlots}</span>
+            <span className="text-zinc-400"> done</span>
+          </div>
+          {missedSlots > 0 && (
+            <>
+              <span className="text-zinc-700">·</span>
+              <div>
+                <span className="text-red-500 font-semibold">{missedSlots}</span>
+                <span className="text-zinc-400"> missed</span>
+              </div>
+            </>
+          )}
+          <span className="text-zinc-700">·</span>
+          <div>
+            <span className="text-zinc-300 font-semibold">{totalSlots - doneSlots - missedSlots}</span>
+            <span className="text-zinc-400"> remaining</span>
+          </div>
+        </div>
       </div>
       
       {/* Slot Header */}

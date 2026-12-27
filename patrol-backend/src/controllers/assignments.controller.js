@@ -372,11 +372,15 @@ async function getAssignmentDisplayFields(assignment) {
         scannedAt: { [Op.gte]: todayStartUTC, [Op.lt]: todayEndUTC }
       }
     })
-    return { scansToday: scannedToday }
+    // FREE mode: closesAt = endsAt (no grace)
+    return { 
+      scansToday: scannedToday,
+      closesAt: assignment.endsAt
+    }
   }
 
   // ── SCHEDULED ────────────────────────────────────────────────────────────────
-  const { computeSlotStatus } = await import('../utils/rounds.js')
+  const { computeSlotStatus, computeClosesAt } = await import('../utils/rounds.js')
 
   const rounds = await PatrolRound.findAll({
     where: {
@@ -393,9 +397,13 @@ async function getAssignmentDisplayFields(assignment) {
       missedSlots: 0,
       currentSlotNumber: null,
       currentSlot: null,
-      nextSlot: null
+      nextSlot: null,
+      closesAt: assignment.endsAt
     }
   }
+
+  // Compute closesAt: last slot end + grace
+  const closesAt = computeClosesAt(assignment, rounds)
 
   // Enrich each round with its live status
   const enriched = await Promise.all(rounds.map(async (round, idx) => {
@@ -439,8 +447,12 @@ async function getAssignmentDisplayFields(assignment) {
     currentSlotNumber: currentEntry ? currentEntry.slotNumber : null,
     currentSlot:  slotSummary(currentEntry),
     nextSlot:     slotSummary(nextEntry),
+    closesAt,
     // Legacy: keep totalRounds so existing code paths don't blow up during transition
-    totalRounds:  totalSlots
+    totalRounds:  totalSlots,
+    // DEPRECATED: Backward compatibility for old mobile apps
+    // currentRound was the active slot index; currentSlotNumber is the same thing
+    currentRound: currentEntry ? currentEntry.slotNumber : null
   }
 }
 
@@ -509,77 +521,65 @@ export async function getAssignments(req, res) {
     const now = new Date()
 
     // Enrich with guard names, checkpoints, progress, and display fields
+    // Status is computed on the fly from facts, not lazily written here.
     const enriched = await Promise.all(assignments.map(async (assignment) => {
-      // ── Compute live assignment status ─────────────────────────────────────
-      // A shift is Active until its last slot + grace period closes.
-      // We compute this from facts at read-time (no cron dependency) and only
-      // write to the DB when the status genuinely needs to change.
-      let liveStatus = assignment.status
-
-      if (assignment.status === 'upcoming' && now >= new Date(assignment.startsAt)) {
-        liveStatus = 'in_progress'
-        await assignment.update({ status: 'in_progress' })
-        assignment.status = 'in_progress'
-      }
-
-      if (assignment.status === 'in_progress' && assignment.mode === 'SCHEDULED') {
-        // For SCHEDULED: stay Active until the last slot's grace window closes.
-        // Find the latest grace-end across all rounds.
-        const rounds = await PatrolRound.findAll({
-          where: { assignmentId: assignment.id, status: { [Op.notIn]: ['cancelled'] } },
-          attributes: ['endsAt', 'graceMinutes']
-        })
-        if (rounds.length > 0) {
-          const lastGraceEnd = rounds.reduce((max, r) => {
-            const ge = new Date(r.endsAt).getTime() + r.graceMinutes * 60000
-            return ge > max ? ge : max
-          }, 0)
-          if (now > lastGraceEnd) {
-            // All grace windows closed — finalise the assignment
-            const { computeSlotStatus } = await import('../utils/rounds.js')
-            const allRounds = await PatrolRound.findAll({
-              where: { assignmentId: assignment.id, status: { [Op.notIn]: ['cancelled'] } }
-            })
-            let doneCount = 0
-            for (const r of allRounds) {
-              const cps = await RoundCheckpoint.findAll({ where: { roundId: r.id } })
-              const s = computeSlotStatus(r, cps, now)
-              if (s === 'completed' || s === 'completed_late') doneCount++
-            }
-            if (doneCount === allRounds.length) {
-              liveStatus = 'completed'
-            } else if (doneCount > 0) {
-              liveStatus = 'partial'
-            } else {
-              liveStatus = 'missed'
-            }
-            await assignment.update({ status: liveStatus })
-            assignment.status = liveStatus
-          }
-        }
-      } else if (assignment.status === 'in_progress' && assignment.mode === 'FREE') {
-        // FREE: shift ends when endsAt passes
-        if (now > new Date(assignment.endsAt)) {
-          const progress = await getAssignmentProgress(assignment.id)
-          liveStatus = progress.total === 0
-            ? 'missed'
-            : progress.completed === progress.total
-              ? 'completed'
-              : progress.completed > 0
-                ? 'partial'
-                : 'missed'
-          await assignment.update({ status: liveStatus })
-          assignment.status = liveStatus
-        }
-      }
-
       const guard       = await getGuardById(assignment.guardId)
       const checkpoints = await AssignmentCheckpoint.findAll({ where: { assignmentId: assignment.id } })
       const progress    = await getAssignmentProgress(assignment.id)
       const displayFields = await getAssignmentDisplayFields(assignment)
 
+      // Compute live status from facts (no DB write)
+      let liveStatus = assignment.status
+
+      if (assignment.status === 'upcoming' && now >= new Date(assignment.startsAt)) {
+        liveStatus = 'in_progress'
+      }
+
+      if (assignment.status === 'in_progress') {
+        if (assignment.mode === 'SCHEDULED') {
+          // SCHEDULED: check if all grace windows have closed
+          const rounds = await PatrolRound.findAll({
+            where: { assignmentId: assignment.id, status: { [Op.notIn]: ['cancelled'] } },
+            attributes: ['endsAt', 'graceMinutes']
+          })
+          if (rounds.length > 0) {
+            const lastGraceEnd = rounds.reduce((max, r) => {
+              const ge = new Date(r.endsAt).getTime() + r.graceMinutes * 60000
+              return ge > max ? ge : max
+            }, 0)
+            if (now > lastGraceEnd) {
+              // Grace windows closed - compute final status from progress
+              const { computeSlotStatus } = await import('../utils/rounds.js')
+              const allRounds = await PatrolRound.findAll({
+                where: { assignmentId: assignment.id, status: { [Op.notIn]: ['cancelled'] } }
+              })
+              let doneCount = 0
+              for (const r of allRounds) {
+                const cps = await RoundCheckpoint.findAll({ where: { roundId: r.id } })
+                const s = computeSlotStatus(r, cps, now)
+                if (s === 'completed' || s === 'completed_late') doneCount++
+              }
+              if (doneCount === allRounds.length) {
+                liveStatus = 'completed'
+              } else if (doneCount > 0) {
+                liveStatus = 'partial'
+              } else {
+                liveStatus = 'missed'
+              }
+            }
+          }
+        } else if (assignment.mode === 'FREE') {
+          // FREE: shift ends when endsAt passes (no grace)
+          if (now > new Date(assignment.endsAt)) {
+            const totalScans = progress.completed || 0
+            liveStatus = totalScans === 0 ? 'missed' : 'partial'
+          }
+        }
+      }
+
       return {
         ...assignment.toJSON(),
+        status: liveStatus,  // Override with computed status
         guardName:   guard?.name || 'Unknown',
         checkpoints: checkpoints.map(c => c.checkpointId),
         progress,
