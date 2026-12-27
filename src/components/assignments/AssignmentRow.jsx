@@ -432,138 +432,111 @@ export default function AssignmentRow({
           <div className="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-4xl w-full max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h3 className="text-lg font-semibold">Round Details</h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                  {guardName} · {assignmentCheckpoints.length} checkpoints per round
-                </p>
-              </div>
-              <button
-                onClick={() => setShowRoundsModal(false)}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition"
-              >
-                ✕
-              </button>
+      
+      {/* Rounds Detail Modal (SCHEDULED mode only) */}
+      <Modal
+        isOpen={showRoundsModal && assignment.mode === 'SCHEDULED'}
+        onClose={() => setShowRoundsModal(false)}
+        title="Slot Details"
+        variant="modal"
+        size="lg"
+      >
+        {/* Summary at top - fixed */}
+        {!loadingRounds && rounds.length > 0 && (() => {
+          const doneCount = rounds.filter(r => r.status === 'completed' || r.status === 'completed_late').length
+          const missedCount = rounds.filter(r => r.status === 'missed').length
+          
+          return (
+            <div className="pb-3 mb-3 border-b border-zinc-200 dark:border-zinc-700 -mt-2">
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                {doneCount} done · {missedCount} missed
+              </p>
             </div>
-            
-            {loadingRounds ? (
-              <div className="text-center py-12 text-gray-500">Loading rounds...</div>
-            ) : rounds.length === 0 ? (
-              <div className="text-center py-12 text-gray-500">No rounds found</div>
-            ) : (
-              <div className="space-y-3">
-                {rounds.map((round) => {
-                  const startTime = new Date(round.startsAt)
-                  const endTime   = new Date(round.endsAt)
-                  // Status comes from server (computeSlotStatus already applied)
-                  const status = round.status
-                  const isDone    = status === 'completed' || status === 'completed_late'
-                  const isMissed  = status === 'missed'
-                  const isPartial = status === 'partial'
-                  const isPending = status === 'pending'
-                  const progress  = round.progress || { completed: 0, total: 0 }
+          )
+        })()}
+        
+        {/* Scrollable slot list */}
+        {loadingRounds ? (
+          <div className="text-center py-12 text-zinc-500">Loading slots...</div>
+        ) : rounds.length === 0 ? (
+          <div className="text-center py-12 text-zinc-500">No slots found</div>
+        ) : (
+          <div className="space-y-2.5">
+            {rounds.map((round) => {
+              const startTime = new Date(round.startsAt)
+              const endTime   = new Date(round.endsAt)
+              const status = round.status
+              const isDone    = status === 'completed' || status === 'completed_late'
+              const isMissed  = status === 'missed'
+              const isPartial = status === 'partial'
+              const isOpen = status === 'in_progress' || status === 'in_grace' || status === 'pending'
+              const progress  = round.progress || { completed: 0, total: 0 }
+              const checkpointCount = progress.total
 
-                  const borderClass = isDone
-                    ? 'border-green-300 dark:border-green-700 bg-green-50 dark:bg-green-900/20'
-                    : isMissed
-                    ? 'border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/20'
-                    : isPartial
-                    ? 'border-yellow-300 dark:border-yellow-700 bg-yellow-50 dark:bg-yellow-900/20'
-                    : 'border-gray-200 dark:border-gray-700'
+              const borderClass = isDone
+                ? 'border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/20'
+                : isMissed
+                ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/20'
+                : isPartial
+                ? 'border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-950/20'
+                : isOpen
+                ? 'border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/20'
+                : 'border-zinc-200 dark:border-zinc-700'
 
-                  const barClass = isDone ? 'bg-green-500'
-                    : isMissed ? 'bg-red-500'
-                    : isPartial ? 'bg-yellow-500'
-                    : 'bg-blue-500'
+              const barClass = isDone ? 'bg-green-500'
+                : isMissed ? 'bg-red-500'
+                : isPartial ? 'bg-yellow-500'
+                : 'bg-blue-500'
 
-                  return (
-                    <div key={round.id} className={`border rounded-lg p-4 ${borderClass}`}>
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h4 className="font-semibold">Slot {round.slotNumber ?? '?'}</h4>
-                            {isDone && (
-                              <span className="text-xs px-2 py-0.5 rounded bg-green-500 text-white font-medium">
-                                {status === 'completed_late' ? '✓ Late' : '✓ Done'}
-                              </span>
-                            )}
-                            {isMissed && (
-                              <span className="text-xs px-2 py-0.5 rounded bg-red-500 text-white font-medium">
-                                ✗ Missed
-                              </span>
-                            )}
-                            {isPartial && (
-                              <span className="text-xs px-2 py-0.5 rounded bg-yellow-500 text-white font-medium">
-                                ⚠ Partial
-                              </span>
-                            )}
-                            {isPending && (
-                              <span className="text-xs px-2 py-0.5 rounded bg-blue-500 text-white font-medium">
-                                ⏳ Open
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-sm text-gray-600 dark:text-gray-400">
-                            {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            {' – '}
-                            {endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            {round.graceMinutes > 0 && (
-                              <span className="text-xs ml-2 text-gray-400">
-                                (+ {round.graceMinutes} min grace)
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-lg font-bold">{progress.completed}/{progress.total}</div>
-                          <div className="text-xs text-gray-500">scans</div>
-                        </div>
+              return (
+                <div key={round.id} className={`border rounded-lg p-3 ${borderClass}`}>
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h4 className="font-semibold text-sm">Slot {round.slotNumber ?? '?'}</h4>
+                        {isDone && (
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-green-500 text-white font-medium">
+                            {status === 'completed_late' ? 'Late' : 'Done'}
+                          </span>
+                        )}
+                        {isMissed && (
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-red-500 text-white font-medium">Missed</span>
+                        )}
+                        {isPartial && (
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-yellow-500 text-white font-medium">Partial</span>
+                        )}
+                        {isOpen && (
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-blue-500 text-white font-medium">Open</span>
+                        )}
                       </div>
-                      <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
-                        <div
-                          className={`h-2 rounded-full transition-all ${barClass}`}
-                          style={{ width: `${progress.total > 0 ? Math.min((progress.completed / progress.total) * 100, 100) : 0}%` }}
-                        />
+                      <div className="text-xs text-zinc-600 dark:text-zinc-400">
+                        {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {' – '}
+                        {endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {round.graceMinutes > 0 && (
+                          <span className="text-zinc-500 ml-1">(+{round.graceMinutes}min grace)</span>
+                        )}
+                      </div>
+                      <div className="text-xs text-zinc-500 mt-1">
+                        {checkpointCount} {checkpointCount === 1 ? 'checkpoint' : 'checkpoints'}
                       </div>
                     </div>
-                  )
-                })}
-              </div>
-            )}
-            
-            {/* Summary at bottom */}
-            {!loadingRounds && rounds.length > 0 && (
-              <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-                  <div>
-                    <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                      {rounds.length}
+                    <div className="text-right">
+                      <div className="text-base font-bold text-zinc-900 dark:text-white">{progress.completed}/{progress.total}</div>
                     </div>
-                    <div className="text-xs text-gray-500 mt-1">Total Rounds</div>
                   </div>
-                  <div>
-                    <div className="text-2xl font-bold text-green-600 dark:text-green-400">
-                      {rounds.filter(r => r.status === 'completed' || r.status === 'completed_late').length}
-                    </div>
-                    <div className="text-xs text-gray-500 mt-1">Completed</div>
-                  </div>
-                  <div>
-                    <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-                      {rounds.filter(r => r.status === 'partial').length}
-                    </div>
-                    <div className="text-xs text-gray-500 mt-1">Partial</div>
-                  </div>
-                  <div>
-                    <div className="text-2xl font-bold text-red-600 dark:text-red-400">
-                      {rounds.filter(r => r.status === 'missed').length}
-                    </div>
-                    <div className="text-xs text-gray-500 mt-1">Missed</div>
+                  <div className="w-full bg-zinc-200 dark:bg-zinc-700 rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className={`h-1.5 rounded-full transition-all ${barClass}`}
+                      style={{ width: `${progress.total > 0 ? Math.min((progress.completed / progress.total) * 100, 100) : 0}%` }}
+                    />
                   </div>
                 </div>
-              </div>
-            )}
+              )
+            })}
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   )
 }
