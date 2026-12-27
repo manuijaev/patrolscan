@@ -372,11 +372,15 @@ async function getAssignmentDisplayFields(assignment) {
         scannedAt: { [Op.gte]: todayStartUTC, [Op.lt]: todayEndUTC }
       }
     })
-    return { scansToday: scannedToday }
+    // FREE mode: closesAt = endsAt (no grace)
+    return { 
+      scansToday: scannedToday,
+      closesAt: assignment.endsAt
+    }
   }
 
   // ── SCHEDULED ────────────────────────────────────────────────────────────────
-  const { computeSlotStatus } = await import('../utils/rounds.js')
+  const { computeSlotStatus, computeClosesAt } = await import('../utils/rounds.js')
 
   const rounds = await PatrolRound.findAll({
     where: {
@@ -393,9 +397,13 @@ async function getAssignmentDisplayFields(assignment) {
       missedSlots: 0,
       currentSlotNumber: null,
       currentSlot: null,
-      nextSlot: null
+      nextSlot: null,
+      closesAt: assignment.endsAt
     }
   }
+
+  // Compute closesAt: last slot end + grace
+  const closesAt = computeClosesAt(assignment, rounds)
 
   // Enrich each round with its live status
   const enriched = await Promise.all(rounds.map(async (round, idx) => {
@@ -439,6 +447,7 @@ async function getAssignmentDisplayFields(assignment) {
     currentSlotNumber: currentEntry ? currentEntry.slotNumber : null,
     currentSlot:  slotSummary(currentEntry),
     nextSlot:     slotSummary(nextEntry),
+    closesAt,
     // Legacy: keep totalRounds so existing code paths don't blow up during transition
     totalRounds:  totalSlots,
     // DEPRECATED: Backward compatibility for old mobile apps
