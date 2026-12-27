@@ -177,7 +177,11 @@ export default function AssignmentCard({
                   <h3 className="text-lg font-semibold truncate">{guardName}</h3>
                   <div className="flex items-center gap-2 mt-0.5">
                     <div className={`w-2 h-2 rounded-full ${getStatusColor()}`} />
-                    <StatusBadge>{assignment.status}</StatusBadge>
+                    <StatusBadge>
+                      {assignment.status === 'completed' && mode === 'FREE' 
+                        ? 'All Visited' 
+                        : assignment.status}
+                    </StatusBadge>
                   </div>
                 </div>
 
@@ -258,7 +262,9 @@ export default function AssignmentCard({
           {/* Progress Bar */}
           <div>
             <div className="flex items-center justify-between text-sm mb-2">
-              <span className="font-medium text-[color:var(--text)]">Progress</span>
+              <span className="font-medium text-[color:var(--text)]">
+                {mode === 'FREE' ? 'Checkpoints Visited' : 'Progress'}
+              </span>
               <span className={`font-bold ${getStatusTextColor()}`}>
                 {progress.completed}/{progress.total}
               </span>
@@ -270,10 +276,20 @@ export default function AssignmentCard({
               />
             </div>
             <div className="flex items-center justify-between text-xs text-[color:var(--text-secondary)] mt-1">
-              <span>{progress.percentage}% complete</span>
-              <span>
-                {progress.total - progress.completed} remaining
-              </span>
+              <span>{progress.percentage}% {mode === 'FREE' ? 'visited' : 'complete'}</span>
+              {progress.total - progress.completed > 0 ? (
+                <span>
+                  {progress.total - progress.completed} not yet visited
+                </span>
+              ) : mode === 'FREE' ? (
+                <span className="text-[color:var(--success)]">
+                  All visited • Can continue scanning
+                </span>
+              ) : (
+                <span className="text-[color:var(--success)]">
+                  Completed
+                </span>
+              )}
             </div>
           </div>
 
