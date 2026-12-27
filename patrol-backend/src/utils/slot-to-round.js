@@ -1,6 +1,7 @@
 // Convert schedule slots (time-of-day templates) to actual rounds (with dates)
 // Uses Africa/Nairobi timezone consistently
 import { toZonedTime, fromZonedTime } from 'date-fns-tz'
+import { generateSlots } from './schedule.js'
 
 const NAIROBI_TZ = 'Africa/Nairobi'
 
@@ -122,8 +123,6 @@ export function findSlotForTime(timestamp, slots) {
  * @returns {number} Number of rounds
  */
 export function calculateRoundCount(startsAt, endsAt, scheduleConfig) {
-  const { generateSlots } = require('./schedule.js')
-  
   const slots = generateSlots({
     startTime: scheduleConfig.startTime,
     endTime: scheduleConfig.endTime,
