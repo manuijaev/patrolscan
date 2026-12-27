@@ -76,6 +76,12 @@ const Admin = sequelize.define('Admin', {
     type: DataTypes.BOOLEAN,
     allowNull: false,
     defaultValue: false
+  },
+  managerId: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    defaultValue: null,
+    field: 'manager_id'
   }
 }, {
   tableName: 'admins',

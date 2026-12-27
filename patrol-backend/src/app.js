@@ -7,10 +7,12 @@ import checkpointsRoutes from './routes/checkpoints.routes.js'
 import scansRoutes from './routes/scans.routes.js'
 import dashboardRoutes from './routes/dashboard.routes.js'
 import patrolAssignmentsRoutes from './routes/patrol-assignments.routes.js'
+import assignmentsRoutes from './routes/assignments.routes.js'
 import incidentsRoutes from './routes/incidents.routes.js'
 import adminsRoutes from './routes/admins.routes.js'
 import settingsRoutes from './routes/settings.routes.js'
 import profileRoutes from './routes/profile.routes.js'
+import activityLogRoutes from './routes/activity-log.routes.js'
 
 const app = express()
 
@@ -47,8 +49,11 @@ app.use('/api/checkpoints', checkpointsRoutes)
 app.use('/api/scans', scansRoutes)
 app.use('/api/dashboard', dashboardRoutes)
 app.use('/api/patrol-assignments', patrolAssignmentsRoutes)
+app.use('/api/assignments', assignmentsRoutes)
 app.use('/api/incidents', incidentsRoutes)
 app.use('/api/admins', adminsRoutes)
 app.use('/api/settings', settingsRoutes)
+app.use('/api/activity-log', activityLogRoutes)
 
 export default app
+

@@ -24,7 +24,9 @@ export default function RequireAuth({
     const roles = Array.isArray(role) ? role : [role]
     const allowed = roles.some(expected => matchesRole(user.role, expected))
     if (!allowed) {
-      return <Navigate to="/dashboard" replace />
+      // Redirect to the appropriate home for this role
+      const fallback = user.role === 'supervisor' ? '/supervisor-dashboard' : '/dashboard'
+      return <Navigate to={fallback} replace />
     }
   }
 

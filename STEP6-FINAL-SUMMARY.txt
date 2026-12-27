@@ -1,0 +1,236 @@
+═══════════════════════════════════════════════════════════════
+              ✅ STEP 6 COMPLETE - COMMITTED
+            GUARD MOBILE UI COMPLETE REDESIGN
+═══════════════════════════════════════════════════════════════
+
+🎨 DESIGN SYSTEM:
+─────────────────────────────────────────────────────────────
+
+Background:    zinc-950 (#09090b)
+Cards:         zinc-900 (#18181b)
+Borders:       zinc-800 (#27272a)
+Text:          white
+Secondary:     zinc-400
+Primary:       red-600
+Success:       green-500
+Warning:       orange-500
+
+═══════════════════════════════════════════════════════════════
+
+📱 GUARD DASHBOARD (src/pages/GuardDashboard.jsx)
+─────────────────────────────────────────────────────────────
+
+HEADER:
+   [JH]  John Higgins          [↪]
+         ● Online · GPS ready
+
+NO ASSIGNMENT:
+   ┌─────────────────────────┐
+   │  📋                     │
+   │  No Active Assignment   │
+   │                         │
+   │  [Scan checkpoint]      │
+   └─────────────────────────┘
+
+WITH ASSIGNMENT:
+   Round 2 of 8 · due 08:00
+   
+   18 min left
+   ████░░░░  (progress bar)
+   
+   ✓  Gate A              07:05
+   ⭘  Main Lobby          Next
+   ○  Roof Access
+   
+   [Scan checkpoint]
+   [Report incident] [History]
+
+═══════════════════════════════════════════════════════════════
+
+📷 SCAN QR (src/pages/ScanQR.jsx)
+─────────────────────────────────────────────────────────────
+
+FEATURES:
+✓ Authorization check BEFORE camera opens
+✓ On-demand camera (not always running)
+✓ SOS press & hold (2 second progress bar)
+✓ Bottom sheet for incident reporting
+✓ Bottom sheet for history
+✓ Specific error messages (no camera vs permission)
+✓ Cooldown with visual feedback
+✓ FREE mode: shift progress %
+✓ SCHEDULED mode: round timer
+
+INCIDENT REPORTING:
+   • Slides up from bottom
+   • Checkpoint dropdown
+   • Description textarea
+   • Camera + Gallery buttons
+   • Up to 10 photos with preview
+   • Submit button
+
+HISTORY:
+   • Recent scans list
+   • On-time/late badges
+   • Checkpoint names + times
+
+═══════════════════════════════════════════════════════════════
+
+🔐 AUTHORIZATION LOGIC:
+─────────────────────────────────────────────────────────────
+
+WHEN "Scan checkpoint" CLICKED:
+   1. Call checkScanAuthorization()
+   2. If NOT authorized:
+      → Show toast error with reason
+      → Camera stays closed
+   3. If authorized:
+      → Open camera
+      → Start scanning
+
+AUTHORIZATION CHECKS:
+✓ Has active assignment → ✅ Authorized
+✓ Open rounds available (SCHEDULED) → ✅ Authorized
+⚠ Upcoming assignment → ⚠️ Wait message
+❌ No assignment → ❌ "Contact supervisor"
+
+ENDPOINT: GET /api/guards/me/scan-authorization
+
+FALLBACK (if endpoint fails):
+   • Check patrolData.hasAssignment
+   • Check patrolMode + open rounds
+   • Otherwise → not authorized
+
+═══════════════════════════════════════════════════════════════
+
+🧪 TESTING:
+─────────────────────────────────────────────────────────────
+
+SERVERS RUNNING:
+   Frontend: http://localhost:5174/
+   Backend:  http://localhost:5000/
+
+TEST GUARD:
+   Name: john higgins
+   PIN:  1234
+   ID:   5
+
+MANUAL TEST FLOW:
+   1. Login at /guard-login (PIN: 1234)
+   2. See dark dashboard
+   3. Click "Scan checkpoint" → Error (not assigned)
+   4. Create assignment as admin
+   5. Refresh guard dashboard
+   6. See checklist with checkpoints
+   7. Click "Scan checkpoint" → Camera opens
+   8. Test SOS (press & hold 2 seconds)
+   9. Test "Report incident" → Bottom sheet
+   10. Test "History" → Bottom sheet
+
+API TEST:
+   # Login
+   curl -X POST http://localhost:5000/api/auth/guard/login \
+     -d '{"pin":"1234"}' | jq '.token'
+   
+   # Check authorization
+   curl http://localhost:5000/api/guards/me/scan-authorization \
+     -H "Authorization: Bearer TOKEN"
+
+═══════════════════════════════════════════════════════════════
+
+📁 FILES CHANGED:
+─────────────────────────────────────────────────────────────
+
+NEW:
+   + src/pages/GuardDashboard.jsx
+   + src/pages/ScanQR.jsx (redesigned)
+   + src/pages/ScanQR_OLD.jsx (backup)
+   + STEP6-GUARD-MOBILE-UI-COMPLETE.md
+   + STEP6-GUARD-UI-REDESIGN-COMPLETE.md
+   + STEP6-REDESIGN-SUMMARY.md
+   + STEP6-SUMMARY.txt
+   + STEP6-FINAL-SUMMARY.txt
+
+MODIFIED:
+   ~ src/App.jsx (added GuardDashboard route)
+   ~ src/auth/GuardLogin.jsx (redirect to dashboard)
+   ~ patrol-backend/src/controllers/guards-patrol.controller.js
+   ~ patrol-backend/src/routes/guards.routes.js
+
+═══════════════════════════════════════════════════════════════
+
+✅ WHAT WAS DELIVERED:
+─────────────────────────────────────────────────────────────
+
+✓ Dark theme guard UI (zinc-950/900)
+✓ Guard dashboard with checklist
+✓ Authorization before scanning
+✓ Camera opens on demand
+✓ SOS press & hold (2 seconds)
+✓ Incident bottom sheet
+✓ History bottom sheet
+✓ Specific camera error messages
+✓ FREE mode: percentage display
+✓ SCHEDULED mode: timer display
+✓ Backend authorization endpoint
+✓ Fallback authorization logic
+✓ Cooldown visual feedback
+✓ Photo capture for incidents
+✓ Recent scans history
+
+═══════════════════════════════════════════════════════════════
+
+🚀 NEXT STEPS:
+─────────────────────────────────────────────────────────────
+
+IMMEDIATE:
+   • Manual test with real assignment
+   • Test camera permissions
+   • Test SOS alert
+   • Test incident submission
+   • Add real-time timer calculation
+
+STEP 7: Admin Screens
+   • Activity log UI (view logged actions)
+   • Assignment table improvements  
+   • Team overview enhancements
+   • Round visualization
+
+STEP 8: Settings Redesign
+   • Improved UI/UX
+   • Better validation
+   • Schedule preview
+
+STEP 9: Pre-Launch
+   • Security hardening
+   • Rate limiting
+   • Production testing
+   • Performance optimization
+
+═══════════════════════════════════════════════════════════════
+
+📊 STATUS: ✅ COMPLETE & COMMITTED
+
+Git commit: fec818b
+Message: "✅ Step 6: Guard mobile UI redesign complete"
+
+13 files changed:
+   3565 insertions(+)
+   1133 deletions(-)
+
+═══════════════════════════════════════════════════════════════
+
+🎯 KEY ACHIEVEMENTS:
+
+1. Modern guard mobile UI with dark theme
+2. Authorization prevents unauthorized scanning
+3. User-friendly error messages
+4. SOS safety feature with progress feedback
+5. Bottom sheet pattern for forms
+6. Photo capture for incident reporting
+7. History view for guard accountability
+8. Backend authorization endpoint
+9. Fallback logic for resilience
+10. Complete documentation
+
+═══════════════════════════════════════════════════════════════

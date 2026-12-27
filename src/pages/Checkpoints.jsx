@@ -1,8 +1,16 @@
 import { useEffect, useState, useRef } from 'react'
 import { toast } from 'react-hot-toast'
 import QRCode from 'qrcode'
+import { 
+  IconMapPin, 
+  IconAlertTriangle, 
+  IconDownload, 
+  IconPencil, 
+  IconTrash, 
+  IconX 
+} from '@tabler/icons-react'
 import api from '../api/axios'
-import { getToken } from '../auth/authStore'
+import { getToken, getUser } from '../auth/authStore'
 import PageHeader from '../components/ui/PageHeader'
 
 export default function Checkpoints() {
@@ -23,14 +31,16 @@ export default function Checkpoints() {
   const [qrModalOpen, setQrModalOpen] = useState(false)
   const [selectedCheckpoint, setSelectedCheckpoint] = useState(null)
   const [qrDataUrl, setQrDataUrl] = useState('')
-  const qrRef = useRef(null)
 
   // Geolocation state
   const [latitude, setLatitude] = useState(null)
   const [longitude, setLongitude] = useState(null)
   const [gpsAccuracy, setGpsAccuracy] = useState(null)
-  const [allowedRadius, setAllowedRadius] = useState(1)
+  const [allowedRadius, setAllowedRadius] = useState(25) // Default to 25m
   const [capturingLocation, setCapturingLocation] = useState(false)
+
+  const user = getUser()
+  const canDelete = user?.role === 'admin' || user?.role === 'super-admin'
 
   async function loadCheckpoints() {
     try {
@@ -62,7 +72,6 @@ export default function Checkpoints() {
     toast.success('Stand still near the checkpoint for 2–3 seconds...')
 
     try {
-      // Allow GPS to stabilise a bit before capturing
       await wait(2000)
 
       navigator.geolocation.getCurrentPosition(
@@ -108,11 +117,7 @@ export default function Checkpoints() {
       return
     }
 
-    if (
-      latitude == null ||
-      longitude == null ||
-      gpsAccuracy == null
-    ) {
+    if (latitude == null || longitude == null || gpsAccuracy == null) {
       toast.error('Please capture a valid GPS location before saving')
       return
     }
@@ -128,7 +133,7 @@ export default function Checkpoints() {
           latitude,
           longitude,
           accuracy: gpsAccuracy,
-          allowed_radius: Number(allowedRadius) || 1,
+          allowed_radius: Number(allowedRadius) || 25,
         },
         { headers: { Authorization: `Bearer ${getToken()}` } }
       )
@@ -139,7 +144,7 @@ export default function Checkpoints() {
       setLatitude(null)
       setLongitude(null)
       setGpsAccuracy(null)
-      setAllowedRadius(1)
+      setAllowedRadius(25)
       await loadCheckpoints()
     } catch (err) {
       console.error('Failed to create checkpoint', err)
@@ -217,7 +222,6 @@ export default function Checkpoints() {
     setSelectedCheckpoint(checkpoint)
     setQrModalOpen(true)
 
-    // Generate QR code with checkpoint ID only
     const qrContent = JSON.stringify({
       type: 'patrol-checkpoint',
       id: checkpoint.id,
@@ -241,48 +245,38 @@ export default function Checkpoints() {
   async function downloadQr() {
     if (!qrDataUrl || !selectedCheckpoint) return
 
-    // Create a printable canvas with QR code and checkpoint name
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')
     
-    // Set canvas size for printing (A6 size at 300 DPI: 1240x1748 pixels)
-    // Using slightly smaller for better compatibility: 800x600
     canvas.width = 800
     canvas.height = 600
     
-    // White background
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     
-    // Add border
     ctx.strokeStyle = '#cccccc'
     ctx.lineWidth = 2
     ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20)
     
-    // Load and draw QR code (larger for better scanning)
     const qrImage = new Image()
     qrImage.src = qrDataUrl
     
     await new Promise((resolve) => {
       qrImage.onload = () => {
-        // Draw QR code centered horizontally, positioned in upper portion
-        const qrSize = 400 // Larger QR code for better scanning
+        const qrSize = 400
         const qrX = (canvas.width - qrSize) / 2
         const qrY = 80
         ctx.drawImage(qrImage, qrX, qrY, qrSize, qrSize)
         
-        // Add checkpoint name above QR code
         ctx.fillStyle = '#000000'
         ctx.font = 'bold 32px "IBM Plex Sans", Arial, sans-serif'
         ctx.textAlign = 'center'
         ctx.fillText('CHECKPOINT', canvas.width / 2, 50)
         
-        // Add checkpoint name below QR code
         ctx.font = 'bold 36px "IBM Plex Sans", Arial, sans-serif'
         const checkpointName = selectedCheckpoint.name.toUpperCase()
         ctx.fillText(checkpointName, canvas.width / 2, qrY + qrSize + 50)
         
-        // Add ID below name in smaller font
         ctx.font = '20px "IBM Plex Sans", Arial, sans-serif'
         ctx.fillStyle = '#666666'
         ctx.fillText(`ID: ${selectedCheckpoint.id}`, canvas.width / 2, qrY + qrSize + 85)
@@ -291,7 +285,6 @@ export default function Checkpoints() {
       }
     })
     
-    // Convert canvas to blob and download
     canvas.toBlob((blob) => {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -302,263 +295,343 @@ export default function Checkpoints() {
     }, 'image/png')
   }
 
+  // Count checkpoints with low radius
+  const lowRadiusCheckpoints = checkpoints.filter(cp => cp.allowed_radius < 15)
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Checkpoints"
-        subtitle="Create and manage patrol checkpoints with QR codes."
+        subtitle={`${checkpoints.length} checkpoint${checkpoints.length !== 1 ? 's' : ''} ready to scan`}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6">
-        {/* Create Form */}
-        <form
-          onSubmit={handleCreate}
-          className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6 space-y-4"
-        >
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            Add Checkpoint
-          </h3>
-
-          <div className="space-y-2">
-            <label className="text-sm text-[color:var(--text-muted)]">Name</label>
-            <input
-              value={name}
-              onChange={e => setName(e.target.value)}
-              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
-                focus:outline-none focus:border-[color:var(--accent)]"
-              placeholder="e.g., Gate A, Main Lobby"
-            />
+      {/* Warning for existing low-radius checkpoints */}
+      {lowRadiusCheckpoints.length > 0 && (
+        <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4 flex items-start gap-3">
+          <IconAlertTriangle size={20} className="text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-0.5" />
+          <div className="text-sm">
+            <p className="font-medium text-yellow-800 dark:text-yellow-200">
+              {lowRadiusCheckpoints.length} checkpoint{lowRadiusCheckpoints.length !== 1 ? 's' : ''} with radius below 15m
+            </p>
+            <p className="text-yellow-700 dark:text-yellow-300 mt-1">
+              Under 15m can reject real scans, especially indoors. Consider increasing the scan range.
+            </p>
           </div>
+        </div>
+      )}
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-sm text-[color:var(--text-muted)]">
-                GPS Location (admin must be at checkpoint)
-              </label>
-              <span className="text-xs text-[color:var(--text-muted)]">
-                Mobile device recommended
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleCaptureLocation}
-              disabled={capturingLocation}
-              className="w-full py-2 rounded border border-[color:var(--accent)]
-                text-[color:var(--accent)] hover:bg-[color:var(--accent-soft)]
-                transition font-semibold disabled:opacity-60 flex items-center justify-center gap-2"
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-6">
+        {/* Checkpoints List */}
+        <div className="space-y-4">
+          {checkpoints.map(checkpoint => (
+            <div
+              key={checkpoint.id}
+              className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6"
             >
-              {capturingLocation ? 'Capturing location…' : 'Capture Location'}
-            </button>
-            {latitude != null && longitude != null && (
-              <div className="mt-2 space-y-1 text-xs text-[color:var(--text-muted)]">
-                <p>
-                  Lat: {latitude.toFixed(6)}, Lng: {longitude.toFixed(6)}
-                </p>
-                {gpsAccuracy != null && (
-                  <p
-                    className={
-                      gpsAccuracy > 30 ? 'text-[color:var(--danger)]' : 'text-[color:var(--text)]'
-                    }
+              {editingId === checkpoint.id ? (
+                // Edit Mode
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Name</label>
+                    <input
+                      value={editName}
+                      onChange={e => setEditName(e.target.value)}
+                      className="w-full rounded-lg px-3 py-2 text-sm"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        border: '1px solid var(--border)',
+                        color: 'var(--text)'
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Location</label>
+                    <input
+                      value={editLocation}
+                      onChange={e => setEditLocation(e.target.value)}
+                      className="w-full rounded-lg px-3 py-2 text-sm"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        border: '1px solid var(--border)',
+                        color: 'var(--text)'
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Description</label>
+                    <textarea
+                      value={editDescription}
+                      onChange={e => setEditDescription(e.target.value)}
+                      rows={2}
+                      className="w-full rounded-lg px-3 py-2 text-sm resize-none"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        border: '1px solid var(--border)',
+                        color: 'var(--text)'
+                      }}
+                    />
+                  </div>
+                  <div className="flex gap-2 pt-2">
+                    <button
+                      onClick={() => saveEdit(checkpoint.id)}
+                      disabled={!editName.trim() || !editLocation.trim() || saving}
+                      className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition font-medium disabled:opacity-50"
+                    >
+                      {saving ? 'Saving...' : 'Save'}
+                    </button>
+                    <button
+                      onClick={cancelEdit}
+                      className="px-4 py-2 rounded-lg transition font-medium text-gray-700 dark:text-gray-300"
+                      style={{
+                        border: '1px solid var(--border)',
+                        backgroundColor: 'transparent'
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                // View Mode
+                <div className="flex items-start gap-4">
+                  {/* Visual indicator with radius */}
+                  <div className="relative flex-shrink-0">
+                    <div 
+                      className="w-16 h-16 rounded-full border-4 border-red-200 dark:border-red-800 flex items-center justify-center relative"
+                      style={{ borderStyle: 'dashed' }}
+                    >
+                      <div className="w-3 h-3 rounded-full bg-red-600"></div>
+                    </div>
+                  </div>
+
+                  {/* Checkpoint info */}
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">{checkpoint.name}</h3>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">{checkpoint.location || 'Gate A area'}</p>
+                    <div className="flex items-center gap-1 mt-2 text-sm text-gray-600 dark:text-gray-400">
+                      <IconMapPin size={14} />
+                      <span>
+                        GPS saved · {checkpoint.allowed_radius}m range
+                        {checkpoint.allowed_radius < 15 && (
+                          <span className="text-yellow-600 dark:text-yellow-400 ml-1">(below 15m)</span>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      onClick={() => showQrCode(checkpoint)}
+                      className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition"
+                    >
+                      Print QR
+                    </button>
+                    <button
+                      onClick={() => startEdit(checkpoint)}
+                      className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-600 dark:text-gray-400"
+                      title="Edit"
+                    >
+                      <IconPencil size={18} />
+                    </button>
+                    {canDelete && (
+                      <button
+                        onClick={() => deleteCheckpoint(checkpoint.id)}
+                        className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+                        title="Delete"
+                      >
+                        <IconTrash size={18} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {checkpoints.length === 0 && (
+            <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-12 text-center">
+              <IconMapPin size={48} className="mx-auto text-gray-400 dark:text-gray-500 mb-4" />
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">No checkpoints yet</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Add your first checkpoint to get started
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Create Form - Side Panel */}
+        <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 h-fit lg:sticky lg:top-6">
+          <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">New checkpoint</h3>
+
+          <form onSubmit={handleCreate} className="space-y-6">
+            {/* Step 1: Name it */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-full bg-gray-800 dark:bg-gray-300 text-white dark:text-gray-900 flex items-center justify-center text-sm font-bold">
+                  1
+                </div>
+                <h4 className="font-bold text-gray-900 dark:text-gray-100">Name it</h4>
+              </div>
+              
+              <div className="space-y-2 ml-8">
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Name</label>
+                <input
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  className="w-full rounded-lg px-3 py-2 text-sm"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)'
+                  }}
+                  placeholder="Main Lobby"
+                  required
+                />
+                
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 block mt-3">Where is it? (optional)</label>
+                <input
+                  value={location}
+                  onChange={e => setLocation(e.target.value)}
+                  className="w-full rounded-lg px-3 py-2 text-sm"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)'
+                  }}
+                  placeholder="Building A, north side"
+                />
+              </div>
+            </div>
+
+            {/* Step 2: Stand at the spot */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-full bg-gray-800 dark:bg-gray-300 text-white dark:text-gray-900 flex items-center justify-center text-sm font-bold">
+                  2
+                </div>
+                <h4 className="font-bold text-gray-900 dark:text-gray-100">Stand at the spot</h4>
+              </div>
+              
+              <div className="ml-8 space-y-2">
+                <p className="text-sm text-gray-600 dark:text-gray-400">Use your phone at the checkpoint.</p>
+                <button
+                  type="button"
+                  onClick={handleCaptureLocation}
+                  disabled={capturingLocation}
+                  className="w-full py-2 rounded-lg border-2 border-red-600 dark:border-red-500 text-red-600 dark:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition font-semibold disabled:opacity-60"
+                >
+                  {capturingLocation ? 'Capturing location...' : 'Capture location'}
+                </button>
+                {latitude != null && longitude != null && (
+                  <div className="mt-2 text-xs text-gray-600 dark:text-gray-400 space-y-1">
+                    <p className="flex items-center gap-1">
+                      <IconMapPin size={12} />
+                      {latitude.toFixed(6)}, {longitude.toFixed(6)}
+                    </p>
+                    {gpsAccuracy != null && (
+                      <p className={gpsAccuracy > 30 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}>
+                        ±{gpsAccuracy.toFixed(1)}m{' '}
+                        {gpsAccuracy > 30 && '(too weak – recapture)'}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Step 3: Set the scan range */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-full bg-gray-800 dark:bg-gray-300 text-white dark:text-gray-900 flex items-center justify-center text-sm font-bold">
+                  3
+                </div>
+                <h4 className="font-bold text-gray-900 dark:text-gray-100">Set the scan range</h4>
+              </div>
+              
+              <div className="ml-8 space-y-3">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAllowedRadius(15)}
+                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${
+                      allowedRadius === 15
+                        ? 'bg-gray-800 dark:bg-gray-300 text-white dark:text-gray-900'
+                        : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                    }`}
                   >
-                    Accuracy: ±{gpsAccuracy.toFixed(1)}m{' '}
-                    {gpsAccuracy > 30 && '(too weak – recapture)'}
+                    15 m
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAllowedRadius(25)}
+                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${
+                      allowedRadius === 25
+                        ? 'bg-gray-800 dark:bg-gray-300 text-white dark:text-gray-900'
+                        : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                    }`}
+                  >
+                    25 m
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAllowedRadius(50)}
+                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${
+                      allowedRadius === 50
+                        ? 'bg-gray-800 dark:bg-gray-300 text-white dark:text-gray-900'
+                        : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                    }`}
+                  >
+                    50 m
+                  </button>
+                </div>
+                {allowedRadius < 15 && (
+                  <p className="text-xs text-yellow-600 dark:text-yellow-400 flex items-center gap-1">
+                    <IconAlertTriangle size={12} />
+                    Under 15m can reject real scans, especially indoors.
                   </p>
                 )}
               </div>
-            )}
-          </div>
+            </div>
 
-          <div className="space-y-2">
-            <label className="text-sm text-[color:var(--text-muted)]">Location label</label>
-            <input
-              value={location}
-              onChange={e => setLocation(e.target.value)}
-              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
-                focus:outline-none focus:border-[color:var(--accent)]"
-              placeholder="e.g., Building A, North Side"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm text-[color:var(--text-muted)]">
-              Allowed radius (meters)
-            </label>
-            <input
-              type="number"
-              min={1}
-              value={allowedRadius}
-              onChange={e => setAllowedRadius(e.target.value)}
-              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
-                focus:outline-none focus:border-[color:var(--accent)]"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm text-[color:var(--text-muted)]">Description (optional)</label>
-            <textarea
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              rows={3}
-              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
-                focus:outline-none focus:border-[color:var(--accent)] resize-none"
-              placeholder="Additional notes..."
-            />
-          </div>
-
-          <button
-            disabled={
-              loading ||
-              !name.trim() ||
-              latitude == null ||
-              longitude == null ||
-              gpsAccuracy == null
-            }
-            className="w-full py-2 rounded bg-[color:var(--accent)]
-              hover:bg-[color:var(--accent-strong)] transition font-semibold disabled:opacity-60 flex items-center justify-center gap-2"
-          >
-            {loading ? 'Creating...' : 'Add Checkpoint'}
-          </button>
-        </form>
-
-        {/* Checkpoints List */}
-        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6">
-          <div className="flex items-center justify-between mb-4">
-            <span className="text-sm text-[color:var(--text-muted)]">
-              {checkpoints.length} total
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {checkpoints.map(checkpoint => (
-              <div
-                key={checkpoint.id}
-                className="rounded border border-[color:var(--border)]
-                  bg-[color:var(--bg-muted)] overflow-hidden"
-              >
-                {editingId === checkpoint.id ? (
-                  // Edit Mode
-                  <div className="p-4 space-y-3">
-                    <div className="space-y-1">
-                      <label className="text-xs text-[color:var(--text-muted)]">Name</label>
-                      <input
-                        value={editName}
-                        onChange={e => setEditName(e.target.value)}
-                        className="w-full rounded-lg bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
-                          focus:outline-none focus:border-[color:var(--accent)]"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs text-[color:var(--text-muted)]">Location</label>
-                      <input
-                        value={editLocation}
-                        onChange={e => setEditLocation(e.target.value)}
-                        className="w-full rounded-lg bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
-                          focus:outline-none focus:border-[color:var(--accent)]"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs text-[color:var(--text-muted)]">Description</label>
-                      <textarea
-                        value={editDescription}
-                        onChange={e => setEditDescription(e.target.value)}
-                        rows={2}
-                        className="w-full rounded-lg bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
-                          focus:outline-none focus:border-[color:var(--accent)] resize-none"
-                      />
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => saveEdit(checkpoint.id)}
-                        disabled={!editName.trim() || !editLocation.trim() || saving}
-                        className="flex-1 py-2 rounded-lg bg-[color:var(--text)] text-[color:var(--panel)] hover:opacity-90 transition font-medium disabled:opacity-50 flex items-center justify-center gap-1"
-                      >
-                        {saving ? (
-                          <>
-                            Saving...
-                          </>
-                        ) : (
-                          <>
-                            Save
-                          </>
-                        )}
-                      </button>
-                      <button
-                        onClick={cancelEdit}
-                        className="flex-1 py-2 rounded-lg bg-[color:var(--border)] hover:bg-gray-400 transition font-medium flex items-center justify-center gap-1"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  // View Mode
-                  <div className="p-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-start gap-3">
-                        <div className="ui-initials">
-                          {(checkpoint.name || 'C').slice(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <p className="font-medium">{checkpoint.name}</p>
-                          <p className="text-sm text-[color:var(--text-muted)]">{checkpoint.location}</p>
-                          {checkpoint.description && (
-                            <p className="text-xs text-[color:var(--text-muted)] mt-1">{checkpoint.description}</p>
-                          )}
-                          <p className="text-xs text-[color:var(--text-muted)] mt-1">ID: {checkpoint.id}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => showQrCode(checkpoint)}
-                          className="p-2 rounded-lg hover:bg-[color:var(--panel)] transition text-[color:var(--text-muted)] hover:text-[color:var(--accent)]"
-                          title="Show QR Code"
-                        >
-                          QR
-                        </button>
-                        <button
-                          onClick={() => startEdit(checkpoint)}
-                          className="p-2 rounded-lg hover:bg-[color:var(--panel)] transition text-[color:var(--text-muted)] hover:text-[color:var(--accent)]"
-                          title="Edit checkpoint"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => deleteCheckpoint(checkpoint.id)}
-                          className="p-2 rounded-lg hover:bg-[color:var(--danger-soft)] transition text-[color:var(--text-muted)] hover:text-[color:var(--danger)]"
-                          title="Delete checkpoint"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-            {!checkpoints.length && (
-              <div className="text-center py-8 text-[color:var(--text-muted)]">
-                <p>No checkpoints yet. Add one to get started.</p>
-              </div>
-            )}
-          </div>
+            {/* Submit Button */}
+            <button
+              disabled={
+                loading ||
+                !name.trim() ||
+                latitude == null ||
+                longitude == null ||
+                gpsAccuracy == null
+              }
+              className="w-full py-3 rounded-lg bg-red-600 hover:bg-red-700 text-white transition font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loading ? 'Saving...' : 'Save and get QR code'}
+            </button>
+          </form>
         </div>
       </div>
 
       {/* QR Code Modal */}
       {qrModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-[color:var(--panel)] rounded p-6 max-w-sm w-full shadow-2xl">
+          <div 
+            className="rounded-xl p-6 max-w-sm w-full shadow-2xl"
+            style={{
+              backgroundColor: 'var(--panel)',
+              border: '1px solid var(--border)'
+            }}
+          >
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">QR Code</h3>
+              <h3 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>QR Code</h3>
               <button
                 onClick={() => {
                   setQrModalOpen(false)
                   setSelectedCheckpoint(null)
                   setQrDataUrl('')
                 }}
-                className="px-2 py-1 text-xs font-semibold border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition"
+                className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition"
               >
-                Close
+                <IconX size={20} />
               </button>
             </div>
 
@@ -566,39 +639,27 @@ export default function Checkpoints() {
               {qrDataUrl ? (
                 <>
                   <img
-                    ref={qrRef}
                     src={qrDataUrl}
                     alt="QR Code"
-                    className="w-64 h-64 rounded-lg border border-[color:var(--border)]"
+                    className="w-64 h-64 rounded-lg"
+                    style={{ border: '1px solid var(--border)' }}
                   />
-                  <p className="mt-4 font-medium text-center">{selectedCheckpoint?.name}</p>
-                  <p className="text-sm text-[color:var(--text-muted)] text-center">{selectedCheckpoint?.location}</p>
+                  <p className="mt-4 font-medium text-center" style={{ color: 'var(--text)' }}>{selectedCheckpoint?.name}</p>
+                  <p className="text-sm text-center" style={{ color: 'var(--text-muted)' }}>{selectedCheckpoint?.location}</p>
                 </>
               ) : (
-                <p className="text-[color:var(--text-muted)]">Generating QR code...</p>
+                <p style={{ color: 'var(--text-muted)' }}>Generating QR code...</p>
               )}
             </div>
 
-            <div className="flex gap-2 mt-6">
-              <button
-                onClick={downloadQr}
-                disabled={!qrDataUrl}
-                className="flex-1 py-2 rounded bg-[color:var(--accent)]
-                  hover:bg-[color:var(--accent-strong)] transition font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                Download
-              </button>
-              <button
-                onClick={() => {
-                  setQrModalOpen(false)
-                  setSelectedCheckpoint(null)
-                  setQrDataUrl('')
-                }}
-                className="flex-1 py-2 rounded bg-[color:var(--border)] hover:bg-gray-400 transition font-semibold"
-              >
-                Close
-              </button>
-            </div>
+            <button
+              onClick={downloadQr}
+              disabled={!qrDataUrl}
+              className="w-full mt-6 py-3 rounded-lg bg-red-600 hover:bg-red-700 text-white transition font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              <IconDownload size={18} />
+              Download for printing
+            </button>
           </div>
         </div>
       )}

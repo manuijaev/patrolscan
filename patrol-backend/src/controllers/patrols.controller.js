@@ -2,14 +2,16 @@
 import { getGuardsWithCheckpoints, assignCheckpointsToGuard, getAllGuards } from '../db/models/index.js'
 import { getAllCheckpoints } from '../db/models/index.js'
 import { getAllScans } from '../db/models/index.js'
-import { filterGuardsByUser, guardIdSet, filterScansByGuardIds, guardBelongsToUser } from '../utils/access.js'
+import { getBranchAdminId, getAccessibleGuardIds, filterScansByGuardIds, guardBelongsToUser } from '../utils/access.js'
 
 // Get all patrol assignments with status
 export async function getPatrolAssignments(req, res) {
   try {
+    const branchAdminId = await getBranchAdminId(req.user)
+    const accessibleIds = new Set(await getAccessibleGuardIds(req.user, branchAdminId))
     const allGuards = await getGuardsWithCheckpoints()
-    const guards = filterGuardsByUser(req.user, allGuards)
-    const guardIds = guardIdSet(guards)
+    const guards = allGuards.filter(g => accessibleIds.has(g.id))
+    const guardIds = accessibleIds
     const checkpoints = await getAllCheckpoints()
     // Filter out alert scans - they should not count as patrol completions
     const scans = filterScansByGuardIds(await getAllScans(), guardIds).filter(s => s.isAlert !== true)
@@ -64,23 +66,13 @@ export async function assignPatrolCheckpoint(req, res) {
       return res.status(400).json({ message: 'guardId and checkpointId are required' })
     }
     
+    const branchAdminId = await getBranchAdminId(req.user)
+    const accessibleIds = new Set(await getAccessibleGuardIds(req.user, branchAdminId))
     const guards = await getAllGuards()
     const guard = guards.find(g => Number(g.id) === Number(guardId))
 
-    if (!guard) {
+    if (!guard || !accessibleIds.has(guard.id)) {
       return res.status(404).json({ message: 'Guard not found' })
-    }
-
-    if (!guardBelongsToUser(req.user, guard)) {
-      return res.status(403).json({ message: 'Forbidden' })
-    }
-
-    if (!guardBelongsToUser(req.user, guard)) {
-      return res.status(403).json({ message: 'Forbidden' })
-    }
-
-    if (!guardBelongsToUser(req.user, guard)) {
-      return res.status(403).json({ message: 'Forbidden' })
     }
     
     const checkpoints = await getAllCheckpoints()
@@ -144,27 +136,26 @@ export async function updatePatrolAssignment(req, res) {
       return res.status(400).json({ message: 'checkpointId and newGuardId are required' })
     }
     
+    const branchAdminId = await getBranchAdminId(req.user)
+    const accessibleIds = new Set(await getAccessibleGuardIds(req.user, branchAdminId))
     const allGuards = await getAllGuards()
-    const accessibleGuards = filterGuardsByUser(req.user, allGuards)
+    const accessibleGuards = allGuards.filter(g => accessibleIds.has(g.id))
     const newGuard = accessibleGuards.find(g => Number(g.id) === Number(newGuardId))
 
     if (!newGuard) {
       return res.status(404).json({ message: 'Guard not found' })
     }
     
-    // Remove from current guard(s) and add to new guard
     for (const guard of accessibleGuards) {
       const currentAssigned = guard.assignedCheckpoints || []
       const hasCheckpoint = currentAssigned.some(id => String(id) === String(checkpointId))
       
       if (hasCheckpoint && Number(guard.id) !== Number(newGuardId)) {
-        // Remove from current guard
         const newAssigned = currentAssigned.filter(id => String(id) !== String(checkpointId))
         await assignCheckpointsToGuard(guard.id, newAssigned)
       }
     }
     
-    // Add to new guard if not already assigned
     const newGuardCurrentAssigned = newGuard.assignedCheckpoints || []
     if (!newGuardCurrentAssigned.some(id => String(id) === String(checkpointId))) {
       await assignCheckpointsToGuard(Number(newGuardId), [...newGuardCurrentAssigned, checkpointId])
@@ -172,7 +163,7 @@ export async function updatePatrolAssignment(req, res) {
     
     res.json({ 
       message: 'Checkpoint assignment updated successfully',
-      checkpointId: checkpointId,
+      checkpointId,
       newGuardId: Number(newGuardId)
     })
   } catch (error) {

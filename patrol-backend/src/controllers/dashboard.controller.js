@@ -1,7 +1,7 @@
 import { getAllScans } from '../db/models/index.js'
 import { getAllCheckpoints } from '../db/models/index.js'
 import { getGuardsWithCheckpoints, getCheckpointResetDate } from '../db/models/index.js'
-import { filterGuardsByUser, guardIdSet, filterScansByGuardIds, filterIncidentsByGuardIds } from '../utils/access.js'
+import { getBranchAdminId, getAccessibleGuardIds, filterScansByGuardIds, filterIncidentsByGuardIds } from '../utils/access.js'
 import { getAll as getAllIncidents } from '../data/incidents.js'
 
 const RESPONSE_SLA_SECONDS = 15 * 60
@@ -34,11 +34,13 @@ function getAdminNotificationState(adminId) {
 }
 
 async function getGuardContext(req) {
+  const branchAdminId = await getBranchAdminId(req.user)
+  const accessibleIds = await getAccessibleGuardIds(req.user, branchAdminId)
   const allGuards = await getGuardsWithCheckpoints()
-  const guards = filterGuardsByUser(req.user, allGuards)
+  const guards = allGuards.filter(g => accessibleIds.includes(g.id))
   return {
     guards,
-    guardIds: guardIdSet(guards)
+    guardIds: new Set(accessibleIds)
   }
 }
 

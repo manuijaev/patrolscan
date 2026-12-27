@@ -34,6 +34,15 @@ const Checkpoint = sequelize.define('Checkpoint', {
     type: DataTypes.INTEGER,
     allowNull: true
   },
+  adminId: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    field: 'admin_id',
+    references: {
+      model: 'admins',
+      key: 'id'
+    }
+  },
   qrCode: {
     type: DataTypes.STRING,
     allowNull: true

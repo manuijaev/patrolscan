@@ -9,9 +9,11 @@ import {
   IconAlertTriangle,
   IconList,
   IconFileChart,
+  IconChartBar,
   IconUsers,
   IconMapPin,
   IconAdjustmentsHorizontal,
+  IconFileDescription,
   IconX,
 } from '@tabler/icons-react'
 
@@ -34,23 +36,30 @@ export default function Sidebar({ variant = 'desktop', onClose, onOpenProfile, o
     ? [
         { name: 'Command Center', path: '/supervisor-dashboard', icon: IconLayoutGrid },
         { name: 'Upcoming Patrols', path: '/upcoming-patrols', icon: IconClock },
+        { name: 'Assignments', path: '/assignments', icon: IconList },
         { name: 'Incidents', path: '/incidents', icon: IconAlertTriangle },
       ]
     : [
         { name: 'Command Center', path: '/dashboard', icon: IconLayoutGrid },
         { name: 'Upcoming Patrols', path: '/upcoming-patrols', icon: IconClock },
+        { name: 'Assignments', path: '/assignments', icon: IconList },
         { name: 'Incidents', path: '/incidents', icon: IconAlertTriangle },
       ]
 
   const evidence = [
     { name: 'Patrol Logs', path: '/patrols', icon: IconList },
     { name: 'Reports', path: '/reports', icon: IconFileChart },
+    { name: 'Analytics', path: '/analytics', icon: IconChartBar },
   ]
 
   const setup = [
     { name: isSupervisor ? 'Guards' : 'Staff', path: '/guards', icon: IconUsers },
     { name: 'Checkpoints', path: '/checkpoints', icon: IconMapPin },
-    { name: 'Settings', path: '/settings', icon: IconAdjustmentsHorizontal },
+    // Settings and Activity Log hidden for supervisors — admin and super-admin only
+    ...(!isSupervisor ? [
+      { name: 'Activity Log', path: '/activity-log', icon: IconFileDescription },
+      { name: 'Settings', path: '/settings', icon: IconAdjustmentsHorizontal }
+    ] : []),
   ]
 
   const groups = [
