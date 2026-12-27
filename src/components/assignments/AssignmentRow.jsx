@@ -9,7 +9,7 @@ import {
   IconQrcode
 } from '@tabler/icons-react'
 import StatusBadge from '../ui/StatusBadge'
-import { formatNairobiRange } from '../../utils/timezone'
+import { formatNairobiRange, formatClosesAt } from '../../utils/timezone'
 
 export default function AssignmentRow({ 
   assignment, 
@@ -163,9 +163,16 @@ export default function AssignmentRow({
 
         {/* Date range */}
         <div className="flex-1 min-w-[200px]">
-          <div className="flex items-center gap-2 text-sm text-[color:var(--text-secondary)]">
-            <IconClock size={16} />
-            <span>{dateRange}</span>
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2 text-sm text-[color:var(--text-secondary)]">
+              <IconClock size={16} />
+              <span>{dateRange}</span>
+            </div>
+            {assignment.mode === 'SCHEDULED' && assignment.closesAt && isInProgress && (
+              <div className="text-xs text-[color:var(--text-muted)] pl-6">
+                {formatClosesAt(assignment.endsAt, assignment.closesAt)}
+              </div>
+            )}
           </div>
         </div>
 
@@ -300,9 +307,16 @@ export default function AssignmentRow({
         )}
 
         {/* Date range */}
-        <div className="flex items-center gap-2 text-sm text-[color:var(--text-secondary)]">
-          <IconClock size={16} className="flex-shrink-0" />
-          <span className="break-words">{dateRange}</span>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 text-sm text-[color:var(--text-secondary)]">
+            <IconClock size={16} className="flex-shrink-0" />
+            <span className="break-words">{dateRange}</span>
+          </div>
+          {assignment.mode === 'SCHEDULED' && assignment.closesAt && isInProgress && (
+            <div className="text-xs text-[color:var(--text-muted)] pl-6">
+              {formatClosesAt(assignment.endsAt, assignment.closesAt)}
+            </div>
+          )}
         </div>
 
         {/* Progress */}

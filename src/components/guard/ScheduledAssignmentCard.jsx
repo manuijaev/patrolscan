@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { IconCheck, IconClock, IconChevronDown, IconChevronUp, IconAlertCircle } from '@tabler/icons-react'
+import { formatClosesAt } from '../../utils/timezone'
 
 export default function ScheduledAssignmentCard({ assignment, patrolData }) {
   const [showUpcoming, setShowUpcoming] = useState(false)
@@ -55,11 +56,18 @@ export default function ScheduledAssignmentCard({ assignment, patrolData }) {
     <div className="bg-zinc-900 rounded-xl p-5 border border-zinc-800">
       {/* Shift Info */}
       <div className="mb-4">
-        <div className="flex items-center gap-2 text-zinc-400 text-sm mb-2">
-          <IconClock size={16} />
-          <span>
-            {formatDateTime(assignment?.startsAt)} - {formatDateTime(assignment?.endsAt)}
-          </span>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 text-zinc-400 text-sm">
+            <IconClock size={16} />
+            <span>
+              {formatDateTime(assignment?.startsAt)} - {formatDateTime(assignment?.endsAt)}
+            </span>
+          </div>
+          {assignment?.closesAt && (
+            <div className="text-xs text-zinc-500 pl-6">
+              {formatClosesAt(assignment.endsAt, assignment.closesAt)}
+            </div>
+          )}
         </div>
       </div>
       
