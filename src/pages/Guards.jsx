@@ -13,6 +13,7 @@ import { getToken, getUser } from '../auth/authStore'
 import PageHeader from '../components/ui/PageHeader'
 import { TableSkeleton } from '../components/ui/LoadingSkeleton'
 import CreateAssignmentModal from '../components/assignments/CreateAssignmentModal'
+import Modal from '../components/ui/Modal'
 
 const ADMIN_ROLE_OPTIONS = [
   { value: 'supervisor', label: 'Supervisor' },
@@ -553,127 +554,105 @@ function SupervisorGuardManager() {
       </div>
 
       {/* Create Guard Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div 
-            className="modal-content rounded-xl p-6 max-w-md w-full shadow-2xl"
-            style={{
-              backgroundColor: 'var(--panel)',
-              border: '1px solid var(--border)',
-              color: 'var(--text)'
-            }}
-          >
-            <h3 className="text-xl font-bold mb-4" style={{ color: 'var(--text)' }}>Add New Guard</h3>
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium" style={{ color: 'var(--text)' }}>Full Name</label>
-                <input
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  className="w-full rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 text-sm"
-                  style={{
-                    backgroundColor: 'var(--surface)',
-                    border: '1px solid var(--border)',
-                    color: 'var(--text)'
-                  }}
-                  placeholder="John Doe"
-                  required
-                  autoFocus
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium" style={{ color: 'var(--text)' }}>4-Digit PIN</label>
-                <div className="relative">
-                  <input
-                    value={pin}
-                    onChange={e => handlePinChange(e.target.value, null)}
-                    maxLength={4}
-                    inputMode="numeric"
-                    className="w-full rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 text-2xl tracking-widest text-center font-mono"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      border: pinError ? '1px solid #ef4444' : '1px solid var(--border)',
-                      color: 'var(--text)'
-                    }}
-                    placeholder="••••"
-                    required
-                  />
-                  {pinChecking && pin.length === 4 && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                      <div className="animate-spin rounded-full h-5 w-5 border-2 border-blue-500 border-t-transparent"></div>
-                    </div>
-                  )}
-                  {!pinChecking && pin.length === 4 && !pinError && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                      <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                      </svg>
-                    </div>
-                  )}
-                  {!pinChecking && pinError && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                      <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </div>
-                  )}
-                </div>
-                {pinError && (
-                  <p className="text-xs text-red-500 flex items-center gap-1">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    {pinError}
-                  </p>
-                )}
-                {!pinError && pin.length === 4 && !pinChecking && (
-                  <p className="text-xs text-green-600 flex items-center gap-1">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    PIN available
-                  </p>
-                )}
-                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Guard will use this PIN to log in on mobile device
-                </p>
-              </div>
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowCreateModal(false)
-                    setName('')
-                    setPin('')
-                    setPinError('')
-                  }}
-                  className="flex-1 py-2.5 rounded-lg transition font-medium"
-                  style={{
-                    border: '1px solid var(--border)',
-                    backgroundColor: 'transparent',
-                    color: 'var(--text)'
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading || pin.length !== 4 || !name.trim() || !!pinError || pinChecking}
-                  className="flex-1 py-2.5 rounded-lg transition font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                  style={{
-                    backgroundColor: 'var(--accent)',
-                    color: '#ffffff'
-                  }}
-                  onMouseOver={e => !e.currentTarget.disabled && (e.currentTarget.style.backgroundColor = 'var(--accent-strong)')}
-                  onMouseOut={e => e.currentTarget.style.backgroundColor = 'var(--accent)'}
-                >
-                  {loading ? 'Creating...' : pinChecking ? 'Checking...' : 'Create Guard'}
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => {
+          setShowCreateModal(false)
+          setName('')
+          setPin('')
+          setPinError('')
+        }}
+        title="Add New Guard"
+        variant="modal"
+        size="sm"
+        hasUnsavedChanges={name.trim() !== '' || pin !== ''}
+        primaryAction={{
+          label: 'Create Guard',
+          onClick: handleCreate,
+          loading: loading,
+          loadingLabel: pinChecking ? 'Checking...' : 'Creating...',
+          disabled: pin.length !== 4 || !name.trim() || !!pinError || pinChecking,
+          variant: 'danger'
+        }}
+        secondaryAction={{
+          label: 'Cancel',
+          onClick: () => {
+            setShowCreateModal(false)
+            setName('')
+            setPin('')
+            setPinError('')
+          }
+        }}
+      >
+        <form onSubmit={(e) => { e.preventDefault(); handleCreate(e); }} className="space-y-3.5">
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-zinc-900 dark:text-white">Full Name</label>
+            <input
+              value={name}
+              onChange={e => setName(e.target.value)}
+              className="w-full rounded-lg px-3 py-2 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-600 text-sm"
+              placeholder="John Doe"
+              required
+              autoFocus
+            />
           </div>
-        </div>
-      )}
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-zinc-900 dark:text-white">4-Digit PIN</label>
+            <div className="relative">
+              <input
+                value={pin}
+                onChange={e => handlePinChange(e.target.value, null)}
+                maxLength={4}
+                inputMode="numeric"
+                className="w-full rounded-lg px-3 py-2 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-600 text-xl tracking-widest text-center font-mono"
+                style={{
+                  border: pinError ? '1px solid #ef4444' : '1px solid rgb(212 212 216 / 1)'
+                }}
+                placeholder="••••"
+                required
+              />
+              {pinChecking && pin.length === 4 && (
+                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-500 border-t-transparent"></div>
+                </div>
+              )}
+              {!pinChecking && pin.length === 4 && !pinError && (
+                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                  <svg className="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+              )}
+              {!pinChecking && pinError && (
+                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                  <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </div>
+              )}
+            </div>
+            {pinError && (
+              <p className="text-xs text-red-500 flex items-center gap-1">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                {pinError}
+              </p>
+            )}
+            {!pinError && pin.length === 4 && !pinChecking && (
+              <p className="text-xs text-green-600 flex items-center gap-1">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                PIN available
+              </p>
+            )}
+            <p className="text-xs text-zinc-500">
+              Guard will use this PIN to log in on mobile device
+            </p>
+          </div>
+        </form>
+      </Modal>
 
       {/* Edit Guard Modal */}
       {showEditModal && editingGuard && (
