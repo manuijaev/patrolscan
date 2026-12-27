@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { Html5Qrcode } from 'html5-qrcode'
 import { toast } from 'react-hot-toast'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -12,6 +11,10 @@ import {
 import api from '../api/axios'
 import { saveOfflineScan } from '../offline/db'
 import { getToken, getUser, logout } from '../auth/authStore'
+import { useQRScanner } from '../hooks/useQRScanner'
+import QRScannerCanvas from '../components/qr/QRScannerCanvas'
+import QRExtractCard from '../components/qr/QRExtractCard'
+import LocationRadar from '../components/qr/LocationRadar'
 
 const CHECKPOINT_COOLDOWN_MS = 120000 // 2 minutes
 const FAIL_COOLDOWN_MS = 10000 // 10 seconds
@@ -21,9 +24,9 @@ export default function ScanQR() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const qrRef = useRef(null)
-  const scannerRef = useRef(null)
   const sosTimerRef = useRef(null)
   const cooldownTimerRef = useRef(null)
+  const canvasRef = useRef(null)
 
   const [patrolData, setPatrolData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -32,9 +35,17 @@ export default function ScanQR() {
   
   // Scanner states
   const [isScannerOpen, setIsScannerOpen] = useState(false)
-  const [cameraError, setCameraError] = useState(null) // null, 'no-camera', 'permission-denied'
-  const [scanState, setScanState] = useState('idle') // 'idle', 'processing', 'success', 'failed', 'cooldown'
+  const [cameraError, setCameraError] = useState(null)
+  const [scanState, setScanState] = useState('idle') // 'idle', 'scanning', 'detected', 'extracting', 'checking', 'success', 'failed', 'cooldown'
   const [cooldownTime, setCooldownTime] = useState(0)
+  
+  // Animation states
+  const [qrCorners, setQrCorners] = useState(null)
+  const [qrImageData, setQrImageData] = useState(null)
+  const [extractResult, setExtractResult] = useState(null) // 'checking' | 'success' | 'failed' | 'offline'
+  const [extractMessage, setExtractMessage] = useState('')
+  const [showLocationRadar, setShowLocationRadar] = useState(false)
+  const [isCapturingLocation, setIsCapturingLocation] = useState(false)
   
   // SOS states
   const [sosPressed, setSosPressed] = useState(false)
@@ -54,6 +65,12 @@ export default function ScanQR() {
   const [recentScans, setRecentScans] = useState([])
 
   const user = getUser()
+
+  // QR Scanner hook
+  const { videoRef, canvasRef: scannerCanvasRef, startCamera, stopCamera, reset: resetScanner } = useQRScanner({
+    onDetected: handleQRDetected,
+    isActive: scanState === 'scanning'
+  })
 
   // Load patrol data
   useEffect(() => {
@@ -83,10 +100,32 @@ export default function ScanQR() {
     return () => {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
-      stopScanner()
+      stopCamera()
       if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current)
     }
-  }, [])
+  }, [stopCamera])
+
+  // QR Code detected - start animation sequence
+  async function handleQRDetected({ text, corners, imageData }) {
+    setScanState('detected')
+    setQrCorners(corners)
+    setQrImageData(imageData)
+    
+    // Brief pause to show detection
+    await new Promise(resolve => setTimeout(resolve, 100))
+    
+    // Start extraction animation
+    setScanState('extracting')
+    
+    // Wait for card to reach center
+    await new Promise(resolve => setTimeout(resolve, 800))
+    
+    // Now process the scan
+    setScanState('checking')
+    setExtractResult('checking')
+    
+    await handleScan(text)
+  }
 
   async function loadPatrolData() {
     try {
@@ -197,7 +236,7 @@ export default function ScanQR() {
 
   // Scanner functions
   const startScanner = useCallback(async () => {
-    if (!qrRef.current || scanState === 'processing' || scanState === 'cooldown') return
+    if (scanState === 'checking' || scanState === 'cooldown') return
     
     // Check authorization first
     const authCheck = await checkScanAuthorization()
@@ -207,75 +246,45 @@ export default function ScanQR() {
       return
     }
     
-    try {
-      const devices = await Html5Qrcode.getCameras()
-      
-      if (devices.length === 0) {
-        setCameraError('no-camera')
-        toast.error('No camera found on this device')
-        return
-      }
-
-      const backCamera = devices.find(d => 
-        d.label.toLowerCase().includes('back') || 
-        d.label.toLowerCase().includes('rear') ||
-        d.label.toLowerCase().includes('environment')
-      ) || devices[0]
-
-      scannerRef.current = new Html5Qrcode('qr-reader')
-
-      await scannerRef.current.start(
-        backCamera.id,
-        { 
-          fps: 10, 
-          qrbox: { 
-            width: Math.min(250, window.innerWidth - 100),
-            height: Math.min(250, window.innerWidth - 100)
-          },
-          aspectRatio: 1.0
-        },
-        async (decodedText) => {
-          if (scanState === 'processing') return
-          await stopScanner()
-          handleScan(decodedText)
-        },
-        () => {} // Ignore scan errors
-      )
-
-      setCameraError(null)
-      setIsScannerOpen(true)
-    } catch (err) {
-      console.error('Camera error:', err)
-      if (err.message?.includes('Permission denied') || err.message?.includes('NotAllowedError')) {
+    const result = await startCamera()
+    
+    if (!result.success) {
+      if (result.error === 'permission-denied') {
         setCameraError('permission-denied')
         toast.error('Camera permission denied')
       } else {
         setCameraError('no-camera')
-        toast.error('Failed to start camera')
+        toast.error('No camera found')
       }
+      return
     }
-  }, [scanState])
 
-  const stopScanner = useCallback(async () => {
-    if (scannerRef.current && scannerRef.current.isScanning) {
-      try {
-        await scannerRef.current.stop()
-      } catch (err) {
-        console.log('Scanner stop error:', err)
-      }
-    }
+    setCameraError(null)
+    setIsScannerOpen(true)
+    setScanState('scanning')
+  }, [scanState, startCamera])
+
+  const closeScanner = useCallback(async () => {
+    await stopCamera()
     setIsScannerOpen(false)
-  }, [])
+    setScanState('idle')
+    setQrCorners(null)
+    setQrImageData(null)
+    setExtractResult(null)
+  }, [stopCamera])
 
   async function handleScan(decodedText) {
-    setScanState('processing')
+    // Show location capture animation
+    setShowLocationRadar(true)
+    setIsCapturingLocation(true)
     
     try {
       const qrData = JSON.parse(decodedText)
       
       if (qrData.type !== 'patrol-checkpoint' || !qrData.id) {
-        setScanState('failed')
-        toast.error('Invalid QR code')
+        setExtractResult('failed')
+        setExtractMessage('Invalid QR code')
+        await new Promise(resolve => setTimeout(resolve, 2000))
         startCooldown(FAIL_COOLDOWN_MS)
         return
       }
@@ -283,7 +292,7 @@ export default function ScanQR() {
       const checkpointId = qrData.id
       const checkpointName = qrData.checkpointName || qrData.name || 'Unknown'
 
-      // Get fresh location
+      // Get fresh location (animated)
       let currentLocation = userLocation
       if (!currentLocation?.latitude) {
         try {
@@ -301,12 +310,21 @@ export default function ScanQR() {
           }
           setUserLocation(currentLocation)
         } catch (err) {
+          setIsCapturingLocation(false)
+          setShowLocationRadar(false)
+          setExtractResult('failed')
+          setExtractMessage('Location required')
           toast.error('Location required. Enable GPS and try again.')
-          setScanState('failed')
+          await new Promise(resolve => setTimeout(resolve, 2000))
           startCooldown(FAIL_COOLDOWN_MS)
           return
         }
       }
+
+      // Location captured successfully
+      setIsCapturingLocation(false)
+      await new Promise(resolve => setTimeout(resolve, 500))
+      setShowLocationRadar(false)
 
       const scanPayload = {
         checkpointId,
@@ -326,42 +344,57 @@ export default function ScanQR() {
           })
 
           if (res.data.result === 'passed' && res.data.designated === true) {
-            setScanState('success')
+            setExtractResult('success')
+            setExtractMessage(`Checked in at ${checkpointName}`)
             toast.success(`Checked in at ${checkpointName}`)
             if ('vibrate' in navigator) navigator.vibrate([100, 50, 100])
+            
+            await new Promise(resolve => setTimeout(resolve, 2000))
             startCooldown(CHECKPOINT_COOLDOWN_MS)
             
-            // Reload patrol data
             setTimeout(() => loadPatrolData(), 1000)
           } else {
             const reason = res.data.failureReason || 'Scan did not meet requirements'
-            setScanState('failed')
+            setExtractResult('failed')
+            setExtractMessage(reason)
             toast.error(reason)
+            await new Promise(resolve => setTimeout(resolve, 2000))
             startCooldown(FAIL_COOLDOWN_MS)
           }
         } catch (err) {
           if (err.response?.data?.designated === false) {
-            toast.error(err.response.data.message || 'Not assigned to this checkpoint')
-            setScanState('failed')
+            const msg = err.response.data.message || 'Not assigned to this checkpoint'
+            setExtractResult('failed')
+            setExtractMessage(msg)
+            toast.error(msg)
+            await new Promise(resolve => setTimeout(resolve, 2000))
             startCooldown(FAIL_COOLDOWN_MS)
           } else {
             // Save offline
             await saveOfflineScan(scanPayload)
-            setScanState('success')
+            setExtractResult('offline')
+            setExtractMessage(`Saved offline: ${checkpointName}`)
             toast.success(`Saved offline: ${checkpointName}`)
+            await new Promise(resolve => setTimeout(resolve, 2000))
             startCooldown(CHECKPOINT_COOLDOWN_MS)
           }
         }
       } else {
         await saveOfflineScan(scanPayload)
-        setScanState('success')
+        setExtractResult('offline')
+        setExtractMessage(`Saved offline: ${checkpointName}`)
         toast.success(`Saved offline: ${checkpointName}`)
+        await new Promise(resolve => setTimeout(resolve, 2000))
         startCooldown(CHECKPOINT_COOLDOWN_MS)
       }
     } catch (error) {
       console.error('Scan error:', error)
-      setScanState('failed')
+      setIsCapturingLocation(false)
+      setShowLocationRadar(false)
+      setExtractResult('failed')
+      setExtractMessage('Invalid QR code')
       toast.error('Invalid QR code')
+      await new Promise(resolve => setTimeout(resolve, 2000))
       startCooldown(FAIL_COOLDOWN_MS)
     }
   }
@@ -370,6 +403,14 @@ export default function ScanQR() {
     const endTime = Date.now() + duration
     setCooldownTime(Math.ceil(duration / 1000))
     setScanState('cooldown')
+    
+    // Reset animation states
+    setQrCorners(null)
+    setQrImageData(null)
+    setExtractResult(null)
+    setExtractMessage('')
+    setShowLocationRadar(false)
+    setIsCapturingLocation(false)
 
     cooldownTimerRef.current = setInterval(() => {
       const remaining = Math.ceil((endTime - Date.now()) / 1000)
@@ -379,6 +420,7 @@ export default function ScanQR() {
         clearInterval(cooldownTimerRef.current)
         setScanState('idle')
         setCooldownTime(0)
+        resetScanner()
       }
     }, 1000)
   }
@@ -666,12 +708,47 @@ export default function ScanQR() {
         {/* Scanner Active */}
         {isScannerOpen && (
           <div className="space-y-4">
-            <div id="qr-reader" ref={qrRef} className="rounded-xl overflow-hidden"></div>
+            {/* Scanner canvas with animations */}
+            <div className="relative aspect-square max-w-md mx-auto rounded-2xl overflow-hidden bg-black">
+              {/* Hidden canvas for QR detection */}
+              <canvas ref={scannerCanvasRef} className="hidden" />
+              
+              {/* Scanner overlay with brackets and sweep */}
+              <QRScannerCanvas
+                videoRef={videoRef}
+                scannerSize={Math.min(250, window.innerWidth - 100)}
+                isScanning={scanState === 'scanning'}
+              />
+
+              {/* Extract card animation */}
+              {qrCorners && qrImageData && (
+                <QRExtractCard
+                  corners={qrCorners}
+                  imageData={qrImageData}
+                  stageSize={{ width: window.innerWidth - 32, height: window.innerWidth - 32 }}
+                  result={extractResult}
+                  resultMessage={extractMessage}
+                />
+              )}
+
+              {/* Location radar overlay */}
+              {showLocationRadar && (
+                <div className="absolute inset-0 bg-black/90 flex items-center justify-center">
+                  <LocationRadar
+                    accuracy={userLocation?.accuracy}
+                    isCapturing={isCapturingLocation}
+                    onComplete={() => {}}
+                  />
+                </div>
+              )}
+            </div>
+
             <button
-              onClick={stopScanner}
-              className="w-full py-3 rounded-xl border border-zinc-700 hover:bg-zinc-900 transition-colors font-medium"
+              onClick={closeScanner}
+              disabled={scanState === 'checking'}
+              className="w-full py-3 rounded-xl border border-zinc-700 hover:bg-zinc-900 transition-colors font-medium disabled:opacity-50"
             >
-              Close scanner
+              {scanState === 'checking' ? 'Processing...' : 'Close scanner'}
             </button>
           </div>
         )}
