@@ -9,6 +9,7 @@ import {
   IconAlertTriangle,
   IconList,
   IconFileChart,
+  IconChartBar,
   IconUsers,
   IconMapPin,
   IconAdjustmentsHorizontal,
@@ -48,6 +49,7 @@ export default function Sidebar({ variant = 'desktop', onClose, onOpenProfile, o
   const evidence = [
     { name: 'Patrol Logs', path: '/patrols', icon: IconList },
     { name: 'Reports', path: '/reports', icon: IconFileChart },
+    { name: 'Analytics', path: '/analytics', icon: IconChartBar },
   ]
 
   const setup = [

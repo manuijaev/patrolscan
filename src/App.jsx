@@ -7,6 +7,7 @@ import Guards from './pages/Guards'
 import Checkpoints from './pages/Checkpoints'
 import IncidentReports from './pages/IncidentReports'
 import Incidents from './pages/Incidents'
+import Analytics from './pages/Analytics'
 import ScanQR from './pages/ScanQR'
 import GuardDashboard from './pages/GuardDashboard'
 import UpcomingPatrols from './pages/UpcomingPatrols'
@@ -86,6 +87,7 @@ export default function App() {
         <Route path="upcoming-patrols" element={<UpcomingPatrols />} />
         <Route path="assignments" element={<UpcomingAssignments />} />
         <Route path="reports" element={<IncidentReports />} />
+        <Route path="analytics" element={<Analytics />} />
         <Route path="incidents" element={<Incidents />} />
         <Route path="activity-log" element={<ActivityLog />} />
         {/* Settings: admin and super-admin only — supervisors redirected to supervisor-dashboard */}

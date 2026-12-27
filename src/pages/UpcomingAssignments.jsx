@@ -46,7 +46,7 @@ export default function UpcomingAssignments() {
         api.get('/assignments', { headers }),
         api.get('/guards', { headers }),
         api.get('/checkpoints', { headers }),
-        api.get('/settings/patrol-mode', { headers })
+        api.get('/settings/patrol-mode', { headers }).catch(() => ({ data: { patrolMode: 'FREE' } }))
       ])
 
       setAssignments(assignmentsRes.data.assignments || [])
