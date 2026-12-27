@@ -789,14 +789,14 @@ export default function ScanQR() {
         {isScannerOpen && (
           <div className="space-y-4">
             {/* Scanner canvas with animations */}
-            <div className="relative aspect-square max-w-md mx-auto rounded-2xl overflow-hidden bg-black">
+            <div className="relative w-full aspect-square max-w-lg mx-auto rounded-2xl overflow-hidden bg-black">
               {/* Hidden canvas for QR detection */}
               <canvas ref={scannerCanvasRef} className="hidden" />
               
               {/* Scanner overlay with brackets and sweep */}
               <QRScannerCanvas
                 videoRef={videoRef}
-                scannerSize={Math.min(250, window.innerWidth - 100)}
+                scannerSize={Math.min(250, (typeof window !== 'undefined' ? Math.min(window.innerWidth, 500) : 500) - 100)}
                 isScanning={scanState === 'scanning'}
                 lockedCorners={scanState !== 'scanning' ? qrCorners : null}
                 videoSize={qrVideoSize}

@@ -282,18 +282,19 @@ export async function getMyPatrol(req, res) {
 
 /**
  * Check if guard is authorized to scan checkpoints.
- * Uses assignment.mode (not global settings).
+ * Simple rule: Guard must have an active assignment (in_progress or upcoming that has started).
+ * Mode doesn't matter - both FREE and SCHEDULED require an assignment.
  */
 export async function getScanAuthorization(req, res) {
   try {
     const guardId = req.user.id
-    const adminId = req.user.adminId
     const now = new Date()
 
+    // Check for ANY active assignment (in_progress or upcoming that has started)
     const activeAssignment = await Assignment.findOne({
       where: {
         guardId,
-        status: 'in_progress',
+        status: { [Op.in]: ['in_progress', 'upcoming'] },
         startsAt: { [Op.lte]: now },
         endsAt: { [Op.gt]: now }
       }
@@ -308,21 +309,7 @@ export async function getScanAuthorization(req, res) {
       })
     }
 
-    // Open rounds (SCHEDULED mode — guard can scan unassigned checkpoints)
-    const openRound = await PatrolRound.findOne({
-      where: {
-        adminId,
-        assignmentId: null,
-        status: 'pending',
-        startsAt: { [Op.lte]: now },
-        endsAt: { [Op.gte]: now }
-      }
-    })
-
-    if (openRound) {
-      return res.json({ authorized: true, reason: 'Open rounds available', mode: 'SCHEDULED' })
-    }
-
+    // Check for upcoming assignment
     const upcomingAssignment = await Assignment.findOne({
       where: { guardId, status: 'upcoming', startsAt: { [Op.gt]: now } },
       order: [['startsAt', 'ASC']]
@@ -331,12 +318,16 @@ export async function getScanAuthorization(req, res) {
     if (upcomingAssignment) {
       return res.json({
         authorized: false,
-        reason: `Your patrol starts at ${upcomingAssignment.startsAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`,
+        reason: `Your patrol starts at ${upcomingAssignment.startsAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Please wait.`,
         upcomingAt: upcomingAssignment.startsAt
       })
     }
 
-    return res.json({ authorized: false, reason: 'You are not assigned to any patrol. Contact your supervisor.' })
+    // No assignment at all
+    return res.json({ 
+      authorized: false, 
+      reason: 'You are not assigned to any patrol. Contact your supervisor for assignment.' 
+    })
   } catch (error) {
     console.error('Error checking scan authorization:', error)
     res.status(500).json({ error: 'Failed to check authorization' })
