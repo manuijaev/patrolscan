@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import {
   IconScan,
@@ -16,6 +16,7 @@ import { getToken, getUser, logout } from '../auth/authStore'
 
 export default function GuardDashboard() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [patrolData, setPatrolData] = useState(null)
@@ -23,7 +24,33 @@ export default function GuardDashboard() {
 
   useEffect(() => {
     loadPatrolData()
+    
+    // Auto-refresh every 30 seconds to keep data fresh
+    const refreshInterval = setInterval(() => {
+      loadPatrolData(true) // Silent refresh
+    }, 30000)
+    
+    return () => clearInterval(refreshInterval)
   }, [])
+  
+  // Refresh when navigating back from scan or when page becomes visible
+  useEffect(() => {
+    // Check if navigated from scan with refresh flag
+    if (location.state?.refresh) {
+      loadPatrolData(true)
+      // Clear the state to prevent re-refresh on future navigations
+      window.history.replaceState({}, document.title)
+    }
+    
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        loadPatrolData(true)
+      }
+    }
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [location])
 
   async function loadPatrolData(isRefresh = false) {
     try {

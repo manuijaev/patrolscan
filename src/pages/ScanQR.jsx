@@ -384,8 +384,8 @@ export default function ScanQR() {
             // Auto-close scanner and return to dashboard
             await closeScanner()
             setTimeout(() => {
-              navigate('/guard-dashboard')
-              loadPatrolData()
+              // Force reload patrol data by passing state
+              navigate('/guard-dashboard', { state: { refresh: true }, replace: true })
             }, 300)
           } else {
             const reason = res.data.failureReason || 'Scan did not meet requirements'
@@ -413,8 +413,7 @@ export default function ScanQR() {
             // Auto-close and return to dashboard for offline scans too
             await closeScanner()
             setTimeout(() => {
-              navigate('/guard-dashboard')
-              loadPatrolData()
+              navigate('/guard-dashboard', { state: { refresh: true }, replace: true })
             }, 300)
           }
         }
@@ -428,8 +427,7 @@ export default function ScanQR() {
         // Auto-close and return to dashboard
         await closeScanner()
         setTimeout(() => {
-          navigate('/guard-dashboard')
-          loadPatrolData()
+          navigate('/guard-dashboard', { state: { refresh: true }, replace: true })
         }, 300)
       }
     } catch (error) {
