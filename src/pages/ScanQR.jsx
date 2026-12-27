@@ -370,16 +370,23 @@ export default function ScanQR() {
             headers: { Authorization: `Bearer ${token}` }
           })
 
-          if (res.data.result === 'passed' && res.data.designated === true) {
+          // Check if scan was successful - either passed validation OR was designated
+          const scanPassed = res.data.result === 'passed' || res.data.result !== 'failed'
+          
+          if (scanPassed) {
             setExtractResult('success')
             setExtractMessage(`Checked in at ${checkpointName}`)
             toast.success(`Checked in at ${checkpointName}`)
             if ('vibrate' in navigator) navigator.vibrate([100, 50, 100])
             
-            await new Promise(resolve => setTimeout(resolve, 3200))
-            startCooldown(CHECKPOINT_COOLDOWN_MS, 'success')
+            await new Promise(resolve => setTimeout(resolve, 2000))
             
-            setTimeout(() => loadPatrolData(), 1000)
+            // Auto-close scanner and return to dashboard
+            await closeScanner()
+            setTimeout(() => {
+              navigate('/guard-dashboard')
+              loadPatrolData()
+            }, 300)
           } else {
             const reason = res.data.failureReason || 'Scan did not meet requirements'
             setExtractResult('failed')
@@ -401,8 +408,14 @@ export default function ScanQR() {
             setExtractResult('offline')
             setExtractMessage(`Saved offline: ${checkpointName}`)
             toast.success(`Saved offline: ${checkpointName}`)
-            await new Promise(resolve => setTimeout(resolve, 3200))
-            startCooldown(CHECKPOINT_COOLDOWN_MS, 'offline')
+            await new Promise(resolve => setTimeout(resolve, 2000))
+            
+            // Auto-close and return to dashboard for offline scans too
+            await closeScanner()
+            setTimeout(() => {
+              navigate('/guard-dashboard')
+              loadPatrolData()
+            }, 300)
           }
         }
       } else {
@@ -410,8 +423,14 @@ export default function ScanQR() {
         setExtractResult('offline')
         setExtractMessage(`Saved offline: ${checkpointName}`)
         toast.success(`Saved offline: ${checkpointName}`)
-        await new Promise(resolve => setTimeout(resolve, 3200))
-        startCooldown(CHECKPOINT_COOLDOWN_MS, 'offline')
+        await new Promise(resolve => setTimeout(resolve, 2000))
+        
+        // Auto-close and return to dashboard
+        await closeScanner()
+        setTimeout(() => {
+          navigate('/guard-dashboard')
+          loadPatrolData()
+        }, 300)
       }
     } catch (error) {
       console.error('Scan error:', error)

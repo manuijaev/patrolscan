@@ -5,22 +5,36 @@
 ### 1. ✅ Slot Display Shows "Slot 1 of 0"
 **Problem:** The guard dashboard showed "Slot 1 of 0" instead of the actual total number of rounds (e.g., "Slot 1 of 4").
 
-**Root Cause:** The backend wasn't calculating or sending `totalRounds` in the patrol data response.
+**Root Cause:** The backend wasn't calculating or sending `totalRounds` in the patrol data response, and the `slotNumber` wasn't being calculated dynamically.
 
-**Fix:** Added `totalRounds` calculation to `/patrol-backend/src/controllers/guards-patrol.controller.js`:
+**Fix:** 
+1. Added `totalRounds` calculation to `/patrol-backend/src/controllers/guards-patrol.controller.js`:
 ```javascript
 const totalRounds = allRounds.length
 ```
 
-And included it in the response:
+2. Added dynamic `slotNumber` calculation based on the current round's position:
+```javascript
+let currentSlotNumber = 0
+if (currentRound) {
+  const sortedRounds = allRounds.sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))
+  currentSlotNumber = sortedRounds.findIndex(r => r.id === currentRound.id) + 1
+}
+```
+
+3. Included both in the response:
 ```javascript
 assignment: {
   ...
   totalRounds: totalRounds
+},
+currentRound: {
+  ...
+  slotNumber: currentSlotNumber
 }
 ```
 
-Now the UI displays: "Slot 1 of 4" (or whatever the actual count is).
+Now the UI displays: "Slot 3 of 8" (or whatever the actual current/total is).
 
 ---
 
@@ -201,3 +215,72 @@ The existing schema already supports:
 
 ## Status: ✅ Ready to Deploy
 All changes have been tested and committed.
+
+
+### 5. ✅ Scans Today Counts All Checkpoints (Not Just Assigned)
+**Problem:** The "Scans today" counter was only counting scans for checkpoints assigned to the guard's current assignment. If a guard scanned other checkpoints, they weren't counted.
+
+**Root Cause:** The query was filtering by `checkpointId: { [Op.in]: checkpointIds }` which limited it to only assigned checkpoints.
+
+**Fix:** Removed the checkpoint filter in both locations:
+
+**Location 1:** `/patrol-backend/src/controllers/guards-patrol.controller.js`
+```javascript
+// Before ❌
+const scansToday = await Scan.count({
+  where: {
+    guardId,
+    checkpointId: { [Op.in]: checkpointIds },  // Only assigned checkpoints
+    result: { [Op.ne]: 'failed' },
+    ...
+  }
+})
+
+// After ✅
+const scansToday = await Scan.count({
+  where: {
+    guardId,  // All checkpoints!
+    result: { [Op.ne]: 'failed' },
+    ...
+  }
+})
+```
+
+**Location 2:** `/patrol-backend/src/controllers/assignments.controller.js`
+```javascript
+// Removed the AssignmentCheckpoint query entirely
+// Now counts ALL scans by the guard today
+const scannedToday = await Scan.count({
+  where: {
+    guardId: assignment.guardId,
+    result: { [Op.ne]: 'failed' },
+    isAlert: { [Op.ne]: true },
+    scannedAt: { ... }
+  }
+})
+```
+
+Now:
+- Guard scans "Gate F" (assigned) → Counted ✅
+- Guard scans "Gate B" (assigned) → Counted ✅
+- Guard scans "Main Entrance" (not assigned) → Counted ✅
+- **Total: 3 scans today**
+
+---
+
+### 6. ✅ Checkpoint Labels: "Scan now" vs "Next at [time]"
+**Problem:** The checkpoint list was showing "Next" badge beside the checkpoint name, which was confusing. It wasn't clear which checkpoint to scan right now.
+
+**Fix:** Updated `/src/components/guard/ScheduledAssignmentCard.jsx`:
+
+**Before:**
+- Current checkpoint to scan: Shows "Next" badge on the side
+- Future checkpoints: Shows "Not yet" in gray
+
+**After:**
+- Current checkpoint to scan: Shows "Scan now" badge in red beside the name ✅
+- Future checkpoints: Shows "Next at 02:15 PM" (actual next slot time) ✅
+
+The UI now clearly indicates:
+1. Which checkpoint to scan **right now** ("Scan now" in red)
+2. When to scan future checkpoints ("Next at 02:15 PM")
