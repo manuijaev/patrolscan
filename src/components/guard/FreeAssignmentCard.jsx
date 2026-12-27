@@ -43,7 +43,7 @@ export default function FreeAssignmentCard({ assignment, patrolData }) {
     }
   }
 
-  const checkpoints = patrolData?.currentRound?.checkpoints || []
+  // FREE mode: show scansToday only, no rounds display
   const scansToday = patrolData?.assignment?.scansToday || assignment?.scansToday || 0
 
   return (
@@ -61,50 +61,15 @@ export default function FreeAssignmentCard({ assignment, patrolData }) {
 
       {/* Instruction */}
       <p className="text-sm text-zinc-300 mb-4 leading-relaxed">
-        Scan these any time during your shift, in any order.
+        Scan checkpoints any time during your shift, in any order.
       </p>
 
-      {/* Scans Today Count */}
-      <div className="mb-4 pb-4 border-b border-zinc-800">
+      {/* Scans Today Count — no progress bar, rounds, or "1 of 1" */}
+      <div className="mb-4">
         <p className="text-lg font-semibold">
           Scans today: <span className="text-red-500">{scansToday}</span>
         </p>
       </div>
-
-      {/* Checkpoint List */}
-      {checkpoints.length > 0 && (
-        <div className="space-y-2">
-          {checkpoints.map((checkpoint) => {
-            const isScanned = checkpoint.completed || checkpoint.scannedToday
-            const scanTime = checkpoint.scannedAt || checkpoint.lastScanTime
-            
-            return (
-              <div
-                key={checkpoint.id}
-                className="flex items-center gap-3 p-3 rounded-lg bg-zinc-950/50"
-              >
-                <div className={`flex-shrink-0 w-6 h-6 rounded flex items-center justify-center ${
-                  isScanned ? 'bg-green-500 text-white' : 'border-2 border-zinc-700'
-                }`}>
-                  {isScanned && <IconCheck size={16} />}
-                </div>
-                
-                <div className="flex-1 min-w-0">
-                  <p className={`font-medium ${isScanned ? 'text-zinc-500' : 'text-white'}`}>
-                    {checkpoint.name}
-                  </p>
-                </div>
-                
-                {scanTime && (
-                  <span className="text-sm text-zinc-500 flex-shrink-0">
-                    {formatTime(scanTime)}
-                  </span>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
     </div>
   )
 }

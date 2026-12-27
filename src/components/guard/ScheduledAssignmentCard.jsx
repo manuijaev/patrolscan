@@ -34,17 +34,22 @@ export default function ScheduledAssignmentCard({ assignment, patrolData }) {
     }
   }
 
-  const currentSlot = patrolData?.currentRound
+  const currentSlot   = patrolData?.currentSlot ?? patrolData?.currentRound  // server provides slotNumber
   const upcomingSlots = patrolData?.upcomingRounds || []
-  const slotNumber = currentSlot?.slotNumber || assignment?.currentRound || 1
-  const totalSlots = assignment?.totalRounds || assignment?.totalSlots || 0
-  const scansToday = patrolData?.assignment?.scansToday || assignment?.scansToday || 0
-  
-  // Check if in grace period
-  const isInGracePeriod = currentSlot?.status === 'in_grace' || currentSlot?.isLate
-  const graceEndsAt = currentSlot?.graceEndsAt
-  const isComplete = currentSlot?.status === 'completed' || currentSlot?.isComplete
-  const nextSlotTime = upcomingSlots[0]?.startsAt
+  const scansToday    = patrolData?.assignment?.scansToday ?? assignment?.scansToday ?? 0
+
+  // All slot counts come from the server — no local derivation
+  const totalSlots  = patrolData?.assignment?.totalSlots  ?? assignment?.totalSlots  ?? assignment?.totalRounds  ?? 0
+  const doneSlots   = patrolData?.assignment?.doneSlots   ?? assignment?.doneSlots   ?? 0
+  const missedSlots = patrolData?.assignment?.missedSlots ?? assignment?.missedSlots ?? 0
+  // Slot position: by the clock, 1-based
+  const slotNumber  = currentSlot?.slotNumber ?? null
+
+  // Status from server
+  const isInGracePeriod = currentSlot?.isInGracePeriod === true
+  const graceEndsAt     = currentSlot?.dueAt
+  const isComplete      = currentSlot?.status === 'completed' || currentSlot?.status === 'completed_late'
+  const nextSlotTime    = upcomingSlots[0]?.startsAt ?? patrolData?.nextSlot?.startsAt
 
   return (
     <div className="bg-zinc-900 rounded-xl p-5 border border-zinc-800">
@@ -101,43 +106,28 @@ export default function ScheduledAssignmentCard({ assignment, patrolData }) {
           {/* Checkpoint List */}
           {currentSlot.checkpoints && currentSlot.checkpoints.length > 0 && (
             <div className="space-y-2">
-              {currentSlot.checkpoints.map((checkpoint, idx) => {
-                const isScanned = checkpoint.completed || checkpoint.scannedAt
-                const isNext = checkpoint.isNext || (!isScanned && currentSlot.checkpoints.slice(0, idx).every(c => c.completed))
+              {currentSlot.checkpoints.map((checkpoint) => {
+                // Use server-computed scanned status only — no local derivation
+                const isScanned = checkpoint.scanned || checkpoint.completed || checkpoint.scannedAt
                 
                 return (
                   <div
                     key={checkpoint.id}
-                    className={`flex items-center gap-3 p-2 rounded ${
-                      isNext ? 'bg-red-900/20 border border-red-700/50' : ''
-                    }`}
+                    className="flex items-center gap-3 p-2 rounded"
                   >
                     <div className={`flex-shrink-0 w-6 h-6 rounded flex items-center justify-center ${
                       isScanned 
                         ? 'bg-green-500 text-white' 
-                        : isNext
-                        ? 'border-2 border-red-500'
                         : 'border-2 border-zinc-700'
                     }`}>
                       {isScanned && <IconCheck size={16} />}
                     </div>
                     
-                    <div className="flex-1 min-w-0 flex items-center gap-2">
+                    <div className="flex-1 min-w-0">
                       <p className={`text-sm ${isScanned ? 'text-zinc-500' : 'text-white'}`}>
                         {checkpoint.name}
                       </p>
-                      {isNext && (
-                        <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded font-medium whitespace-nowrap">
-                          Scan now
-                        </span>
-                      )}
                     </div>
-                    
-                    {!isNext && !isScanned && nextSlotTime && (
-                      <span className="text-xs text-zinc-500 whitespace-nowrap">
-                        Next at {formatTime(nextSlotTime)}
-                      </span>
-                    )}
                   </div>
                 )
               })}

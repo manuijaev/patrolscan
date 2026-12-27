@@ -724,7 +724,7 @@ export default function ScanQR() {
           <div className="mb-6">
             <p className="text-sm text-zinc-400 mb-2">
               {mode === 'SCHEDULED' 
-                ? `Round ${currentRound.slotNumber || '?'} of ${assignment?.totalRounds || '?'} · due ${formatTime(currentRound.dueAt)}`
+                ? `Slot ${patrolData?.currentSlot?.slotNumber || currentRound.slotNumber || '?'} of ${assignment?.totalSlots || assignment?.totalRounds || '?'} · due ${formatTime(currentRound.dueAt)}`
                 : `Shift ${formatTime(assignment?.startsAt)} – ${formatTime(assignment?.endsAt)}`
               }
             </p>
@@ -751,28 +751,18 @@ export default function ScanQR() {
         {/* Checkpoint Checklist */}
         {hasAssignment && currentRound && currentRound.checkpoints && (
           <div className="space-y-3 mb-6">
-            {currentRound.checkpoints.map((checkpoint, idx) => {
-              const isCompleted = checkpoint.completed || false
-              const completedCount = currentRound.checkpoints.filter(c => c.completed).length
-              const isNext = !isCompleted && completedCount === idx
+            {currentRound.checkpoints.map((checkpoint) => {
+              const isCompleted = checkpoint.completed || checkpoint.scanned || false
               
               return (
                 <div
                   key={checkpoint.id}
-                  className={`flex items-center gap-4 p-4 rounded-xl transition-colors ${
-                    isCompleted
-                      ? 'bg-zinc-900'
-                      : isNext
-                      ? 'bg-zinc-900 border-2 border-red-600'
-                      : 'bg-zinc-900'
-                  }`}
+                  className="flex items-center gap-4 p-4 rounded-xl transition-colors bg-zinc-900"
                 >
                   <div
                     className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
                       isCompleted
                         ? 'bg-green-500 text-white'
-                        : isNext
-                        ? 'border-2 border-red-600'
                         : 'border-2 border-zinc-700'
                     }`}
                   >
@@ -785,7 +775,6 @@ export default function ScanQR() {
                     </p>
                   </div>
                   
-                  {isNext && <span className="text-sm text-zinc-400">Next</span>}
                   {checkpoint.scannedAt && (
                     <span className="text-sm text-zinc-400">{formatTime(checkpoint.scannedAt)}</span>
                   )}

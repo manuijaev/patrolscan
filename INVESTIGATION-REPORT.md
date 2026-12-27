@@ -1,519 +1,174 @@
-# Investigation Report: Checkpoint Scanning & Mode Issues
-
-**Date**: December 27, 2026  
-**Status**: Analysis Complete - Ready for Fixes
-
----
-
-## Issue 1: "UNKNOWN CHECKPOINT" on Guard Scan
-
-### Root Cause Analysis
-
-#### What the QR Code Contains
-Looking at `src/pages/ScanQR.jsx` line 192:
-```javascript
-const qrData = JSON.parse(decodedText)
-if (qrData.type !== 'patrol-checkpoint' || !qrData.id) {
-  // Invalid QR
-}
-const checkpointId = qrData.id
-const checkpointName = qrData.checkpointName || qrData.name || 'Unknown'
-```
-
-**QR Code Format:**
-```json
-{
-  "type": "patrol-checkpoint",
-  "id": "123",
-  "checkpointName": "Gate A" (or "name": "Gate A")
-}
-```
-
-#### What the App Sends
-Looking at `src/pages/ScanQR.jsx` line 240:
-```javascript
-const scanPayload = {
-  checkpointId,
-  checkpointName,
-  latitude: currentLocation.latitude,
-  longitude: currentLocation.longitude,
-  accuracy: currentLocation.accuracy,
-  notes: '',
-  timestamp: new Date().toISOString()
-}
-```
-
-**Problem**: The app sends `checkpointName` from the QR code, but the backend scan record uses this field for display only - it doesn't validate or lookup by name.
-
-#### What the Server Searches For
-Looking at `patrol-backend/src/controllers/scans.controller.js` line 76-85:
-```javascript
-async function validateAndPersistScan({ guardId, payload, transaction }) {
-  const { checkpointId, ... } = payload
-
-  const checkpoint = await getCheckpointById(checkpointId)
-  if (!checkpoint) {
-    return {
-      ok: false,
-      status: 404,
-      body: {
-        designated: false,
-        message: 'Checkpoint not found'
-      }
-    }
-  }
-```
-
-**Server searches by**: `checkpointId` (numeric ID)
-
-#### Checkpoint Filtering for Guards
-Looking at `patrol-backend/src/controllers/checkpoints.controller.js` line 7-26:
-```javascript
-export const getAll = async (req, res) => {
-  try {
-    const { getBranchAdminId } = await import('../utils/access.js')
-    const branchAdminId = await getBranchAdminId(req.user)
-    
-    const allCheckpoints = await checkpointsDb.getAllCheckpoints()
-    
-    // For super-admin, return all checkpoints
-    if (req.user.role === 'super-admin') {
-      return res.json(allCheckpoints)
-    }
-    
-    // Filter by branch using adminId (Sequelize camelCase mapping for admin_id)
-    const branchCheckpoints = allCheckpoints.filter(cp => cp.adminId === branchAdminId)
-```
-
-**Branch Filtering**: Guards only see checkpoints where `checkpoint.adminId === guard's branch adminId`
-
-### Why "Unknown Checkpoint" Appears
-
-**Scenario 1**: Checkpoint ID exists but belongs to different branch
-- Guard scans QR with `id: 123`
-- Checkpoint 123 exists in DB but `adminId = 2`
-- Guard belongs to branch `adminId = 1`
-- GET `/api/checkpoints` filters it out → guard's app doesn't have it in local list
-- Scan succeeds on backend (no branch check in scan validation!)
-- **But app shows "Unknown Checkpoint" because it's not in the guard's checkpoint list**
-
-**Scenario 2**: Old QR code with deleted/invalid checkpoint ID
-- QR code has `id: 999` which no longer exists
-- Backend returns 404 "Checkpoint not found"
-- App shows "Invalid QR code" (line 196)
-
-**Scenario 3**: QR code format issue
-- Old QR codes might use `name` instead of `checkpointName`
-- Line 194: `const checkpointName = qrData.checkpointName || qrData.name || 'Unknown'`
-- This fallback to "Unknown" is working correctly
-
-### The Real Problem
-
-**Backend scan validation doesn't check branch ownership!**
-
-Looking at `validateAndPersistScan`:
-1. It checks if checkpoint exists (line 76)
-2. It checks GPS distance (line 118)
-3. It checks if guard is "designated" (line 70-72)
-4. **But it NEVER checks if checkpoint.adminId matches guard.adminId**
-
-**Result**: Guard can successfully scan ANY checkpoint from ANY branch if they have the QR code!
-
-### Proposed Fixes
-
-1. **Add branch validation to scan endpoint**
-2. **Show checkpoint name in success message** (currently shows name from QR, should fetch from DB)
-3. **Handle cross-branch scans gracefully** (error message: "This checkpoint belongs to a different branch")
+# Assignment Data Accuracy — Investigation Report
+**Branch:** `fix/assignment-data-accuracy`  
+**Date:** 27 Dec 2026, ~22:55 EAT  
+**Live URL:** https://patrolscan-production-af558a2c.up.railway.app  
+**Frontend:** https://patrolscan.vercel.app
 
 ---
 
-## Issue 2: FREE Mode Problems
+## 1. Which commit is live?
 
-### Current FREE Mode Behavior
+| Layer | Commit | Message |
+|---|---|---|
+| **Backend (Railway)** | `742df17` | "Add mode badges, actual scan counts, clickable round details modal for SCHEDULED assignments" |
+| **Frontend (Vercel)** | `742df17` | Same — both deploy from `varilguide-lang/patrolscan` master |
 
-Looking at `patrol-backend/src/utils/rounds.js` lines 15-37:
-```javascript
-export async function generateFreeRounds(assignment, checkpointIds, transaction) {
-  // FREE mode: one round covering the whole shift, grace = 0
-  const round = await PatrolRound.create({
-    adminId: assignment.adminId,
-    assignmentId: assignment.id,
-    startsAt: assignment.startsAt,
-    endsAt: assignment.endsAt,
-    graceMinutes: 0,
-    status: 'pending'
-  }, { transaction })
-  
-  // Add checkpoints to this round
-  const roundCheckpoints = checkpointIds.map(cpId => ({
-    roundId: round.id,
-    checkpointId: String(cpId),
-    scanId: null,
-    onTime: null,
-    scannedAt: null
-  }))
-  
-  await RoundCheckpoint.bulkCreate(roundCheckpoints, { transaction })
-```
-
-**Problem**: FREE mode currently creates a round with checkpoints that need to be "completed"
-- This is wrong for FREE mode!
-- FREE mode should allow unlimited scans, not track "completion"
-- The round model is wrong for FREE mode
-
-### What FREE Mode Should Do
-
-From requirements:
-1. ✗ No progress bar (but we have one)
-2. ✗ No percentage (but we calculate it)
-3. ✗ No "1/1" counts (but rounds have this)
-4. ✗ No rounds (but we create one!)
-5. ✗ No due times, grace, late/missed/partial/completed (but rounds have these statuses!)
-6. ✓ Show only "Scans today: N"
-7. ✓ Allow same checkpoint multiple times (need 30-second cooldown check)
-8. ✓ Count valid scans only
-9. ✓ "Today" = midnight to midnight, Africa/Nairobi timezone
-
-### Why FREE Shows "Late"
-
-Looking at round status in `patrol-backend/src/utils/rounds.js` lines 285-307:
-```javascript
-export async function updateRoundStatus(roundId, transaction) {
-  const round = await PatrolRound.findByPk(roundId, { transaction })
-  
-  const checkpoints = await RoundCheckpoint.findAll({
-    where: { roundId },
-    transaction
-  })
-  
-  const total = checkpoints.length
-  const scanned = checkpoints.filter(c => c.scanId !== null).length
-  const onTime = checkpoints.filter(c => c.onTime === true).length
-  const late = checkpoints.filter(c => c.onTime === false).length
-  
-  const now = new Date()
-  const windowClosed = now > new Date(round.endsAt).getTime() + (round.graceMinutes * 60000)
-  
-  let newStatus = round.status
-  
-  if (scanned === total) {
-    // All checkpoints scanned
-    newStatus = late > 0 ? 'completed_late' : 'completed'
-  } else if (windowClosed) {
-    // Window closed
-    newStatus = scanned > 0 ? 'partial' : 'missed'
-  }
-```
-
-**The Issue**:
-- FREE mode has `graceMinutes: 0`
-- As soon as `endsAt` passes, the round is marked `partial` or `missed`
-- Scans after `endsAt` get `onTime: false` → labeled "Late"
-
-**Records Affected**: Query to find them:
-```sql
-SELECT 
-  a.id as assignment_id,
-  a.guard_id,
-  a.mode,
-  pr.id as round_id,
-  pr.status,
-  rc.checkpoint_id,
-  rc.on_time,
-  rc.scanned_at
-FROM assignments a
-JOIN patrol_rounds pr ON pr.assignment_id = a.id
-JOIN round_checkpoints rc ON rc.round_id = pr.id
-WHERE a.mode = 'FREE'
-  AND (rc.on_time = false OR pr.status IN ('partial', 'missed', 'completed_late'));
-```
-
-### FREE Mode Fixes Needed
-
-1. **Don't create rounds for FREE assignments** - rounds are for SCHEDULED only
-2. **Store FREE scans differently** - just link to assignment, no round matching
-3. **Don't calculate onTime/late for FREE** - all scans are equal
-4. **Allow duplicate scans** (with 30-second cooldown)
-5. **Count scans per day** - GROUP BY DATE(scanned_at)
-6. **Status should only be**: Upcoming, Active, Ended, Cancelled (never Late/Partial/Missed)
+The last deployment **succeeded** (`status: SUCCESS`, deployed 2026-12-27T12:13 UTC). No failed deploy to worry about.
 
 ---
 
-## Issue 3: SCHEDULED Mode - Next Checkpoint Highlighting
+## 2. Where does the backend run, and do cron jobs actually run there?
 
-### Current Implementation
+**Backend:** Railway project `intelligent-inspiration`, region Amsterdam, Node.js 26, root directory `/patrol-backend`, started via `node src/server.js`. Uses a Railway-managed PostgreSQL database (`postgres.railway.internal:5432/railway`). The `.env` `DB_HOST/DB_NAME` values are local dev overrides; in production `DATABASE_URL` is used.
 
-Looking at `src/pages/GuardDashboard.jsx` lines 139-141:
-```javascript
-const isNext = !isCompleted && currentRound.checkpoints.filter(c => c.completed).length === currentRound.checkpoints.indexOf(checkpoint)
+**Cron jobs — yes, they run.** From the live Railway logs:
+
+```
+12:20:00  [Job] Checking for expired rounds... → Closed 1 expired round
+12:30:00  [Job] Checking for expired rounds... → Closed 2 expired rounds
+12:40:00  [Job] Checking for expired rounds... → Closed 1 expired round
+13:00:00  [Job] Checking for expired rounds... → Closed 1 expired round
+13:20:00  [Job] Checking for expired rounds... → Closed 1 expired round
+14:20:00  [Job] Checking for expired rounds... → Closed 1 expired round
+...
 ```
 
-**Logic**: The checkpoint is "next" if:
-- It's not completed
-- AND the number of completed checkpoints equals its index
-
-**Problem**: This assumes checkpoints are in the order they should be scanned!
-- But the checkpoint list might not be ordered
-- The assignment might not specify an order
-
-### What Should Happen
-
-From requirements:
-1. ✓ Keep progress bar "2 of 3"
-2. ✗ Highlight THE NEXT checkpoint still due (we highlight based on index, not assignment order)
-3. ✗ Show assignment's listed order (we don't have an order field!)
-4. ✓ Guards may scan in any order (this works)
-5. ✓ Show which are done (this works)
-
-### Fix Needed
-
-1. **Add `order` or `sequence` field to `assignment_checkpoints` table**
-2. **Sort checkpoints by this order when displaying**
-3. **Highlight the FIRST uncompleted checkpoint in that order**
-
-**Alternative**: If no order is specified, don't highlight any as "next" - just show which are done/pending
+The job fires every 10 minutes as configured. However, `closeExpiredRounds()` has a hard-coded 60-minute extra lag — it only marks pending rounds whose `endsAt` was more than **60 minutes ago** (not `graceMinutes + 0`). This means a 15-minute slot with 10-minute grace can stay `pending` for up to 70 extra minutes after it has actually expired. That is a cron-dependency bug the spec requires to be removed.
 
 ---
 
-## Issue 4: One Source of Truth
+## 3. John Weru's 14:22 Gate f scan — the full picture
 
-### Current Status: Multiple Calculations
+### Assignment facts (live DB, assignment id=5)
 
-**Problem**: Progress/status is calculated in multiple places:
+| Field | Value |
+|---|---|
+| Guard | John weru (guard_id=1) |
+| Checkpoint | Gate f (`cp-1798346831091-u7sqie53w`) |
+| `startsAt` | 2026-12-27 **10:31:00 UTC** (= 13:31 EAT) |
+| `endsAt` | 2026-12-27 **11:31:00 UTC** (= 14:31 EAT) |
+| mode | SCHEDULED |
+| scheduleSnapshot | startTime=07:00, endTime=18:00, freq=15 min, grace=10 min |
+| Final status | `partial` |
 
-1. **Frontend** (`src/pages/ScanQR.jsx` line 735):
-```javascript
-const mode = assignment?.mode || 'FREE'
-```
+### Round rows (live DB)
 
-2. **Backend** (`patrol-backend/src/utils/rounds.js` lines 320-346):
-```javascript
-export async function getAssignmentProgress(assignmentId) {
-  // Calculates total, completed, percentage
-}
-```
+| round_id | startsAt UTC | endsAt UTC | grace_end UTC | status (DB) | scanned |
+|---|---|---|---|---|---|
+| 247 | 10:45 | 11:00 | 11:10 | `completed` | 1/1 |
+| 248 | 11:00 | 11:15 | 11:25 | `completed_late` | 1/1 |
+| 249 | 11:15 | 11:30 | 11:40 | `missed` | **0/1** |
+| 250 | 11:30 | **11:31** | 11:41 | `missed` | 0/1 |
 
-3. **Guard Mobile** (`patrol-backend/src/controllers/guards-patrol.controller.js` lines 125-141):
-```javascript
-// Calculate overall progress (all rounds)
-let totalCheckpoints = 0
-let completedCheckpoints = 0
+Round 250's `endsAt` is 11:31, not 11:45. It was **clipped** to the assignment end. The actual 14:30–14:45 EAT slot got cut to a 1-minute window (14:30–14:31 EAT). The supervisor was **not warned** about this misalignment, as required by the spec.
 
-for (const round of allRounds) {
-  const rcs = await RoundCheckpoint.findAll({
-    where: { roundId: round.id }
-  })
-  totalCheckpoints += rcs.length
-  completedCheckpoints += rcs.filter(rc => rc.scanId !== null).length
-}
-```
+### Scan rows (live API)
 
-### Duplicate/Unused Screens
+| scan_id | scannedAt UTC | scannedAt EAT | result | flag | roundCheckpoint link |
+|---|---|---|---|---|---|
+| `scan-1798368611313` | 10:50:10 | **13:50** | passed | null | → round 247 ✓ |
+| `scan-1798369380155` | 11:02:59 | **14:02** | passed | null | → round 248 ✓ |
+| `scan-1798370557386` | **11:22:36** | **14:22** | passed | null | → round **248** ✗ (should be 249) |
 
-Need to inventory:
-- Dashboard components
-- Upcoming Patrols page
-- Assignments page
-- Command Center
-- Guard mobile screens
+### Why the 14:22 scan was not linked to the 14:15 slot (round 249)
 
-### Fix Needed
+`findCandidateRounds()` in `scan-matcher.js` searches all rounds where `scanTime >= roundStart && scanTime < graceEnd` and the checkpoint row exists. At 11:22:36 UTC, two rounds qualify:
 
-1. **Create single backend function**: `getAssignmentStatus(assignmentId)`
-   - Returns: mode, status, counts, progress, compliance
-   - Mode-aware: different output for FREE vs SCHEDULED
-2. **Use this function everywhere**: Dashboard, Reports, PDF, Mobile
-3. **Cache results** for performance
-4. **Mode is immutable**: Assignment's mode field never changes after creation
+- Round 248: window 11:00–11:25 (grace) ← scan time 11:22 is **inside** this grace window
+- Round 249: window 11:15–11:40 (grace) ← scan time 11:22 is also **inside** this window
+
+The candidates are then sorted by **earliest `endsAt`**. Round 248 ends at 11:15, round 249 ends at 11:30, so **round 248 wins**.
+
+Previously there was an "already filled" guard (`if (roundCheckpoint.scanId !== null) continue`) that would have skipped round 248 and sent the scan to round 249. That guard was deliberately removed in a prior commit ("SCAN-LOGIC-FIXES.md — allow duplicate scans in FREE mode"). The intent was correct for FREE mode (a guard can scan the same checkpoint multiple times), but the removal was applied globally — it also broke SCHEDULED mode, where each slot should only receive one scan per checkpoint, and a scan that falls in a slot's grace window should not displace an already-filled slot.
+
+**Result:** The 14:22 scan overwrote round 248's existing scan record. Round 249 remained at 0/1 → `missed`. The assignment shows `partial` (2 of 4 done) instead of the correct **3 done, 1 missed**.
 
 ---
 
-## Proposed Database Migration
+## 4. Are timestamp columns timezone-aware?
 
-### For FREE Mode Fix
-
-```sql
--- Add flag to distinguish how scans are matched
-ALTER TABLE scans ADD COLUMN matched_to_round BOOLEAN DEFAULT true;
-
--- For FREE mode scans, we'll set matched_to_round = false
--- and directly link to assignment instead of round
-ALTER TABLE scans ADD COLUMN assignment_id INTEGER REFERENCES assignments(id);
-
--- Add index for FREE mode scan queries
-CREATE INDEX idx_scans_assignment_date ON scans(assignment_id, DATE(scanned_at AT TIME ZONE 'Africa/Nairobi'));
-```
-
-### For Checkpoint Ordering
-
-```sql
--- Add order field to assignment_checkpoints
-ALTER TABLE assignment_checkpoints ADD COLUMN display_order INTEGER;
-
--- Update existing records with arbitrary order
-UPDATE assignment_checkpoints ac
-SET display_order = subq.rn
-FROM (
-  SELECT id, ROW_NUMBER() OVER (PARTITION BY assignment_id ORDER BY checkpoint_id) as rn
-  FROM assignment_checkpoints
-) subq
-WHERE ac.id = subq.id;
-```
+Yes. All timestamp columns in `assignments`, `patrol_rounds`, `round_checkpoints`, and `scans` are `timestamp with time zone` (Postgres `timestamptz`), confirmed by `information_schema` query. The DB server `TimeZone = Africa/Nairobi`, but because `timestamptz` stores UTC internally and Sequelize uses no `dialectOptions.timezone`, all Sequelize reads/writes are unambiguous UTC. The app-level Nairobi conversion (hard-coded `+3h` offset or `date-fns-tz`) is consistent. No timezone correctness issues.
 
 ---
 
-## Test Plan
+## 5. Data flow bugs to fix
 
-### Test 1: Checkpoint Recognition
-**Setup**:
-- Create checkpoint "Gate A" in Branch 1
-- Create guard "John" in Branch 1
-- Print QR code for Gate A
+### Bug 1 — Scan matcher: wrong slot priority in SCHEDULED mode (the 14:22 root cause)
 
-**Test Cases**:
-1. ✓ John scans Gate A → Should show "Checked in at Gate A"
-2. ✓ Create guard "Mary" in Branch 2 → Mary scans Gate A QR → Should show error "This checkpoint belongs to a different branch"
-3. ✓ Delete Gate A → John scans QR → Should show "Checkpoint not found"
+The matcher must prefer the slot that **starts** closest to the scan time, not the slot that **ends** earliest. For SCHEDULED mode: skip already-filled slots so the scan goes to the next unfilled slot it falls in, not to whichever filled slot also technically overlaps.
 
-### Test 2: FREE Mode - Multiple Scans
-**Setup**:
-- Create FREE assignment for John
-- Assign checkpoints: Gate A, Lobby, Roof
-- Shift: 8am - 4pm
+### Bug 2 — Missed slots depend on cron
 
-**Test Cases**:
-1. ✓ John scans Gate A at 9am → Count: 1
-2. ✓ John scans Gate A at 9:01am (60 seconds later) → Count: 2 (not duplicate)
-3. ✓ John scans Gate A at 10am → Count: 3
-4. ✗ Nowhere should show "Late" label
-5. ✗ No progress bar "1/3" should show
-6. ✓ Should show "Scans today: 3"
+`closeExpiredRounds()` uses a hard-coded 60-minute lag instead of each round's actual `graceMinutes`. Missed status must be computable on every read without waiting for cron.
 
-**Query to verify**:
-```sql
-SELECT 
-  s.id,
-  s.scanned_at,
-  s.flag,
-  pr.status as round_status,
-  rc.on_time
-FROM scans s
-LEFT JOIN round_checkpoints rc ON rc.scan_id = s.id
-LEFT JOIN patrol_rounds pr ON pr.id = rc.round_id
-WHERE s.guard_id = {johnId}
-  AND DATE(s.scanned_at AT TIME ZONE 'Africa/Nairobi') = CURRENT_DATE
-ORDER BY s.scanned_at;
-```
+### Bug 3 — Slot clipping not warned
 
-**Expected**: All scans have `flag = NULL`, no round association
+`createRoundsFromSlots` clips the last round's `endsAt` to the assignment end without warning. The spec says: warn the supervisor when shift start/end doesn't align with slots.
 
-### Test 3: SCHEDULED Mode - Progress & Late
-**Setup**:
-- Create SCHEDULED assignment for Mary
-- Assign checkpoints: Gate A, Lobby, Roof (in this order)
-- Slots: 10am-11am, 11am-12pm, 12pm-1pm
-- Grace: 10 minutes
+### Bug 4 — GET requests mutate status
 
-**Test Cases**:
-1. ✓ At 10:00am → UI shows "Next: Gate A" (highlighted)
-2. ✓ Mary scans Gate A at 10:30am → Progress "1/3", Next: Lobby
-3. ✓ Mary scans Lobby at 10:50am → Progress "2/3", Next: Roof
-4. ✓ Mary scans Roof at 11:05am (after 11am slot starts) → Marked "late" for 10am slot
-5. ✓ Round 1 (10am-11am) → Status: "completed_late"
-6. ✓ Round 2 (11am-12pm) → Status: "pending", shows all 3 checkpoints again
+`getAssignments` and `getMyPatrol` write `upcoming→in_progress` and `in_progress→ended` transitions directly on GET. Status should be computed from facts at read time and stored only once (transitions are fine) — but these lazy-write GET patterns can cause race conditions and double-write.
 
-### Test 4: Mode Persistence
-**Setup**:
-- Create SCHEDULED assignment #1 for John
-- Assignment mode: SCHEDULED
-- Create some scans
+### Bug 5 — `currentRound` field is active slot index, not completed count
 
-**Test Cases**:
-1. ✓ Change system settings to FREE mode
-2. ✓ View Assignment #1 → Should still show SCHEDULED behavior (progress bar, rounds)
-3. ✓ View Assignment #1 history → Should calculate compliance as SCHEDULED
-4. ✓ Create new Assignment #2 → Should use FREE mode (current setting)
+`getAssignmentDisplayFields()` returns `currentRound = currentRoundIndex + 1` (the active slot number). `AssignmentRow.jsx` reads this as completed rounds and shows the wrong "Round X/Y".
+
+### Bug 6 — Frontend recalculates progress
+
+`AssignmentRow.jsx`, `AssignmentCard.jsx`, `GuardDashboard.jsx`, `ScanQR.jsx`, and `ScheduledAssignmentCard.jsx` all compute slot numbers, completion status, and progress from raw data. Per the spec all of this must come from the server.
+
+### Bug 7 — FREE mode shows rounds/progress bar
+
+`AssignmentCard.jsx` renders rounds timeline and progress bar for FREE mode. FREE mode must only show `scansToday: N`.
+
+### Bug 8 — `getAssignments` endpoint uses `progress.total` as slot count
+
+The returned `progress.total` counts checkpoint-slots (checkpoints × rounds), not done slots. The spec requires `doneSlots`, `missedSlots`, `totalSlots`, `currentSlotNumber`, `currentSlot`, `nextSlot` for SCHEDULED; `scansToday` only for FREE.
 
 ---
 
-## Manual Checklist for Each Screen
+## 6. Existing passed scans that fit a slot but aren't linked
 
-### Guard Mobile (ScanQR page)
+From the live scan data, every passed scan **does** have a `flag: null` (linked) or `flag: duplicate`. The displaced scan (`scan-1798370557386`, 14:22 EAT) shows `flag: null` — it *was* linked, but to the **wrong** slot (round 248 instead of 249). There are no orphaned unlinked scans in the current data set.
 
-**FREE Mode**:
-- [ ] No progress bar visible
-- [ ] No "1/3" or "2 of 3" text
-- [ ] No percentage shown
-- [ ] Shows "Scans today: X"
-- [ ] Recent scans list with times
-- [ ] No "Late" labels
-- [ ] No "Next" checkpoint highlighted
-- [ ] Can scan same checkpoint multiple times
+**Proposed corrections (pending your approval before any data change):**
 
-**SCHEDULED Mode**:
-- [ ] Progress bar shows current round (e.g., "2/3")
-- [ ] Percentage is for current round only
-- [ ] Next checkpoint is highlighted
-- [ ] Shows due time for next checkpoint
-- [ ] Shows "Late" if scan after grace period
-- [ ] Shows when next round starts
+| scan_id | Current round_checkpoint link | Proposed link |
+|---|---|---|
+| `scan-1798370557386` (14:22 EAT) | round_checkpoints(roundId=248) | Move to round_checkpoints(roundId=249); restore round 248 scan_id to `scan-1798369380155` |
 
-### Dashboard (Assignments List)
+After that correction:
+- Round 247: completed (scan 10:50)
+- Round 248: completed_late (scan 11:02) ← restored
+- Round 249: completed_late (scan 11:22) ← corrected
+- Round 250: missed (1-min clipped slot, no scan)
+- Assignment status: `partial` → should become `partial` still (1 missed), but counts: **3 done, 1 missed**
 
-**FREE Mode Assignments**:
-- [ ] Status: Upcoming / Active / Ended / Cancelled (never Late/Partial)
-- [ ] Shows "X scans today"
-- [ ] No completion percentage
-- [ ] No compliance score
+The assignment `progress.completed` would change from 2 to 3.
 
-**SCHEDULED Mode Assignments**:
-- [ ] Status: Upcoming / On Track / Late / Partial / Completed / Missed / Cancelled
-- [ ] Shows completion percentage
-- [ ] Shows compliance (on-time vs late)
-- [ ] Shows rounds completed
-
-### Reports Page
-
-**FREE Mode Section**:
-- [ ] Shows total scan count per assignment
-- [ ] Shows scans per day chart
-- [ ] Shows scans per checkpoint
-- [ ] NO compliance metrics
-
-**SCHEDULED Mode Section**:
-- [ ] Shows completion rates
-- [ ] Shows on-time vs late percentages
-- [ ] Shows rounds completed
-- [ ] Shows checkpoint coverage
-
-### PDF Export
-
-**FREE Mode**:
-- [ ] Assignment header shows "Mode: FREE"
-- [ ] Lists all scans with timestamps
-- [ ] No "Late" labels
-- [ ] Summary shows total scans
-
-**SCHEDULED Mode**:
-- [ ] Assignment header shows "Mode: SCHEDULED"
-- [ ] Groups by rounds
-- [ ] Shows on-time vs late
-- [ ] Summary shows completion %
+> ⚠️ **Awaiting your approval before applying this data correction.**
 
 ---
 
-## Next Steps
+## 7. Summary of what will be built on this branch
 
-1. **Confirm Analysis**: Review this investigation report
-2. **Prioritize Fixes**: Which issue to tackle first?
-3. **Database Backup**: Before making schema changes
-4. **Test Database**: Set up test environment with sample data
+All changes go to `fix/assignment-data-accuracy`. Nothing is deployed until you approve.
 
-**Estimated Time**:
-- Issue 1 (Unknown Checkpoint): 2-3 hours
-- Issue 2 (FREE Mode Redesign): 1-2 days (backend + frontend)
-- Issue 3 (Next Highlighting): 3-4 hours
-- Issue 4 (Single Source of Truth): 1 day
+**Backend changes:**
+- `scan-matcher.js` — SCHEDULED mode: skip already-filled slots; prefer the slot that **starts** closest to (and before) the scan time
+- `rounds.js` — `computeSlotStatus(round, now)` pure function that returns the correct status from facts + current time, no cron required; `closeExpiredRounds` uses per-round `graceMinutes` not 60-min blanket
+- `assignments.controller.js` — `getAssignments` returns `totalSlots`, `doneSlots`, `missedSlots`, `currentSlotNumber`, `currentSlot`, `nextSlot` for SCHEDULED; `scansToday` only for FREE; removes `currentRound` active-index field; `mode` from `assignment.mode` not settings
+- `slot-to-round.js` / `createRoundsFromSlots` — emit `slotAlignment` warnings when shift start/end don't land on a slot boundary
+- `createAssignment` — include `slotAlignmentWarnings` in the response
+- Scan on submit returns `countedForSlot` (which slot it went to) or `notCounted` (why)
 
-**Total**: 3-4 days for complete fix
+**Frontend changes:**
+- `AssignmentRow.jsx` — read `doneSlots/totalSlots/missedSlots` from server; remove internal calculation
+- `AssignmentCard.jsx` — same; hide rounds bar for FREE mode
+- `ScheduledAssignmentCard.jsx` / `FreeAssignmentCard.jsx` — guard home reads `slotNumber` from server
+- `GuardDashboard.jsx` / `ScanQR.jsx` — remove `percentage` calculation for FREE; show `scansToday`
+- Patrol Logs — add `slotLinkedTo` and `flag` columns
+- Slot popup — show each slot's computed status from server
 
+**Tests (real API, local DB):**
+Reproduce the John Weru shift scenario and all edge cases listed in the spec.

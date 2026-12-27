@@ -5,26 +5,27 @@ import Assignment from '../db/models/Assignment.js'
 import { Op } from 'sequelize'
 
 /**
- * Find which round(s) a scan could count for
- * Returns candidates sorted by priority
- * 
- * Priority:
- * 1. Guard's own assigned round
- * 2. Open round (any guard can scan)
- * 3. Earliest ends_at
+ * Find which round a scan should count for.
+ *
+ * SCHEDULED mode rules:
+ *   - Only unfilled slots are candidates (each slot accepts exactly one scan per checkpoint).
+ *   - Among unfilled slots whose window (startsAt … endsAt + graceMinutes) covers the scan,
+ *     prefer the slot that **started most recently before the scan time** (i.e. highest startsAt
+ *     that is still <= scanTime). This correctly sends a 14:22 scan to the 14:15 slot rather
+ *     than re-filling the already-completed 14:00 slot.
+ *   - Own assignment rounds beat open rounds at equal startsAt.
+ *
+ * FREE mode rules:
+ *   - The same checkpoint can be scanned multiple times; already-filled slots remain candidates
+ *     so the latest scan always overwrites the round_checkpoint record.
+ *   - Use earliest endsAt as tiebreaker (original behaviour).
+ *
+ * Returns sorted candidate list; first element is the best match.
  */
 export async function findCandidateRounds(guardId, checkpointId, scannedAt, adminId) {
   const scanTime = new Date(scannedAt)
-  
-  // Find all rounds that:
-  // 1. Match the checkpoint
-  // 2. Are not cancelled
-  // 3. Time window includes the scan (with grace period)
-  // 4. The checkpoint is not yet filled in this round
-  
-  const candidates = []
-  
-  // Get all potential rounds (assigned to this guard OR open rounds)
+
+  // Pull assignments that were active at scan time
   const assignments = await Assignment.findAll({
     where: {
       adminId,
@@ -34,18 +35,24 @@ export async function findCandidateRounds(guardId, checkpointId, scannedAt, admi
       endsAt: { [Op.gte]: scanTime }
     }
   })
-  
+
   const assignmentIds = assignments.map(a => a.id)
-  
-  // Get rounds for these assignments
-  const assignedRounds = await PatrolRound.findAll({
-    where: {
-      assignmentId: { [Op.in]: assignmentIds },
-      status: { [Op.ne]: 'cancelled' }
-    }
-  })
-  
-  // Also get open rounds for this admin
+
+  // Determine mode: if any active assignment is SCHEDULED, use SCHEDULED rules.
+  // (Assignments for one guard within a time window should all share a mode in practice.)
+  const hasScheduled = assignments.some(a => a.mode === 'SCHEDULED')
+
+  // Assigned rounds
+  const assignedRounds = assignmentIds.length
+    ? await PatrolRound.findAll({
+        where: {
+          assignmentId: { [Op.in]: assignmentIds },
+          status: { [Op.ne]: 'cancelled' }
+        }
+      })
+    : []
+
+  // Open rounds (unassigned, any guard can count)
   const openRounds = await PatrolRound.findAll({
     where: {
       adminId,
@@ -53,68 +60,71 @@ export async function findCandidateRounds(guardId, checkpointId, scannedAt, admi
       status: { [Op.ne]: 'cancelled' }
     }
   })
-  
+
   const allRounds = [...assignedRounds, ...openRounds]
-  
+  const candidates = []
+
   for (const round of allRounds) {
     const roundStart = new Date(round.startsAt)
     const roundEnd = new Date(round.endsAt)
     const graceEnd = new Date(roundEnd.getTime() + round.graceMinutes * 60000)
-    
-    // Check if scan time is within window (including grace)
-    if (scanTime < roundStart || scanTime >= graceEnd) {
-      continue
-    }
-    
-    // Check if this round includes this checkpoint
+
+    // Scan must fall inside [roundStart, graceEnd)
+    if (scanTime < roundStart || scanTime >= graceEnd) continue
+
     const roundCheckpoint = await RoundCheckpoint.findOne({
       where: {
         roundId: round.id,
         checkpointId: String(checkpointId)
       }
     })
-    
-    if (!roundCheckpoint) {
-      continue
-    }
-    
-    // In FREE mode, guards can scan the same checkpoint multiple times
-    // Skip the "already filled" check - allow duplicate scans
-    
-    // This is a valid candidate
+
+    if (!roundCheckpoint) continue
+
     const isOwnRound = round.assignmentId !== null
     const isOnTime = scanTime < roundEnd
-    
+    const alreadyFilled = roundCheckpoint.scanId !== null
+
+    // SCHEDULED mode: skip slots that are already filled.
+    // The scan belongs to the first unfilled slot it falls in.
+    if (hasScheduled && isOwnRound && alreadyFilled) continue
+
     candidates.push({
       round,
       roundCheckpoint,
       isOwnRound,
       isOnTime,
+      alreadyFilled,
+      startsAt: roundStart,
       endsAt: roundEnd
     })
   }
-  
-  // Sort by priority:
-  // 1. Own rounds before open rounds
-  // 2. Then by earliest endsAt
-  candidates.sort((a, b) => {
-    if (a.isOwnRound !== b.isOwnRound) {
-      return a.isOwnRound ? -1 : 1
-    }
-    return a.endsAt.getTime() - b.endsAt.getTime()
-  })
-  
+
+  if (hasScheduled) {
+    // For SCHEDULED: prefer latest slot start (most recent slot that opened before scan).
+    // Own rounds before open rounds; among equal, latest startsAt wins.
+    candidates.sort((a, b) => {
+      if (a.isOwnRound !== b.isOwnRound) return a.isOwnRound ? -1 : 1
+      return b.startsAt.getTime() - a.startsAt.getTime()
+    })
+  } else {
+    // FREE: allow already-filled slots; prefer earliest endsAt (original behaviour).
+    candidates.sort((a, b) => {
+      if (a.isOwnRound !== b.isOwnRound) return a.isOwnRound ? -1 : 1
+      return a.endsAt.getTime() - b.endsAt.getTime()
+    })
+  }
+
   return candidates
 }
 
 /**
- * Determine why a scan doesn't match any round
- * Returns a flag string
+ * Determine why a scan doesn't match any round.
+ * Returns a flag string: 'duplicate' | 'off_route' | 'outside_window' | 'not_your_assignment'
  */
 export async function determineScanFlag(guardId, checkpointId, scannedAt, adminId) {
   const scanTime = new Date(scannedAt)
-  
-  // Check if checkpoint exists and belongs to guard
+
   const assignments = await Assignment.findAll({
     where: {
       adminId,
@@ -122,8 +132,8 @@ export async function determineScanFlag(guardId, checkpointId, scannedAt, adminI
       status: { [Op.notIn]: ['cancelled'] }
     }
   })
-  
-  // Check if this is a duplicate scan (same checkpoint, same guard, recent)
+
+  // Recent duplicate check (within 5 minutes, same guard + checkpoint)
   const { Scan } = await import('../db/models/index.js')
   const recentScan = await Scan.findOne({
     where: {
@@ -131,29 +141,29 @@ export async function determineScanFlag(guardId, checkpointId, scannedAt, adminI
       checkpointId,
       scannedAt: {
         [Op.between]: [
-          new Date(scanTime.getTime() - 5 * 60000), // 5 min before
-          new Date(scanTime.getTime() + 5 * 60000)  // 5 min after
+          new Date(scanTime.getTime() - 5 * 60000),
+          new Date(scanTime.getTime() + 5 * 60000)
         ]
       }
     },
     order: [['scannedAt', 'DESC']]
   })
-  
-  if (recentScan && recentScan.id !== `scan-${Date.now()}`) {
-    return 'duplicate'
-  }
-  
-  // Check if checkpoint is in any of the guard's assignments
+
+  if (recentScan) return 'duplicate'
+
+  // Check if checkpoint belongs to any of the guard's assignments
   const { AssignmentCheckpoint } = await import('../db/models/index.js')
-  const isAssigned = await AssignmentCheckpoint.findOne({
-    where: {
-      assignmentId: { [Op.in]: assignments.map(a => a.id) },
-      checkpointId: String(checkpointId)
-    }
-  })
-  
+  const isAssigned = assignments.length
+    ? await AssignmentCheckpoint.findOne({
+        where: {
+          assignmentId: { [Op.in]: assignments.map(a => a.id) },
+          checkpointId: String(checkpointId)
+        }
+      })
+    : null
+
   if (!isAssigned) {
-    // Check if it's in an open round
+    // Check open rounds
     const openRounds = await PatrolRound.findAll({
       where: {
         adminId,
@@ -161,88 +171,34 @@ export async function determineScanFlag(guardId, checkpointId, scannedAt, adminI
         status: { [Op.ne]: 'cancelled' }
       }
     })
-    
-    let inOpenRound = false
+
     for (const round of openRounds) {
       const rc = await RoundCheckpoint.findOne({
-        where: {
-          roundId: round.id,
-          checkpointId: String(checkpointId)
-        }
+        where: { roundId: round.id, checkpointId: String(checkpointId) }
       })
-      if (rc) {
-        inOpenRound = true
-        break
-      }
+      if (rc) return 'outside_window' // Checkpoint exists in open round but time didn't match
     }
-    
-    if (!inOpenRound) {
-      return 'off_route'
-    }
+
+    return 'off_route'
   }
-  
-  // Check if scan is within any time window
-  const allRounds = await PatrolRound.findAll({
-    where: {
-      [Op.or]: [
-        { assignmentId: { [Op.in]: assignments.map(a => a.id) } },
-        { adminId, assignmentId: null }
-      ],
-      status: { [Op.ne]: 'cancelled' }
-    }
-  })
-  
-  let hasMatchingCheckpoint = false
-  for (const round of allRounds) {
-    const rc = await RoundCheckpoint.findOne({
-      where: {
-        roundId: round.id,
-        checkpointId: String(checkpointId)
-      }
-    })
-    
-    if (rc) {
-      hasMatchingCheckpoint = true
-      
-      const roundStart = new Date(round.startsAt)
-      const roundEnd = new Date(round.endsAt)
-      const graceEnd = new Date(roundEnd.getTime() + round.graceMinutes * 60000)
-      
-      if (scanTime >= roundStart && scanTime < graceEnd) {
-        // Within window but checkpoint already filled
-        if (rc.scanId !== null) {
-          return 'duplicate'
-        }
-      }
-    }
-  }
-  
-  if (hasMatchingCheckpoint) {
-    return 'outside_window'
-  }
-  
-  return 'not_your_assignment'
+
+  // Checkpoint is assigned but no time window matched
+  return 'outside_window'
 }
 
 /**
- * Process a scan and match it to a round
- * Returns { matched: boolean, round?, flag?, onTime? }
+ * Process a scan and match it to a round.
+ * Returns { matched, round?, roundCheckpoint?, onTime?, flag? }
  */
 export async function matchScanToRound(guardId, checkpointId, scannedAt, adminId, transaction) {
   const candidates = await findCandidateRounds(guardId, checkpointId, scannedAt, adminId)
-  
+
   if (candidates.length === 0) {
-    // No matching rounds
     const flag = await determineScanFlag(guardId, checkpointId, scannedAt, adminId)
-    return {
-      matched: false,
-      flag
-    }
+    return { matched: false, flag }
   }
-  
-  // Pick the best candidate (first one after sorting)
+
   const best = candidates[0]
-  
   return {
     matched: true,
     round: best.round,

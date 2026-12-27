@@ -227,6 +227,16 @@ async function validateAndPersistScan({ guardId, payload, transaction }) {
         assignmentId: roundInfo.assignmentId,
         countedAs: roundInfo.onTime ? 'on_time' : 'late'
       } : null,
+      // countedForSlot tells the guard/logs which slot this scan filled
+      countedForSlot: roundInfo ? {
+        roundId:      roundInfo.roundId,
+        assignmentId: roundInfo.assignmentId,
+        onTime:       roundInfo.onTime
+      } : null,
+      // notCounted explains why the scan didn't link to any slot
+      notCounted: roundInfo ? null : {
+        reason: scanFlag || 'outside_window'
+      },
       flag: scanFlag
     }
   }

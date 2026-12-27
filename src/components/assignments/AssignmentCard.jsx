@@ -110,22 +110,6 @@ export default function AssignmentCard({
       .slice(0, 2)
   }
 
-  function getRoundStatus(round) {
-    const now = new Date()
-    const startTime = new Date(round.startsAt)
-    const endTime = new Date(round.endsAt)
-    const graceEnd = new Date(endTime.getTime() + (round.graceMinutes || 10) * 60000)
-
-    if (round.status === 'completed') return 'completed'
-    if (round.status === 'completed_late') return 'late'
-    if (round.status === 'missed') return 'missed'
-    if (round.status === 'cancelled') return 'cancelled'
-    if (now < startTime) return 'upcoming'
-    if (now >= startTime && now <= graceEnd) return 'current'
-    if (now > graceEnd) return 'missed'
-    return 'pending'
-  }
-
   async function handleCancelSubmit() {
     await onCancel(assignment.id, cancelReason)
     setShowCancelDialog(false)
@@ -259,92 +243,72 @@ export default function AssignmentCard({
 
         {/* Body Section */}
         <div className="p-4 space-y-4">
-          {/* Progress Bar */}
+          {/* Progress summary — server-computed, no local calculation */}
           <div>
-            <div className="flex items-center justify-between text-sm mb-2">
-              <span className="font-medium text-[color:var(--text)]">
-                {mode === 'FREE' ? 'Checkpoints Visited' : 'Progress'}
-              </span>
-              <span className={`font-bold ${getStatusTextColor()}`}>
-                {progress.completed}/{progress.total}
-              </span>
-            </div>
-            <div className="w-full bg-[color:var(--surface)] rounded-full h-3 overflow-hidden">
-              <div
-                className={`h-3 rounded-full transition-all duration-500 ${getStatusColor()}`}
-                style={{ width: `${Math.min(progress.percentage, 100)}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-xs text-[color:var(--text-secondary)] mt-1">
-              <span>{progress.percentage}% {mode === 'FREE' ? 'visited' : 'complete'}</span>
-              {progress.total - progress.completed > 0 ? (
-                <span>
-                  {progress.total - progress.completed} not yet visited
+            {mode === 'FREE' ? (
+              <p className="text-sm text-[color:var(--text)]">
+                Scans today:{' '}
+                <span className="font-bold text-[color:var(--text)]">
+                  {assignment.scansToday ?? 0}
                 </span>
-              ) : mode === 'FREE' ? (
-                <span className="text-[color:var(--success)]">
-                  All visited • Can continue scanning
-                </span>
-              ) : (
-                <span className="text-[color:var(--success)]">
-                  Completed
-                </span>
-              )}
-            </div>
+              </p>
+            ) : (
+              <p className="text-sm text-[color:var(--text)]">
+                <span className="font-bold">{assignment.doneSlots ?? 0}</span>
+                {' of '}
+                <span className="font-bold">{assignment.totalSlots ?? assignment.totalRounds ?? 0}</span>
+                {' done'}
+                {(assignment.missedSlots ?? 0) > 0 && (
+                  <span className="text-[color:var(--danger)]">
+                    {', '}{assignment.missedSlots} missed
+                  </span>
+                )}
+              </p>
+            )}
           </div>
 
-          {/* Round Visualization for SCHEDULED mode */}
+          {/* Slot timeline — SCHEDULED only, status from server */}
           {mode === 'SCHEDULED' && rounds.length > 0 && (
             <div className="pb-3 border-b border-[color:var(--border)]">
               <div className="flex items-center justify-between text-xs text-[color:var(--text-secondary)] mb-2">
-                <span className="font-medium">Rounds Timeline</span>
+                <span className="font-medium">Slots Timeline</span>
                 <span>{rounds.length} slots</span>
               </div>
               <div className="flex gap-1 flex-wrap">
                 {rounds.slice(0, 24).map((round, idx) => {
-                  const status = getRoundStatus(round)
-                  
-                  let bgColor = 'bg-[color:var(--surface)]'
+                  const s = round.status   // server-computed, no local derivation
+                  let bgColor   = 'bg-[color:var(--surface)]'
                   let textColor = 'text-[color:var(--text-muted)]'
-                  let icon = null
-                  let title = `Round ${idx + 1}`
+                  let icon      = null
+                  let title     = `Slot ${round.slotNumber ?? idx + 1}`
 
-                  if (status === 'completed') {
-                    bgColor = 'bg-green-500'
-                    textColor = 'text-white'
-                    icon = <IconCheck size={12} />
-                    title = `Round ${idx + 1}: Completed`
-                  } else if (status === 'late') {
-                    bgColor = 'bg-orange-500'
-                    textColor = 'text-white'
-                    icon = <IconAlertCircle size={12} />
-                    title = `Round ${idx + 1}: Completed Late`
-                  } else if (status === 'missed') {
-                    bgColor = 'bg-red-500'
-                    textColor = 'text-white'
-                    icon = <IconX size={12} />
-                    title = `Round ${idx + 1}: Missed`
-                  } else if (status === 'current') {
-                    bgColor = 'bg-blue-500 animate-pulse'
-                    textColor = 'text-white'
-                    icon = <IconClock size={12} />
-                    title = `Round ${idx + 1}: In Progress`
-                  } else if (status === 'cancelled') {
-                    bgColor = 'bg-gray-400'
-                    textColor = 'text-white'
-                    icon = <IconX size={12} />
-                    title = `Round ${idx + 1}: Cancelled`
-                  } else {
-                    title = `Round ${idx + 1}: Upcoming`
+                  if (s === 'completed') {
+                    bgColor = 'bg-green-500'; textColor = 'text-white'
+                    icon = <IconCheck size={12} />; title += ': Done'
+                  } else if (s === 'completed_late') {
+                    bgColor = 'bg-orange-500'; textColor = 'text-white'
+                    icon = <IconAlertCircle size={12} />; title += ': Done (late)'
+                  } else if (s === 'missed') {
+                    bgColor = 'bg-red-500'; textColor = 'text-white'
+                    icon = <IconX size={12} />; title += ': Missed'
+                  } else if (s === 'partial') {
+                    bgColor = 'bg-yellow-500'; textColor = 'text-white'
+                    icon = <IconAlertCircle size={12} />; title += ': Partial'
+                  } else if (s === 'pending') {
+                    bgColor = 'bg-blue-500 animate-pulse'; textColor = 'text-white'
+                    icon = <IconClock size={12} />; title += ': Open'
+                  } else if (s === 'cancelled') {
+                    bgColor = 'bg-gray-400'; textColor = 'text-white'
+                    icon = <IconX size={12} />; title += ': Cancelled'
                   }
-                  
+
                   return (
                     <div
                       key={round.id}
                       className={`flex-shrink-0 w-8 h-8 rounded flex items-center justify-center text-xs font-medium transition-all ${bgColor} ${textColor}`}
                       title={title}
                     >
-                      {icon || (idx + 1)}
+                      {icon || (round.slotNumber ?? idx + 1)}
                     </div>
                   )
                 })}

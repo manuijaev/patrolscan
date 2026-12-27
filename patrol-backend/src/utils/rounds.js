@@ -60,8 +60,10 @@ export async function generateScheduledRounds(assignment, checkpointIds, schedul
   
   // Generate rounds for each slot within the assignment period
   const { createRoundsFromSlots } = await import('./slot-to-round.js')
-  const actualRounds = createRoundsFromSlots(slots, assignmentStart, assignmentEnd, scheduleConfig.graceMinutes || 10)
-  
+  const { rounds: actualRounds, warnings } = createRoundsFromSlots(
+    slots, assignmentStart, assignmentEnd, scheduleConfig.graceMinutes || 10
+  )
+
   // Create database entries for each round
   for (const roundData of actualRounds) {
     const round = await PatrolRound.create({
@@ -72,8 +74,7 @@ export async function generateScheduledRounds(assignment, checkpointIds, schedul
       graceMinutes: roundData.graceMinutes,
       status: 'pending'
     }, { transaction })
-    
-    // Add checkpoints to this round
+
     const roundCheckpoints = checkpointIds.map(cpId => ({
       roundId: round.id,
       checkpointId: String(cpId),
@@ -81,13 +82,13 @@ export async function generateScheduledRounds(assignment, checkpointIds, schedul
       onTime: null,
       scannedAt: null
     }))
-    
+
     await RoundCheckpoint.bulkCreate(roundCheckpoints, { transaction })
-    
     rounds.push(round)
   }
-  
-  return rounds
+
+  // Return both rounds array and alignment warnings so callers can surface them
+  return { rounds, warnings }
 }
 
 /**
@@ -113,7 +114,7 @@ export async function generateOpenRounds(adminId, scheduleConfig, startDate, end
   
   // Convert slots to actual date/time rounds
   const { createRoundsFromSlots } = await import('./slot-to-round.js')
-  const actualRounds = createRoundsFromSlots(slots, startDate, endDate, scheduleConfig.graceMinutes || 10)
+  const { rounds: actualRounds } = createRoundsFromSlots(slots, startDate, endDate, scheduleConfig.graceMinutes || 10)
   
   const now = new Date()
   const openRounds = []
@@ -330,71 +331,90 @@ async function getAssignedCheckpointsForSlot(adminId, slotStart, slotEnd, transa
 }
 
 /**
- * Update round status based on checkpoint completion
+ * Compute the correct status for a round from its facts and the current time.
+ * Pure function — no DB writes.
+ *
+ * Statuses:
+ *   pending          — window still open, not all checkpoints scanned
+ *   completed        — all scanned, all on time
+ *   completed_late   — all scanned, at least one was in grace window
+ *   partial          — window closed, some (not all) scanned
+ *   missed           — window closed, nothing scanned
+ *
+ * Does NOT depend on cron — a GET request will always see the right status.
+ */
+export function computeSlotStatus(round, checkpoints, now = new Date()) {
+  const total = checkpoints.length
+  if (total === 0) return 'pending'
+
+  const scanned = checkpoints.filter(c => c.scanId !== null).length
+  const late = checkpoints.filter(c => c.onTime === false).length
+  const graceEnd = new Date(new Date(round.endsAt).getTime() + round.graceMinutes * 60000)
+  const windowClosed = now > graceEnd
+
+  if (scanned === total) {
+    return late > 0 ? 'completed_late' : 'completed'
+  }
+  if (windowClosed) {
+    return scanned > 0 ? 'partial' : 'missed'
+  }
+  return 'pending'
+}
+
+/**
+ * Update round status in the DB based on checkpoint completion and current time.
+ * Uses computeSlotStatus — no cron dependency.
  */
 export async function updateRoundStatus(roundId, transaction) {
   const round = await PatrolRound.findByPk(roundId, { transaction })
   if (!round) return
-  
+
   const checkpoints = await RoundCheckpoint.findAll({
     where: { roundId },
     transaction
   })
-  
-  const total = checkpoints.length
-  const scanned = checkpoints.filter(c => c.scanId !== null).length
-  const onTime = checkpoints.filter(c => c.onTime === true).length
-  const late = checkpoints.filter(c => c.onTime === false).length
-  
-  const now = new Date()
-  const windowClosed = now > new Date(round.endsAt).getTime() + (round.graceMinutes * 60000)
-  
-  let newStatus = round.status
-  
-  if (scanned === total) {
-    // All checkpoints scanned
-    newStatus = late > 0 ? 'completed_late' : 'completed'
-  } else if (windowClosed) {
-    // Window closed
-    newStatus = scanned > 0 ? 'partial' : 'missed'
-  } else {
-    // Still in progress
-    newStatus = 'pending'
-  }
-  
+
+  const newStatus = computeSlotStatus(round, checkpoints)
+
   if (newStatus !== round.status) {
     await round.update({ status: newStatus }, { transaction })
   }
 }
 
 /**
- * Close expired rounds (run this periodically)
+ * Close expired rounds (run periodically by cron as a housekeeping backstop).
+ *
+ * Uses each round's actual graceMinutes instead of a blanket 60-minute lag.
+ * Note: status is already computed correctly on every read via computeSlotStatus /
+ * updateRoundStatus — this job just persists those results to the DB for rounds that
+ * have expired without receiving any scan.
  */
 export async function closeExpiredRounds() {
   const now = new Date()
-  
-  // Find rounds that are past their grace period and still pending
-  const expiredRounds = await PatrolRound.findAll({
+
+  // Fetch pending rounds whose window may have closed.
+  // We use a conservative 1-minute buffer to avoid touching rounds that just barely closed.
+  const candidateRounds = await PatrolRound.findAll({
     where: {
       status: 'pending',
-      endsAt: {
-        [Op.lt]: new Date(now.getTime() - 60 * 60000) // Grace of at least 60 minutes ago
-      }
+      endsAt: { [Op.lt]: new Date(now.getTime() - 60000) } // ended at least 1 min ago
     }
   })
-  
-  for (const round of expiredRounds) {
-    const checkpoints = await RoundCheckpoint.findAll({
-      where: { roundId: round.id }
-    })
-    
-    const scanned = checkpoints.filter(c => c.scanId !== null).length
-    
-    const newStatus = scanned > 0 ? 'partial' : 'missed'
-    await round.update({ status: newStatus })
+
+  let closedCount = 0
+
+  for (const round of candidateRounds) {
+    const checkpoints = await RoundCheckpoint.findAll({ where: { roundId: round.id } })
+    const newStatus = computeSlotStatus(round, checkpoints, now)
+
+    // Only write if the window has actually closed
+    if (newStatus !== 'pending') {
+      await round.update({ status: newStatus })
+      closedCount++
+    }
   }
-  
-  return expiredRounds.length
+
+  return closedCount
 }
 
 /**

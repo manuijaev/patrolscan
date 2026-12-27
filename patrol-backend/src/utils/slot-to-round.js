@@ -6,57 +6,89 @@ import { generateSlots } from './schedule.js'
 const NAIROBI_TZ = 'Africa/Nairobi'
 
 /**
- * Create actual patrol rounds from schedule slot templates
- * @param {Array} slots - Slot templates from generateSlots (HH:MM format)
- * @param {Date} startDate - Start of the period (UTC)
- * @param {Date} endDate - End of the period (UTC)
- * @param {number} graceMinutes - Grace period in minutes
- * @returns {Array} Actual rounds with startsAt/endsAt timestamps (UTC)
+ * Create actual patrol rounds from schedule slot templates.
+ *
+ * Returns { rounds, warnings } where warnings is an array of human-readable
+ * strings for misalignments the supervisor should be told about:
+ *   - shift start doesn't land on a slot boundary
+ *   - shift end doesn't land on a slot boundary (causes a clipped final slot)
+ *
+ * @param {Array}  slots        Slot templates from generateSlots (HH:MM format)
+ * @param {Date}   startDate    Start of the period (UTC)
+ * @param {Date}   endDate      End of the period (UTC)
+ * @param {number} graceMinutes Grace period in minutes
+ * @returns {{ rounds: Array, warnings: string[] }}
  */
 export function createRoundsFromSlots(slots, startDate, endDate, graceMinutes = 10) {
   const rounds = []
-  
+  const warnings = []
+
   // Convert start date to Nairobi timezone
   let currentDate = toZonedTime(startDate, NAIROBI_TZ)
   currentDate.setHours(0, 0, 0, 0)
-  
+
   const endTimeUtc = new Date(endDate).getTime()
-  
+
+  // Check shift-start alignment: does startDate fall exactly on a slot start?
+  const startNairobi = toZonedTime(startDate, NAIROBI_TZ)
+  const startHour = startNairobi.getHours()
+  const startMin = startNairobi.getMinutes()
+  const startOnBoundary = slots.some(s => {
+    const [sh, sm] = s.startTime.split(':').map(Number)
+    return sh === startHour && sm === startMin
+  })
+  if (!startNairobi.getSeconds() === 0 || !startOnBoundary) {
+    const fmt = `${String(startHour).padStart(2,'0')}:${String(startMin).padStart(2,'0')}`
+    warnings.push(
+      `Shift starts at ${fmt} EAT which does not align with any slot boundary. ` +
+      `The first slot will start at the next slot boundary after ${fmt}.`
+    )
+  }
+
+  let clippedFinalSlot = false
+
   // Generate rounds for each day until we pass endDate
   while (true) {
     for (const slot of slots) {
-      // Parse slot times (they're in HH:MM format, Nairobi time)
       const [startH, startM] = slot.startTime.split(':').map(Number)
       const [endH, endM] = slot.endTime.split(':').map(Number)
-      
-      // Create round start time in Nairobi timezone
+
       const roundStartNairobi = new Date(currentDate)
       roundStartNairobi.setHours(startH, startM, 0, 0)
-      
-      // Convert to UTC
       const roundStart = fromZonedTime(roundStartNairobi, NAIROBI_TZ)
-      
-      // Create round end time in Nairobi timezone
+
       let roundEndNairobi = new Date(currentDate)
       roundEndNairobi.setHours(endH, endM, 0, 0)
-      
-      // Handle overnight slots (end time is next day)
       if (endH < startH || (endH === startH && endM <= startM)) {
         roundEndNairobi.setDate(roundEndNairobi.getDate() + 1)
       }
-      
-      // Convert to UTC
       let roundEnd = fromZonedTime(roundEndNairobi, NAIROBI_TZ)
-      
-      // Only include rounds that start before endDate and end after startDate
-      if (roundStart.getTime() >= startDate.getTime() && 
-          roundStart.getTime() < endDate.getTime()) {
-        
-        // Clip round end to assignment end if necessary
+
+      if (
+        roundStart.getTime() >= startDate.getTime() &&
+        roundStart.getTime() < endDate.getTime()
+      ) {
         if (roundEnd.getTime() > endDate.getTime()) {
+          // Clip and record warning (only warn once)
+          if (!clippedFinalSlot) {
+            const endNairobi = toZonedTime(endDate, NAIROBI_TZ)
+            const endH2 = endNairobi.getHours()
+            const endM2 = endNairobi.getMinutes()
+            const fmtEnd = `${String(endH2).padStart(2,'0')}:${String(endM2).padStart(2,'0')}`
+            const slotEndNairobi = toZonedTime(roundEnd, NAIROBI_TZ)
+            const slotEndH = slotEndNairobi.getHours()
+            const slotEndM = slotEndNairobi.getMinutes()
+            const fmtSlotEnd = `${String(slotEndH).padStart(2,'0')}:${String(slotEndM).padStart(2,'0')}`
+            warnings.push(
+              `Shift ends at ${fmtEnd} EAT which does not align with a slot boundary ` +
+              `(next boundary: ${fmtSlotEnd} EAT). ` +
+              `The last slot is clipped to ${fmtEnd}; consider ending the shift at ${fmtSlotEnd}.`
+            )
+            clippedFinalSlot = true
+          }
           roundEnd = new Date(endDate)
         }
-        
+
         rounds.push({
           startsAt: roundStart,
           endsAt: roundEnd,
@@ -65,17 +97,12 @@ export function createRoundsFromSlots(slots, startDate, endDate, graceMinutes = 
         })
       }
     }
-    
-    // Move to next day
+
     currentDate.setDate(currentDate.getDate() + 1)
-    
-    // Check if we've passed the end date (convert currentDate back to UTC for comparison)
-    if (fromZonedTime(currentDate, NAIROBI_TZ).getTime() >= endTimeUtc) {
-      break
-    }
+    if (fromZonedTime(currentDate, NAIROBI_TZ).getTime() >= endTimeUtc) break
   }
-  
-  return rounds
+
+  return { rounds, warnings }
 }
 
 /**
@@ -116,11 +143,8 @@ export function findSlotForTime(timestamp, slots) {
 }
 
 /**
- * Calculate how many rounds an assignment will have
- * @param {Date} startsAt - Assignment start
- * @param {Date} endsAt - Assignment end
- * @param {Object} scheduleConfig - Schedule configuration
- * @returns {number} Number of rounds
+ * Calculate how many rounds an assignment will have.
+ * Returns { count, warnings } so callers can surface alignment warnings.
  */
 export function calculateRoundCount(startsAt, endsAt, scheduleConfig) {
   const slots = generateSlots({
@@ -128,8 +152,13 @@ export function calculateRoundCount(startsAt, endsAt, scheduleConfig) {
     endTime: scheduleConfig.endTime,
     frequencyMinutes: scheduleConfig.frequencyMinutes
   })
-  
-  const rounds = createRoundsFromSlots(slots, startsAt, endsAt, scheduleConfig.graceMinutes || 10)
-  
-  return rounds.length
+
+  const { rounds, warnings } = createRoundsFromSlots(
+    slots,
+    startsAt,
+    endsAt,
+    scheduleConfig.graceMinutes || 10
+  )
+
+  return { count: rounds.length, warnings }
 }

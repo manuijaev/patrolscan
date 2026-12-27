@@ -49,13 +49,15 @@ export default function Patrols() {
   function exportCSV() {
     if (logs.length === 0) return
 
-    const headers = ['Date', 'Time', 'Guard', 'Checkpoint', 'Result', 'Reason', 'GPS Accuracy', 'Distance / Allowed']
+    const headers = ['Date', 'Time', 'Guard', 'Checkpoint', 'Result', 'Slot Linked To', 'Flag', 'Reason', 'GPS Accuracy', 'Distance / Allowed']
     const rows = logs.map(scanItem => [
       formatDate(scanItem.scannedAt),
       formatTime(scanItem.scannedAt),
       scanItem.guardName || 'Unknown',
       scanItem.checkpointName || 'Unknown',
       scanItem.result === 'failed' ? 'Failed' : 'Passed',
+      scanItem.countedForSlot ? `Slot ${scanItem.countedForSlot}` : (scanItem.slotNumber ? `Slot ${scanItem.slotNumber}` : '—'),
+      scanItem.flag || scanItem.notCounted || '—',
       scanItem.failureReason || '',
       toMetersText(scanItem.location?.accuracy),
       scanItem.location?.computedDistanceMeters !== undefined
@@ -175,6 +177,8 @@ export default function Patrols() {
                   <th className="py-2 pr-4 font-medium">Time</th>
                   <th className="py-2 pr-4 font-medium">Guard</th>
                   <th className="py-2 pr-4 font-medium">Checkpoint</th>
+                  <th className="py-2 pr-4 font-medium">Slot linked to</th>
+                  <th className="py-2 pr-4 font-medium">Flag</th>
                   <th className="py-2 pr-4 font-medium">Result</th>
                 </tr>
               </thead>
@@ -189,6 +193,12 @@ export default function Patrols() {
                     </td>
                     <td className="py-3 pr-4">{log.guardName}</td>
                     <td className="py-3 pr-4">{log.checkpointName}</td>
+                    <td className="py-3 pr-4">
+                      {log.roundId ? `Slot ${log.slotNumber || '—'}` : '—'}
+                    </td>
+                    <td className="py-3 pr-4">
+                      {log.flag || '—'}
+                    </td>
                     <td className="py-3 pr-4">
                       <StatusBadge>{log.result === 'failed' ? 'Failed' : 'Passed'}</StatusBadge>
                     </td>

@@ -179,15 +179,15 @@ export async function rebuildAssignmentRounds(assignment, oldAssignment, newChec
     
     // Only generate if there's future time
     if (futureStartTime < new Date(assignment.endsAt)) {
-      const scheduledRounds = await generateScheduledRounds(
+      const result = await generateScheduledRounds(
         tempAssignment,
         newCheckpointIds,
         scheduleConfig,
         transaction
       )
-      
-      newRounds = scheduledRounds
-      stats.created = scheduledRounds.length
+      // generateScheduledRounds now returns { rounds, warnings }
+      newRounds = Array.isArray(result) ? result : result.rounds
+      stats.created = newRounds.length
     }
   }
   

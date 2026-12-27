@@ -78,71 +78,43 @@ export default function AssignmentRow({
     return colors[index]
   }
 
-  // Get progress display based on mode
+  // Progress display — reads server-computed fields only, no local calculation.
   function getProgressDisplay() {
-    const progress = assignment.progress || { completed: 0, total: 0 }
-    
     if (assignment.mode === 'FREE') {
-      // Show actual scans completed
+      const scansToday = assignment.scansToday ?? 0
       return (
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-[color:var(--text)]">
-            {progress.completed} scan{progress.completed !== 1 ? 's' : ''}
-          </span>
-          <span className="text-xs text-[color:var(--text-secondary)]">
-            completed
-          </span>
-        </div>
-      )
-    } else {
-      // SCHEDULED mode: Show round progress and make it clickable
-      const currentRound = assignment.currentRound || 0
-      const totalRounds = assignment.totalRounds || 0
-      const completedRounds = Math.floor((progress.completed / (progress.total / totalRounds)) || 0)
-      const nextCheckpoint = assignment.nextCheckpoint
-      const timeToNext = assignment.timeToNext
-      
-      return (
-        <div className="flex items-center gap-3">
-          {/* Progress bar */}
-          <div className="flex items-center gap-2">
-            <div className="w-24 bg-[color:var(--surface)] rounded-full h-2 overflow-hidden">
-              <div
-                className="h-2 bg-blue-500 rounded-full transition-all"
-                style={{ width: `${Math.min((progress.completed / progress.total) * 100, 100)}%` }}
-              />
-            </div>
-            {/* Clickable round info */}
-            <button
-              onClick={() => {
-                setShowRoundsModal(true)
-                loadRounds()
-              }}
-              className="text-xs text-[color:var(--primary)] hover:underline whitespace-nowrap font-medium"
-              title="Click to view round details"
-            >
-              Round {completedRounds}/{totalRounds}
-            </button>
-          </div>
-          
-          {/* Next checkpoint */}
-          {nextCheckpoint && isInProgress && (
-            <div className="flex items-center gap-1 text-xs text-[color:var(--text-secondary)]">
-              <IconClock size={14} />
-              <span>Next: {nextCheckpoint.name}</span>
-              {timeToNext && (
-                <span className="text-[color:var(--text-muted)]">in {timeToNext}</span>
-              )}
-            </div>
-          )}
-          
-          {/* Actual scans count */}
-          <span className="text-xs text-[color:var(--text-secondary)]">
-            ({progress.completed} scans)
+            Scans today: {scansToday}
           </span>
         </div>
       )
     }
+
+    // SCHEDULED — server returns totalSlots, doneSlots, missedSlots
+    const total  = assignment.totalSlots  ?? assignment.totalRounds ?? 0
+    const done   = assignment.doneSlots   ?? 0
+    const missed = assignment.missedSlots ?? 0
+
+    return (
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => { setShowRoundsModal(true); loadRounds() }}
+          className="text-xs text-[color:var(--primary)] hover:underline whitespace-nowrap font-medium"
+          title="Click to view slot details"
+        >
+          {done} of {total} done{missed > 0 ? `, ${missed} missed` : ''}
+        </button>
+        {assignment.nextSlot && isInProgress && (
+          <div className="flex items-center gap-1 text-xs text-[color:var(--text-secondary)]">
+            <IconClock size={14} />
+            <span>
+              Next slot {new Date(assignment.nextSlot.startsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          </div>
+        )}
+      </div>
+    )
   }
 
   function getStatusColor() {
@@ -486,34 +458,39 @@ export default function AssignmentRow({
               <div className="text-center py-12 text-gray-500">No rounds found</div>
             ) : (
               <div className="space-y-3">
-                {rounds.map((round, idx) => {
+                {rounds.map((round) => {
                   const startTime = new Date(round.startsAt)
-                  const endTime = new Date(round.endsAt)
-                  const progress = round.progress || { completed: 0, total: 0 }
-                  const isCompleted = progress.completed === progress.total && progress.total > 0
-                  const isMissed = round.status === 'missed'
-                  const isPartial = progress.completed > 0 && progress.completed < progress.total
-                  
+                  const endTime   = new Date(round.endsAt)
+                  // Status comes from server (computeSlotStatus already applied)
+                  const status = round.status
+                  const isDone    = status === 'completed' || status === 'completed_late'
+                  const isMissed  = status === 'missed'
+                  const isPartial = status === 'partial'
+                  const isPending = status === 'pending'
+                  const progress  = round.progress || { completed: 0, total: 0 }
+
+                  const borderClass = isDone
+                    ? 'border-green-300 dark:border-green-700 bg-green-50 dark:bg-green-900/20'
+                    : isMissed
+                    ? 'border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/20'
+                    : isPartial
+                    ? 'border-yellow-300 dark:border-yellow-700 bg-yellow-50 dark:bg-yellow-900/20'
+                    : 'border-gray-200 dark:border-gray-700'
+
+                  const barClass = isDone ? 'bg-green-500'
+                    : isMissed ? 'bg-red-500'
+                    : isPartial ? 'bg-yellow-500'
+                    : 'bg-blue-500'
+
                   return (
-                    <div
-                      key={round.id}
-                      className={`border rounded-lg p-4 ${
-                        isCompleted 
-                          ? 'border-green-300 dark:border-green-700 bg-green-50 dark:bg-green-900/20' 
-                          : isMissed
-                          ? 'border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/20'
-                          : isPartial
-                          ? 'border-yellow-300 dark:border-yellow-700 bg-yellow-50 dark:bg-yellow-900/20'
-                          : 'border-gray-200 dark:border-gray-700'
-                      }`}
-                    >
+                    <div key={round.id} className={`border rounded-lg p-4 ${borderClass}`}>
                       <div className="flex items-start justify-between mb-3">
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-1">
-                            <h4 className="font-semibold">Slot {idx + 1}</h4>
-                            {isCompleted && (
+                            <h4 className="font-semibold">Slot {round.slotNumber ?? '?'}</h4>
+                            {isDone && (
                               <span className="text-xs px-2 py-0.5 rounded bg-green-500 text-white font-medium">
-                                ✓ Completed
+                                {status === 'completed_late' ? '✓ Late' : '✓ Done'}
                               </span>
                             )}
                             {isMissed && (
@@ -526,37 +503,32 @@ export default function AssignmentRow({
                                 ⚠ Partial
                               </span>
                             )}
+                            {isPending && (
+                              <span className="text-xs px-2 py-0.5 rounded bg-blue-500 text-white font-medium">
+                                ⏳ Open
+                              </span>
+                            )}
                           </div>
                           <div className="text-sm text-gray-600 dark:text-gray-400">
-                            {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - {endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {' – '}
+                            {endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                             {round.graceMinutes > 0 && (
-                              <span className="text-xs ml-2">
+                              <span className="text-xs ml-2 text-gray-400">
                                 (+ {round.graceMinutes} min grace)
                               </span>
                             )}
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="text-lg font-bold">
-                            {progress.completed}/{progress.total}
-                          </div>
+                          <div className="text-lg font-bold">{progress.completed}/{progress.total}</div>
                           <div className="text-xs text-gray-500">scans</div>
                         </div>
                       </div>
-                      
-                      {/* Progress bar */}
                       <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
                         <div
-                          className={`h-2 rounded-full transition-all ${
-                            isCompleted 
-                              ? 'bg-green-500' 
-                              : isMissed
-                              ? 'bg-red-500'
-                              : isPartial
-                              ? 'bg-yellow-500'
-                              : 'bg-blue-500'
-                          }`}
-                          style={{ width: `${Math.min((progress.completed / progress.total) * 100, 100)}%` }}
+                          className={`h-2 rounded-full transition-all ${barClass}`}
+                          style={{ width: `${progress.total > 0 ? Math.min((progress.completed / progress.total) * 100, 100) : 0}%` }}
                         />
                       </div>
                     </div>
