@@ -12,13 +12,16 @@ function userRoleTitle() {
 const PAGE_TITLES = {
   '/dashboard': 'Command Center',
   '/supervisor-dashboard': 'Supervisor Command Center',
-  '/upcoming-patrols': 'Upcoming Patrols',
+  '/upcoming-patrols': 'Assignments',
+  '/assignments': 'Assignments',
   '/guards': userRoleTitle(),
   '/checkpoints': 'Checkpoints',
   '/patrols': 'Patrol Logs',
   '/reports': 'Reports',
   '/incidents': 'Incidents',
   '/settings': 'Settings',
+  '/analytics': 'Analytics',
+  '/activity-log': 'Activity Log',
 }
 
 export default function Topbar({ onToggleSidebar, menuOpen }) {

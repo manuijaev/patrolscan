@@ -1,11 +1,31 @@
 import { IconCheck, IconClock } from '@tabler/icons-react'
 
 export default function FreeAssignmentCard({ assignment, patrolData }) {
+  function formatDateTime(isoString) {
+    if (!isoString) return '--:--'
+    try {
+      const date = new Date(isoString)
+      return date.toLocaleString('en-US', { 
+        timeZone: 'Africa/Nairobi',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    } catch {
+      return '--:--'
+    }
+  }
+  
   function formatTime(isoString) {
     if (!isoString) return '--:--'
     try {
       const date = new Date(isoString)
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      return date.toLocaleTimeString('en-US', { 
+        timeZone: 'Africa/Nairobi',
+        hour: '2-digit', 
+        minute: '2-digit' 
+      })
     } catch {
       return '--:--'
     }
@@ -24,7 +44,7 @@ export default function FreeAssignmentCard({ assignment, patrolData }) {
   }
 
   const checkpoints = patrolData?.currentRound?.checkpoints || []
-  const scansToday = assignment?.scansToday || 0
+  const scansToday = patrolData?.assignment?.scansToday || assignment?.scansToday || 0
 
   return (
     <div className="bg-zinc-900 rounded-xl p-5 border border-zinc-800">
@@ -33,10 +53,10 @@ export default function FreeAssignmentCard({ assignment, patrolData }) {
         <div className="flex items-center gap-2 text-zinc-400 text-sm mb-2">
           <IconClock size={16} />
           <span>
-            {formatTime(assignment?.startsAt)} - {formatTime(assignment?.endsAt)}
+            {formatDateTime(assignment?.startsAt)} - {formatDateTime(assignment?.endsAt)}
           </span>
-          <span className="text-zinc-600">{formatDuration()}</span>
         </div>
+        <span className="text-zinc-600 text-xs">{formatDuration()}</span>
       </div>
 
       {/* Instruction */}

@@ -32,7 +32,8 @@ export default function HistorySheet({ onClose }) {
     if (!isoString) return '--'
     try {
       const date = new Date(isoString)
-      return date.toLocaleString([], { 
+      return date.toLocaleString('en-US', { 
+        timeZone: 'Africa/Nairobi',
         month: 'short', 
         day: 'numeric',
         hour: '2-digit',

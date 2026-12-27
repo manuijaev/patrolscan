@@ -95,6 +95,7 @@ export async function getMyPatrol(req, res) {
     
     // If no current round, find next upcoming round
     let nextRound = null
+    let upcomingRounds = []
     if (!currentRound) {
       nextRound = await PatrolRound.findOne({
         where: {
@@ -103,6 +104,17 @@ export async function getMyPatrol(req, res) {
           startsAt: { [Op.gt]: now }
         },
         order: [['startsAt', 'ASC']]
+      })
+    } else {
+      // Get upcoming rounds after current round
+      upcomingRounds = await PatrolRound.findAll({
+        where: {
+          assignmentId: currentAssignment.id,
+          status: 'pending',
+          startsAt: { [Op.gt]: currentRound.endsAt }
+        },
+        order: [['startsAt', 'ASC']],
+        limit: 20 // Limit to next 20 rounds
       })
     }
     
@@ -162,6 +174,29 @@ export async function getMyPatrol(req, res) {
         : 0
     } : null
     
+    // Calculate scans today (using Africa/Nairobi timezone)
+    const nairobiDate = new Date(now.toLocaleString('en-US', { timeZone: 'Africa/Nairobi' }))
+    const todayStart = new Date(nairobiDate)
+    todayStart.setHours(0, 0, 0, 0)
+    const todayEnd = new Date(nairobiDate)
+    todayEnd.setHours(23, 59, 59, 999)
+    
+    // Count scans today across all rounds for this assignment
+    let scansToday = 0
+    for (const round of allRounds) {
+      const rcs = await RoundCheckpoint.findAll({
+        where: { 
+          roundId: round.id,
+          scanId: { [Op.ne]: null }, // Has been scanned
+          scannedAt: { 
+            [Op.gte]: todayStart,
+            [Op.lte]: todayEnd
+          }
+        }
+      })
+      scansToday += rcs.length
+    }
+    
     // Build response
     const response = {
       hasAssignment: true,
@@ -172,7 +207,8 @@ export async function getMyPatrol(req, res) {
         mode: currentAssignment.mode,
         status: currentAssignment.status,
         checkpoints: checkpoints,
-        progress: overallProgress
+        progress: overallProgress,
+        scansToday: scansToday // Add scans today count
       },
       currentRound: currentRound ? {
         id: currentRound.id,
@@ -191,7 +227,13 @@ export async function getMyPatrol(req, res) {
         id: nextRound.id,
         startsAt: nextRound.startsAt,
         endsAt: nextRound.endsAt
-      } : null
+      } : null,
+      upcomingRounds: upcomingRounds.map(r => ({
+        id: r.id,
+        startsAt: r.startsAt,
+        endsAt: r.endsAt,
+        slotNumber: r.slotNumber || 0
+      }))
     }
     
     res.json(response)

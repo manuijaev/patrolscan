@@ -151,7 +151,16 @@ export default function UpcomingAssignments() {
   // Filter assignments by status tab
   let filteredAssignments = []
   if (statusFilter === 'in_progress') {
-    filteredAssignments = assignments.filter(a => a.status === 'in_progress')
+    // Build a set of assignment IDs that have been replaced by another active/upcoming assignment
+    const replacedIds = new Set(
+      assignments
+        .filter(a => a.replacesAssignmentId && (a.status === 'in_progress' || a.status === 'upcoming'))
+        .map(a => a.replacesAssignmentId)
+    )
+    // For Active tab: show active assignments that haven't been replaced
+    filteredAssignments = assignments.filter(a => 
+      a.status === 'in_progress' && !replacedIds.has(a.id)
+    )
   } else if (statusFilter === 'upcoming') {
     filteredAssignments = assignments.filter(a => a.status === 'upcoming')
   } else if (statusFilter === 'ended') {
@@ -274,6 +283,7 @@ export default function UpcomingAssignments() {
         <AssignmentsList
           assignments={sortedAssignments}
           guards={guards}
+          checkpoints={checkpoints}
           mode={patrolMode}
           onEdit={handleEdit}
           onReassign={handleReassign}
@@ -363,7 +373,20 @@ export default function UpcomingAssignments() {
             >
               <option value="">Select guard...</option>
               {guards
-                .filter(g => g.id !== actionAssignment.guardId && g.isActive !== false)
+                .filter(g => {
+                  if (g.id === actionAssignment.guardId || g.isActive === false) return false
+                  // Check if guard has an active/upcoming assignment that hasn't been replaced
+                  const guardActiveAssignment = assignments.find(a =>
+                    a.guardId === g.id && (a.status === 'in_progress' || a.status === 'upcoming')
+                  )
+                  if (!guardActiveAssignment) return true
+                  // Allow if their assignment has been replaced
+                  const replaced = assignments.some(a =>
+                    a.replacesAssignmentId === guardActiveAssignment.id &&
+                    (a.status === 'in_progress' || a.status === 'upcoming')
+                  )
+                  return replaced
+                })
                 .map(g => (
                   <option key={g.id} value={g.id}>{g.name}</option>
                 ))}

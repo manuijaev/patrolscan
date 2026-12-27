@@ -333,8 +333,8 @@ function SupervisorGuardManager() {
         </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+      {/* Table — desktop */}
+      <div className="hidden sm:block bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
         <table className="w-full">
           <thead className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-700">
             <tr>
@@ -462,6 +462,93 @@ function SupervisorGuardManager() {
           <div className="px-6 py-3 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400">
             {filteredGuards.length - 10} more guards
           </div>
+        )}
+      </div>
+
+      {/* Mobile card list */}
+      <div className="sm:hidden space-y-3">
+        {filteredGuards.length === 0 ? (
+          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-10 text-center">
+            <IconAlertCircle size={40} className="mx-auto text-gray-400 dark:text-gray-500 mb-3" />
+            <h3 className="font-semibold mb-1 text-gray-900 dark:text-gray-100">No guards found</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {searchQuery ? 'Try adjusting your search' : 'Add your first guard to get started'}
+            </p>
+            {!searchQuery && (
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="mt-3 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white transition text-sm font-semibold"
+              >
+                Add first guard
+              </button>
+            )}
+          </div>
+        ) : (
+          filteredGuards.map(guard => {
+            const assignment = getGuardAssignment(guard.id)
+            const stats = getGuardStats(guard.id)
+            return (
+              <div key={guard.id} className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+                {/* Header row */}
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${getAvatarColor(guard.name)}`}>
+                      {getInitials(guard.name)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-medium text-gray-900 dark:text-gray-100 truncate">{guard.name}</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">PIN: {guard.pin || '••••'}</p>
+                    </div>
+                  </div>
+                  <span className={`text-xs font-semibold px-2 py-1 rounded-full flex-shrink-0 ${
+                    assignment
+                      ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
+                      : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400'
+                  }`}>
+                    {assignment ? 'On patrol' : 'Available'}
+                  </span>
+                </div>
+
+                {/* Stats row */}
+                <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+                  {stats.total > 0 ? `${stats.total} patrols total` : 'No patrols yet'}
+                </p>
+
+                {/* Action row */}
+                <div className="flex items-center gap-2 pt-3 border-t border-gray-100 dark:border-gray-700">
+                  {assignment ? (
+                    <button
+                      disabled
+                      className="flex-1 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-400 dark:text-gray-500 cursor-not-allowed opacity-50"
+                    >
+                      Assigned
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => openAssignModal(guard)}
+                      className="flex-1 py-2 rounded-lg border border-red-600 dark:border-red-500 text-red-600 dark:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 text-sm font-medium transition"
+                    >
+                      Assign patrol
+                    </button>
+                  )}
+                  <button
+                    onClick={() => openEditModal(guard)}
+                    className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition text-gray-600 dark:text-gray-400"
+                    title="Edit guard"
+                  >
+                    <IconEdit size={18} />
+                  </button>
+                  <button
+                    onClick={() => setShowDeleteConfirm(guard.id)}
+                    className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition text-red-500"
+                    title="Delete guard"
+                  >
+                    <IconTrash size={18} />
+                  </button>
+                </div>
+              </div>
+            )
+          })
         )}
       </div>
 
@@ -795,6 +882,7 @@ function AdminTeamManager() {
   const [editRole, setEditRole] = useState('admin')
   const [editActive, setEditActive] = useState(true)
   const [processingId, setProcessingId] = useState(null)
+  const [confirmDeleteAdmin, setConfirmDeleteAdmin] = useState(null)
   
   const currentUser = getUser()
   const isSuperAdmin = currentUser?.role === 'super-admin'
@@ -894,7 +982,7 @@ function AdminTeamManager() {
   }
 
   async function handleDelete(adminId) {
-    if (!confirm('Remove this account permanently?')) return
+    setConfirmDeleteAdmin(null)
     setProcessingId(adminId)
     try {
       await api.delete(`/admins/${adminId}`)
@@ -1106,7 +1194,7 @@ function AdminTeamManager() {
                             )}
                             {canRemove && (
                               <button
-                                onClick={() => handleDelete(admin.id)}
+                                onClick={() => setConfirmDeleteAdmin(admin)}
                                 disabled={isBusy}
                                 className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] text-[color:var(--danger)] hover:bg-[color:var(--danger-soft)] transition disabled:opacity-50"
                               >
@@ -1124,6 +1212,40 @@ function AdminTeamManager() {
           )}
         </div>
       </div>
+
+      {/* Delete admin confirmation modal */}
+      {confirmDeleteAdmin && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-xl p-6 max-w-sm w-full shadow-2xl">
+            <div className="flex items-start gap-4 mb-5">
+              <div className="p-2 rounded-full bg-red-100 dark:bg-red-900/20 flex-shrink-0">
+                <IconAlertCircle size={24} className="text-red-600 dark:text-red-400" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-[color:var(--text)] mb-1">Remove Account</h3>
+                <p className="text-sm text-[color:var(--text-muted)]">
+                  Remove <span className="font-medium text-[color:var(--text)]">{confirmDeleteAdmin.email}</span>? They will lose access immediately. This cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setConfirmDeleteAdmin(null)}
+                className="flex-1 py-2.5 rounded-lg border border-[color:var(--border)] text-[color:var(--text)] hover:bg-[color:var(--bg-muted)] transition font-medium text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDelete(confirmDeleteAdmin.id)}
+                disabled={processingId === confirmDeleteAdmin.id}
+                className="flex-1 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white transition font-semibold text-sm disabled:opacity-50"
+              >
+                {processingId === confirmDeleteAdmin.id ? 'Removing…' : 'Remove'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

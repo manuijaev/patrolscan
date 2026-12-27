@@ -13,6 +13,7 @@ export default function Incidents({ showHeading = true }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [deletingId, setDeletingId] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [previewImage, setPreviewImage] = useState(null)
   const [previewTitle, setPreviewTitle] = useState('')
   const [previewMeta, setPreviewMeta] = useState(null)
@@ -229,9 +230,13 @@ export default function Incidents({ showHeading = true }) {
   }
 
   async function handleDeleteIncident(incidentId) {
-    const confirmed = window.confirm('Delete this incident report permanently?')
-    if (!confirmed) return
+    setConfirmDeleteId(incidentId)
+  }
 
+  async function confirmDelete() {
+    const incidentId = confirmDeleteId
+    if (!incidentId) return
+    setConfirmDeleteId(null)
     try {
       setDeletingId(incidentId)
       const token = getToken()
@@ -397,6 +402,42 @@ export default function Incidents({ showHeading = true }) {
         )}
       </div>
       {previewPortal}
+
+      {/* Delete confirmation modal */}
+      {confirmDeleteId && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded-xl p-6 max-w-sm w-full shadow-2xl">
+            <div className="flex items-start gap-4 mb-5">
+              <div className="p-2 rounded-full bg-red-100 dark:bg-red-900/20 flex-shrink-0">
+                <svg className="w-6 h-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="font-semibold text-[color:var(--text)] mb-1">Delete Incident</h3>
+                <p className="text-sm text-[color:var(--text-muted)]">
+                  This incident report and all its photos will be permanently deleted. This cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setConfirmDeleteId(null)}
+                className="flex-1 py-2.5 rounded-lg border border-[color:var(--border)] text-[color:var(--text)] hover:bg-[color:var(--bg-muted)] transition font-medium text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDelete}
+                disabled={!!deletingId}
+                className="flex-1 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white transition font-semibold text-sm disabled:opacity-50"
+              >
+                {deletingId ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

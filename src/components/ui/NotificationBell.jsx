@@ -306,17 +306,26 @@ export default function NotificationBell() {
     setOpen(false)
     flushSyncQueue()
     
-    // If this is an alert, navigate to incidents page to show details
+    // For emergency alerts: write alertAcknowledged=true to DB
+    // This persists the ack so it survives server restarts
     if (item?.type === 'emergency_alert') {
+      // The notification id is in format "alert-{scanId}"
+      const scanId = itemId.replace(/^alert-/, '')
+      const token = getToken()
+      api.post(`/scans/alerts/${scanId}/acknowledge`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      }).catch(err => console.warn('Failed to persist alert ack:', err))
+      
       const params = item.action?.params || {}
       const queryParams = new URLSearchParams({
         alertId: itemId,
         guardId: params.guardId || '',
         guardName: params.guardName || '',
         checkpointNames: params.checkpointNames || '',
-        message: params.message || ''
+        message: params.message || '',
+        view: 'incidents'
       }).toString()
-      navigate(`/incidents?${queryParams}`)
+      navigate(`/reports?${queryParams}`)
     }
   }
 
@@ -359,7 +368,7 @@ export default function NotificationBell() {
   function openNotification(item) {
     markIdsRead([item.id], true)
     
-    // If this is an alert, navigate to incidents with alert details
+    // If this is an alert, navigate to /reports with incidents tab active
     if (item.type === 'emergency_alert') {
       const params = item.action?.params || {}
       const queryParams = new URLSearchParams({
@@ -367,10 +376,19 @@ export default function NotificationBell() {
         guardId: params.guardId || '',
         guardName: params.guardName || '',
         checkpointNames: params.checkpointNames || '',
-        message: params.message || ''
+        message: params.message || '',
+        view: 'incidents'
       }).toString()
       setOpen(false)
-      navigate(`/incidents?${queryParams}`)
+      navigate(`/reports?${queryParams}`)
+      return
+    }
+    
+    // For incident notifications, go to /reports with incidents tab
+    if (item.type === 'incident_reported') {
+      const path = buildActionPath(item)
+      setOpen(false)
+      navigate(path?.replace('/reports', '/reports') || '/reports')
       return
     }
     
@@ -389,6 +407,20 @@ export default function NotificationBell() {
           onClick={() => {
             toast.dismiss(toastId)
             markIdsRead([item.id], true)
+            // Emergency alerts go to /reports incidents tab
+            if (item.type === 'emergency_alert') {
+              const params = item.action?.params || {}
+              const queryParams = new URLSearchParams({
+                alertId: item.id,
+                guardId: params.guardId || '',
+                guardName: params.guardName || '',
+                checkpointNames: params.checkpointNames || '',
+                message: params.message || '',
+                view: 'incidents'
+              }).toString()
+              navigate(`/reports?${queryParams}`)
+              return
+            }
             const path = buildActionPath(item)
             if (path) {
               navigate(path)

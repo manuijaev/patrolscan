@@ -59,11 +59,11 @@ export default function Dashboard() {
       const token = getToken()
       const headers = { Authorization: `Bearer ${token}` }
 
-      const [statsRes, timelineRes, guardRes, patrolRes, incidentRes, notificationsRes] = await Promise.all([
+      const [statsRes, timelineRes, guardRes, assignmentsRes, incidentRes, notificationsRes] = await Promise.all([
         api.get('/dashboard/stats', { headers }).catch(() => ({ data: { patrolsToday: 0, missedPatrols: 0, activeGuards: 0, totalCheckpoints: 0, completionRate: 0, efficiencyScore: 0, onTimeRate: 0, qualityRate: 0 } })),
         api.get('/dashboard/timeline', { headers }).catch(() => ({ data: [] })),
         api.get('/dashboard/guard-performance', { headers }).catch(() => ({ data: [] })),
-        api.get('/patrol-assignments', { headers }).catch(() => ({ data: [] })),
+        api.get('/assignments', { headers }).catch(() => ({ data: { assignments: [] } })),
         api.get('/incidents', { headers }).catch(() => ({ data: [] })),
         api.get('/dashboard/notifications', { headers }).catch(() => ({ data: [] })),
       ])
@@ -80,7 +80,27 @@ export default function Dashboard() {
       })
       setTimelineData(Array.isArray(timelineRes.data) ? timelineRes.data : [])
       setGuardPerformance(Array.isArray(guardRes.data) ? guardRes.data : [])
-      setAssignments(Array.isArray(patrolRes.data) ? patrolRes.data : [])
+      
+      // Filter assignments to only show active ones
+      const allAssignments = assignmentsRes.data.assignments || []
+      const activeAssignments = allAssignments.filter(a => a.status === 'in_progress')
+      
+      // Transform to match old patrol-assignments format
+      const transformedAssignments = activeAssignments.map(assignment => {
+        // Count completed checkpoints today (would need actual scan data for accuracy)
+        // For now, using progress data from assignment
+        const completedToday = assignment.progress?.completed || 0
+        const totalAssigned = assignment.progress?.total || assignment.checkpointIds?.length || 0
+        
+        return {
+          guardId: assignment.guardId,
+          guardName: assignment.guardName,
+          completedToday,
+          totalAssigned
+        }
+      })
+      
+      setAssignments(transformedAssignments)
       setIncidentCount(Array.isArray(incidentRes.data) ? incidentRes.data.length : 0)
       
       // Get critical alerts (unacknowledged emergency alerts and high-priority items)
@@ -414,14 +434,14 @@ export default function Dashboard() {
               <h3 className="text-sm font-semibold">Assignments</h3>
               <button
                 type="button"
-                onClick={() => navigate('/upcoming-patrols')}
+                onClick={() => navigate('/assignments')}
                 className="text-xs font-medium text-[color:var(--accent)]"
               >
                 Manage
               </button>
             </div>
             {assignments.length === 0 ? (
-              <p className="text-sm text-[color:var(--text-muted)]">No checkpoints assigned.</p>
+              <p className="text-sm text-[color:var(--text-muted)]">No active assignments</p>
             ) : (
               <div className="space-y-3">
                 {assignments.slice(0, 5).map((patrol) => {
@@ -450,7 +470,7 @@ export default function Dashboard() {
                 })}
                 {assignments.length > 5 && (
                   <button
-                    onClick={() => navigate('/upcoming-patrols')}
+                    onClick={() => navigate('/assignments')}
                     className="text-xs text-[color:var(--accent)] hover:underline"
                   >
                     +{assignments.length - 5} more

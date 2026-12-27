@@ -39,10 +39,23 @@ export default function CreateAssignmentModal({ guards, checkpoints, patrolMode,
   function getGuardAssignmentConflict() {
     if (!formData.guardId) return null
     
+    // Find if this guard has an active/upcoming assignment
     const guardAssignment = existingAssignments.find(a => 
       a.guardId === Number(formData.guardId) && 
       (a.status === 'in_progress' || a.status === 'upcoming')
     )
+    
+    if (!guardAssignment) return null
+    
+    // Check if this guard's assignment has been replaced by another guard
+    // If so, they should be available
+    const hasBeenReplaced = existingAssignments.some(a => 
+      a.replacesAssignmentId === guardAssignment.id &&
+      (a.status === 'in_progress' || a.status === 'upcoming')
+    )
+    
+    // If their assignment was replaced, they're available
+    if (hasBeenReplaced) return null
     
     return guardAssignment
   }

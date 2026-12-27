@@ -2,7 +2,8 @@ import AssignmentRow from './AssignmentRow'
 
 export default function AssignmentsList({ 
   assignments, 
-  guards, 
+  guards,
+  checkpoints,
   mode,
   onEdit,
   onReassign,
@@ -23,6 +24,7 @@ export default function AssignmentsList({
           key={assignment.id}
           assignment={assignment}
           guards={guards}
+          checkpoints={checkpoints}
           mode={mode}
           onEdit={onEdit}
           onReassign={onReassign}

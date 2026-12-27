@@ -4,11 +4,31 @@ import { IconCheck, IconClock, IconChevronDown, IconChevronUp, IconAlertCircle }
 export default function ScheduledAssignmentCard({ assignment, patrolData }) {
   const [showUpcoming, setShowUpcoming] = useState(false)
 
+  function formatDateTime(isoString) {
+    if (!isoString) return '--:--'
+    try {
+      const date = new Date(isoString)
+      return date.toLocaleString('en-US', { 
+        timeZone: 'Africa/Nairobi',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    } catch {
+      return '--:--'
+    }
+  }
+
   function formatTime(isoString) {
     if (!isoString) return '--:--'
     try {
       const date = new Date(isoString)
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      return date.toLocaleTimeString('en-US', { 
+        timeZone: 'Africa/Nairobi',
+        hour: '2-digit', 
+        minute: '2-digit' 
+      })
     } catch {
       return '--:--'
     }
@@ -18,6 +38,7 @@ export default function ScheduledAssignmentCard({ assignment, patrolData }) {
   const upcomingSlots = patrolData?.upcomingRounds || []
   const slotNumber = currentSlot?.slotNumber || assignment?.currentRound || 1
   const totalSlots = assignment?.totalRounds || assignment?.totalSlots || 0
+  const scansToday = patrolData?.assignment?.scansToday || assignment?.scansToday || 0
   
   // Check if in grace period
   const isInGracePeriod = currentSlot?.status === 'in_grace' || currentSlot?.isLate
@@ -27,6 +48,23 @@ export default function ScheduledAssignmentCard({ assignment, patrolData }) {
 
   return (
     <div className="bg-zinc-900 rounded-xl p-5 border border-zinc-800">
+      {/* Shift Info */}
+      <div className="mb-4">
+        <div className="flex items-center gap-2 text-zinc-400 text-sm mb-2">
+          <IconClock size={16} />
+          <span>
+            {formatDateTime(assignment?.startsAt)} - {formatDateTime(assignment?.endsAt)}
+          </span>
+        </div>
+      </div>
+      
+      {/* Scans Today Count */}
+      <div className="mb-4 pb-4 border-b border-zinc-800">
+        <p className="text-sm text-zinc-300">
+          Scans today: <span className="text-red-500 font-semibold">{scansToday}</span>
+        </p>
+      </div>
+      
       {/* Slot Header */}
       <div className="mb-4">
         <h3 className="text-lg font-semibold mb-2">

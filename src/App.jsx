@@ -12,7 +12,6 @@ import Analytics from './pages/Analytics'
 import ScanQR from './pages/ScanQR'
 import GuardDashboard from './pages/GuardDashboard'
 import GuardHome from './pages/GuardHome'
-import UpcomingPatrols from './pages/UpcomingPatrols'
 import UpcomingAssignments from './pages/UpcomingAssignments'
 import SupervisorDashboard from './pages/SupervisorDashboard'
 import Settings from './pages/Settings'
@@ -87,7 +86,7 @@ export default function App() {
         <Route path="checkpoints" element={<Checkpoints />} />
         <Route path="checkpoints/create" element={<CreateCheckpoint />} />
         <Route path="patrols" element={<Patrols />} />
-        <Route path="upcoming-patrols" element={<UpcomingPatrols />} />
+        <Route path="upcoming-patrols" element={<Navigate to="/assignments" replace />} />
         <Route path="assignments" element={<UpcomingAssignments />} />
         <Route path="reports" element={<IncidentReports />} />
         <Route path="analytics" element={<Analytics />} />

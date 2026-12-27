@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
-import { getToken, getUser } from '../../auth/authStore'
-import api from '../../api/axios'
+import { NavLink } from 'react-router-dom'
+import { getUser } from '../../auth/authStore'
 import UserMenu from '../UserMenu'
 import {
   IconLayoutGrid,
-  IconClock,
-  IconAlertTriangle,
   IconList,
   IconFileChart,
   IconChartBar,
@@ -17,8 +14,6 @@ import {
   IconX,
 } from '@tabler/icons-react'
 
-const INCIDENTS_SEEN_AT_KEY = 'admin_incidents_seen_at_v1'
-
 const iconProps = {
   size: 20,
   strokeWidth: 1.8,
@@ -26,8 +21,6 @@ const iconProps = {
 }
 
 export default function Sidebar({ variant = 'desktop', onClose, onOpenProfile, onOpenChangePassword }) {
-  const location = useLocation()
-  const [incidentCount, setIncidentCount] = useState(0)
   const user = getUser()
   const isSupervisor = user?.role === 'supervisor'
   const [avatar, setAvatar] = useState(user?.avatar || '')
@@ -35,15 +28,11 @@ export default function Sidebar({ variant = 'desktop', onClose, onOpenProfile, o
   const operations = isSupervisor
     ? [
         { name: 'Command Center', path: '/supervisor-dashboard', icon: IconLayoutGrid },
-        { name: 'Upcoming Patrols', path: '/upcoming-patrols', icon: IconClock },
         { name: 'Assignments', path: '/assignments', icon: IconList },
-        { name: 'Incidents', path: '/incidents', icon: IconAlertTriangle },
       ]
     : [
         { name: 'Command Center', path: '/dashboard', icon: IconLayoutGrid },
-        { name: 'Upcoming Patrols', path: '/upcoming-patrols', icon: IconClock },
         { name: 'Assignments', path: '/assignments', icon: IconList },
-        { name: 'Incidents', path: '/incidents', icon: IconAlertTriangle },
       ]
 
   const evidence = [
@@ -67,69 +56,6 @@ export default function Sidebar({ variant = 'desktop', onClose, onOpenProfile, o
     { label: 'Evidence', items: evidence },
     { label: 'Setup', items: setup },
   ]
-
-  function getSeenAt() {
-    return localStorage.getItem(INCIDENTS_SEEN_AT_KEY)
-  }
-
-  function setSeenAt(value) {
-    if (!value) return
-    localStorage.setItem(INCIDENTS_SEEN_AT_KEY, value)
-  }
-
-  useEffect(() => {
-    let active = true
-
-    if (location.pathname === '/reports' || location.pathname === '/incidents') {
-      setIncidentCount(0)
-    }
-
-    async function loadIncidentCount(markAsSeen = false) {
-      try {
-        const token = getToken()
-        if (!token) return
-        const res = await api.get('/incidents', {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        if (active) {
-          const items = Array.isArray(res.data) ? res.data : []
-          const latestCreatedAt = items[0]?.createdAt || null
-
-          if (markAsSeen) {
-            if (latestCreatedAt) setSeenAt(latestCreatedAt)
-            setIncidentCount(0)
-            return
-          }
-
-          const seenAt = getSeenAt()
-          if (!seenAt) {
-            if (latestCreatedAt) setSeenAt(latestCreatedAt)
-            setIncidentCount(0)
-            return
-          }
-
-          const unseenCount = items.filter(incident => {
-            if (!incident?.createdAt) return false
-            return new Date(incident.createdAt) > new Date(seenAt)
-          }).length
-          setIncidentCount(unseenCount)
-        }
-      } catch {
-        // silent fail in nav badge
-      }
-    }
-
-    const onIncidentsChanged = () => loadIncidentCount()
-    window.addEventListener('incidents:changed', onIncidentsChanged)
-    loadIncidentCount(location.pathname === '/reports' || location.pathname === '/incidents')
-    const intervalId = setInterval(loadIncidentCount, 30000)
-
-    return () => {
-      active = false
-      window.removeEventListener('incidents:changed', onIncidentsChanged)
-      clearInterval(intervalId)
-    }
-  }, [location.pathname])
 
   // Listen for profile updates
   useEffect(() => {
@@ -196,11 +122,6 @@ export default function Sidebar({ variant = 'desktop', onClose, onOpenProfile, o
                 >
                   <Icon {...iconProps} />
                   <span>{name}</span>
-                  {name === 'Incidents' && incidentCount > 0 && (
-                    <span className="sidebar-badge" aria-label={`${incidentCount} open incidents`}>
-                      {incidentCount > 99 ? '99+' : incidentCount}
-                    </span>
-                  )}
                 </NavLink>
               ))}
             </div>

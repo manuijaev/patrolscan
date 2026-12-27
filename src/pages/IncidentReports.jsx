@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import Incidents from './Incidents'
 import Reports from './Reports'
 import PageHeader from '../components/ui/PageHeader'
@@ -17,7 +18,12 @@ const VIEWS = [
 ]
 
 export default function IncidentReports() {
-  const [activeView, setActiveView] = useState('reports')
+  const location = useLocation()
+  // If navigated here with ?view=incidents (e.g. from notification bell), start on incidents tab
+  const initialView = new URLSearchParams(location.search).get('view') === 'incidents'
+    ? 'incidents'
+    : 'reports'
+  const [activeView, setActiveView] = useState(initialView)
   const activeDetails = useMemo(() => VIEWS.find(view => view.key === activeView) || VIEWS[0], [activeView])
 
   return (

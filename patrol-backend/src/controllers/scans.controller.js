@@ -472,3 +472,32 @@ export async function sendAlert(req, res) {
     res.status(500).json({ error: error.message })
   }
 }
+
+// Acknowledge an emergency alert scan — sets alertAcknowledged=true in DB
+// This persists the acknowledgement so it survives server restarts
+export async function acknowledgeAlert(req, res) {
+  try {
+    const { id } = req.params
+    if (!id) return res.status(400).json({ error: 'Alert ID required' })
+
+    // Import Scan model directly
+    const { default: Scan } = await import('../db/models/Scan.js')
+    const scan = await Scan.findByPk(id)
+
+    if (!scan) return res.status(404).json({ error: 'Alert not found' })
+    if (scan.isAlert !== true) return res.status(400).json({ error: 'Not an alert scan' })
+
+    // Scope check — admin can only ack alerts from their accessible guards
+    const branchAdminId = await getBranchAdminId(req.user)
+    const accessibleIds = await getAccessibleGuardIds(req.user, branchAdminId)
+    if (!accessibleIds.includes(scan.guardId)) {
+      return res.status(403).json({ error: 'Forbidden' })
+    }
+
+    await scan.update({ alertAcknowledged: true })
+    res.json({ ok: true, id: scan.id })
+  } catch (error) {
+    console.error('[ACK ALERT]', error.message)
+    res.status(500).json({ error: error.message })
+  }
+}
