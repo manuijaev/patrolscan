@@ -15,8 +15,8 @@ const router = express.Router()
 // Unified endpoint: Update patrol mode and schedule together (admin/super-admin only)
 router.put('/patrol', requireAuth, requireRole(['admin']), updatePatrolSettings)
 
-// Get current patrol mode (admin/super-admin only)
-router.get('/patrol-mode', requireAuth, requireRole(['admin']), getPatrolMode)
+// Get current patrol mode (admin/supervisor can read, only admin can write)
+router.get('/patrol-mode', requireAuth, requireRole(['admin', 'supervisor']), getPatrolMode)
 
 // Update patrol mode legacy (admin/super-admin only)
 router.put('/patrol-mode', requireAuth, requireRole(['admin']), updatePatrolMode)
