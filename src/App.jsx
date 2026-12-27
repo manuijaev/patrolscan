@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard'
 import Patrols from './pages/Patrols'
 import Guards from './pages/Guards'
 import Checkpoints from './pages/Checkpoints'
+import CreateCheckpoint from './pages/CreateCheckpoint'
 import IncidentReports from './pages/IncidentReports'
 import Incidents from './pages/Incidents'
 import Analytics from './pages/Analytics'
@@ -83,6 +84,7 @@ export default function App() {
         <Route path="supervisor-dashboard" element={<SupervisorDashboard />} />
         <Route path="guards" element={<Guards />} />
         <Route path="checkpoints" element={<Checkpoints />} />
+        <Route path="checkpoints/create" element={<CreateCheckpoint />} />
         <Route path="patrols" element={<Patrols />} />
         <Route path="upcoming-patrols" element={<UpcomingPatrols />} />
         <Route path="assignments" element={<UpcomingAssignments />} />
