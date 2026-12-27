@@ -158,6 +158,28 @@ export default function EditAssignmentPanel({ assignment, guards, checkpoints, o
       console.error('Failed to update assignment:', err)
       const errorMessage = err.response?.data?.error || 'Failed to update assignment'
       toast.error(errorMessage)
+      
+      // Show conflicting assignment info if available
+      if (err.response?.data?.conflictingAssignment) {
+        const conflict = err.response.data.conflictingAssignment
+        const startTime = new Date(conflict.startsAt).toLocaleString('en-US', { 
+          timeZone: 'Africa/Nairobi',
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true
+        })
+        const endTime = new Date(conflict.endsAt).toLocaleString('en-US', { 
+          timeZone: 'Africa/Nairobi',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true
+        })
+        toast.error(`This guard already has an active assignment (${startTime} - ${endTime}). Cancel or edit that assignment first.`, {
+          duration: 6000
+        })
+      }
     } finally {
       setLoading(false)
     }

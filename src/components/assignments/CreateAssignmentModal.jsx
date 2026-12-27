@@ -70,7 +70,23 @@ export default function CreateAssignmentModal({ guards, checkpoints, patrolMode,
       // Show overlapping assignment info if available
       if (err.response?.data?.overlapping) {
         const overlap = err.response.data.overlapping
-        toast.error(`Overlapping with assignment from ${new Date(overlap.startsAt).toLocaleString()}`)
+        const startTime = new Date(overlap.startsAt).toLocaleString('en-US', { 
+          timeZone: 'Africa/Nairobi',
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true
+        })
+        const endTime = new Date(overlap.endsAt).toLocaleString('en-US', { 
+          timeZone: 'Africa/Nairobi',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true
+        })
+        toast.error(`This guard already has an active assignment (${startTime} - ${endTime}). Cancel or edit that assignment first.`, {
+          duration: 6000
+        })
       }
     } finally {
       setLoading(false)
