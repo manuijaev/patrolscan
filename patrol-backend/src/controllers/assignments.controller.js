@@ -96,10 +96,11 @@ export async function previewAssignment(req, res) {
       })
     }
     
-    // Check for overlapping assignments
+    // Check for overlapping assignments (only within this branch)
     const overlapping = await Assignment.findOne({
       where: {
         guardId,
+        adminId: branchAdminId,  // Only check overlaps within same branch
         status: { [Op.ne]: 'cancelled' },
         [Op.or]: [
           {
@@ -1236,6 +1237,7 @@ export async function updateAssignment(req, res) {
     if (changes.guardId || changes.startsAt || changes.endsAt) {
       const overlapCheck = await checkGuardOverlap(
         assignment.guardId,
+        assignment.adminId,  // Pass adminId to scope check to same branch
         assignment.startsAt,
         assignment.endsAt,
         assignment.id,
