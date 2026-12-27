@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { toast } from 'react-hot-toast'
-import { IconX, IconAlertTriangle } from '@tabler/icons-react'
+import { IconAlertTriangle } from '@tabler/icons-react'
 import api from '../../api/axios'
 import { getToken } from '../../auth/authStore'
 import { formatForDateTimeLocal, calculateDuration } from '../../utils/timezone'
+import Modal from '../ui/Modal'
 
 export default function EditAssignmentPanel({ assignment, guards, checkpoints, onClose, onSave }) {
   const [loading, setLoading] = useState(false)
@@ -197,164 +198,101 @@ export default function EditAssignmentPanel({ assignment, guards, checkpoints, o
 
   const guard = guards.find(g => g.id === assignment.guardId)
   const guardName = guard?.name || 'Unknown Guard'
+  
+  // Check if there are unsaved changes
+  const hasUnsavedChanges = 
+    (canEditGuard && formData.guardId !== assignment.guardId) ||
+    (canEditStartTime && formData.startsAt !== formatForDateTimeLocal(assignment.startsAt)) ||
+    (canEditEndTime && formData.endsAt !== formatForDateTimeLocal(assignment.endsAt)) ||
+    formData.notes !== (assignment.notes || '')
 
   return (
-    <>
-      {/* Mobile: Full screen overlay */}
-      <div className="fixed inset-0 bg-black/50 z-50 md:hidden" onClick={onClose}>
-        <div className="bg-[color:var(--panel)] h-full overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-          <EditPanelContent
-            assignment={assignment}
-            guardName={guardName}
-            guards={guards}
-            checkpoints={checkpoints}
-            formData={formData}
-            setFormData={setFormData}
-            warnings={warnings}
-            errors={errors}
-            canEditGuard={canEditGuard}
-            canEditStartTime={canEditStartTime}
-            canEditEndTime={canEditEndTime}
-            canEditCheckpoints={canEditCheckpoints}
-            canEditNotes={canEditNotes}
-            handleCheckpointToggle={handleCheckpointToggle}
-            handleSave={handleSave}
-            onClose={onClose}
-            loading={loading}
-          />
-        </div>
-      </div>
-
-      {/* Desktop: Side panel */}
-      <div className="hidden md:block fixed inset-0 bg-black/30 z-50" onClick={onClose}>
-        <div
-          className="absolute right-0 top-0 bottom-0 w-[400px] bg-[color:var(--panel)] border-l border-[color:var(--border)] shadow-xl overflow-y-auto"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <EditPanelContent
-            assignment={assignment}
-            guardName={guardName}
-            guards={guards}
-            checkpoints={checkpoints}
-            formData={formData}
-            setFormData={setFormData}
-            warnings={warnings}
-            errors={errors}
-            canEditGuard={canEditGuard}
-            canEditStartTime={canEditStartTime}
-            canEditEndTime={canEditEndTime}
-            canEditCheckpoints={canEditCheckpoints}
-            canEditNotes={canEditNotes}
-            handleCheckpointToggle={handleCheckpointToggle}
-            handleSave={handleSave}
-            onClose={onClose}
-            loading={loading}
-          />
-        </div>
-      </div>
-    </>
-  )
-}
-
-function EditPanelContent({
-  assignment,
-  guardName,
-  guards,
-  checkpoints,
-  formData,
-  setFormData,
-  warnings,
-  errors,
-  canEditGuard,
-  canEditStartTime,
-  canEditEndTime,
-  canEditCheckpoints,
-  canEditNotes,
-  handleCheckpointToggle,
-  handleSave,
-  onClose,
-  loading
-}) {
-  return (
-    <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-[color:var(--border)]">
-        <h2 className="text-lg font-semibold text-[color:var(--text)]">Edit Assignment</h2>
-        <button
-          onClick={onClose}
-          className="p-2 hover:bg-[color:var(--hover)] rounded-lg transition"
-        >
-          <IconX size={20} />
-        </button>
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title="Edit Assignment"
+      variant="panel"
+      size="md"
+      hasUnsavedChanges={hasUnsavedChanges}
+      primaryAction={{
+        label: 'Save changes',
+        onClick: handleSave,
+        loading: loading,
+        disabled: (canEditCheckpoints && formData.checkpointIds.length === 0) || !!errors.endsAt,
+        variant: 'primary'
+      }}
+      secondaryAction={{
+        label: 'Discard',
+        onClick: onClose,
+        disabled: loading
+      }}
+    >
+      <div className="space-y-3.5">
         {/* Guard info */}
         <div>
-          <p className="text-sm text-[color:var(--text-secondary)] mb-1">Guard</p>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-1.5">Guard</p>
           {canEditGuard ? (
             <select
               value={formData.guardId}
               onChange={(e) => setFormData(prev => ({ ...prev, guardId: Number(e.target.value) }))}
-              className="w-full px-3 py-2 bg-[color:var(--surface)] border border-[color:var(--border)] rounded-lg text-[color:var(--text)] focus:outline-none focus:ring-2 focus:ring-[color:var(--primary)]"
+              className="w-full px-3 py-2 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 rounded-lg text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-600"
             >
               {guards.map(g => (
                 <option key={g.id} value={g.id}>{g.name}</option>
               ))}
             </select>
           ) : (
-            <p className="text-base font-medium text-[color:var(--text)]">
+            <p className="text-base font-medium text-zinc-900 dark:text-white">
               {guardName}
               {assignment.status === 'in_progress' && (
-                <span className="ml-2 text-xs text-[color:var(--text-secondary)]]">• started {new Date(assignment.startsAt).toLocaleDateString()}</span>
+                <span className="ml-2 text-xs text-zinc-500">• started {new Date(assignment.startsAt).toLocaleDateString()}</span>
               )}
             </p>
           )}
         </div>
 
         {/* Start time */}
-        {canEditStartTime ? (
+        {canEditStartTime && (
           <div>
-            <label className="block text-sm text-[color:var(--text-secondary)] mb-1">
+            <label className="block text-sm text-zinc-600 dark:text-zinc-400 mb-1.5">
               Starts
             </label>
             <input
               type="datetime-local"
               value={formData.startsAt}
               onChange={(e) => setFormData(prev => ({ ...prev, startsAt: e.target.value }))}
-              className="w-full px-3 py-2 bg-[color:var(--surface)] border border-[color:var(--border)] rounded-lg text-[color:var(--text)] focus:outline-none focus:ring-2 focus:ring-[color:var(--primary)]"
+              className="w-full px-3 py-2 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 rounded-lg text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-600"
             />
           </div>
-        ) : null}
+        )}
 
         {/* End time */}
-        {canEditEndTime ? (
+        {canEditEndTime && (
           <div>
-            <label className="block text-sm text-[color:var(--text-secondary)] mb-1">
+            <label className="block text-sm text-zinc-600 dark:text-zinc-400 mb-1.5">
               Ends
             </label>
             <input
               type="datetime-local"
               value={formData.endsAt}
               onChange={(e) => setFormData(prev => ({ ...prev, endsAt: e.target.value }))}
-              className={`w-full px-3 py-2 bg-[color:var(--surface)] border rounded-lg text-[color:var(--text)] focus:outline-none focus:ring-2 focus:ring-[color:var(--primary)] ${
-                errors.endsAt ? 'border-red-500' : 'border-[color:var(--border)]'
+              className={`w-full px-3 py-2 bg-white dark:bg-zinc-950 border rounded-lg text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-600 ${
+                errors.endsAt ? 'border-red-500' : 'border-zinc-300 dark:border-zinc-700'
               }`}
             />
             {errors.endsAt && (
               <p className="text-xs text-red-500 mt-1">{errors.endsAt}</p>
             )}
           </div>
-        ) : null}
+        )}
 
         {/* Duration warning */}
         {warnings.length > 0 && (
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 flex items-start gap-2">
-            <IconAlertTriangle size={18} className="text-amber-500 flex-shrink-0 mt-0.5" />
+          <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-lg p-2.5 flex items-start gap-2">
+            <IconAlertTriangle size={16} className="text-amber-600 dark:text-amber-500 flex-shrink-0 mt-0.5" />
             <div className="flex-1">
               {warnings.map((warning, idx) => (
-                <p key={idx} className="text-sm text-amber-600 dark:text-amber-400">{warning}</p>
+                <p key={idx} className="text-xs text-amber-700 dark:text-amber-400">{warning}</p>
               ))}
             </div>
           </div>
@@ -363,73 +301,55 @@ function EditPanelContent({
         {/* Checkpoints */}
         {canEditCheckpoints && (
           <div>
-            <label className="block text-sm text-[color:var(--text-secondary)] mb-2">
+            <label className="block text-sm text-zinc-600 dark:text-zinc-400 mb-2">
               Checkpoints
             </label>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {checkpoints.map(cp => (
                 <label
                   key={cp.id}
-                  className="flex items-center gap-2 p-2 hover:bg-[color:var(--hover)] rounded-lg cursor-pointer transition"
+                  className="flex items-center gap-2 p-2 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded-lg cursor-pointer transition"
                 >
                   <input
                     type="checkbox"
                     checked={formData.checkpointIds.includes(String(cp.id))}
                     onChange={() => handleCheckpointToggle(cp.id)}
-                    className="w-4 h-4 text-[color:var(--primary)] focus:ring-2 focus:ring-[color:var(--primary)] rounded"
+                    className="w-4 h-4 text-red-600 focus:ring-2 focus:ring-red-600 rounded border-zinc-300 dark:border-zinc-700"
                   />
-                  <span className="text-sm text-[color:var(--text)]">{cp.name}</span>
+                  <span className="text-sm text-zinc-900 dark:text-white">{cp.name}</span>
                 </label>
               ))}
             </div>
             {formData.checkpointIds.length === 0 && (
-              <p className="text-xs text-red-500 mt-2">At least one checkpoint is required</p>
+              <p className="text-xs text-red-500 mt-1.5">At least one checkpoint is required</p>
             )}
           </div>
         )}
 
         {/* Notes */}
         <div>
-          <label className="block text-sm text-[color:var(--text-secondary)] mb-1">
+          <label className="block text-sm text-zinc-600 dark:text-zinc-400 mb-1.5">
             Notes
           </label>
           <textarea
             value={formData.notes}
             onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
             disabled={!canEditNotes}
-            rows={4}
-            className="w-full px-3 py-2 bg-[color:var(--surface)] border border-[color:var(--border)] rounded-lg text-[color:var(--text)] focus:outline-none focus:ring-2 focus:ring-[color:var(--primary)] resize-none"
+            rows={3}
+            className="w-full px-3 py-2 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 rounded-lg text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-600 resize-none text-sm"
             placeholder="Add notes about this assignment..."
           />
         </div>
 
         {/* Guard change message */}
         {!canEditGuard && assignment.status === 'in_progress' && (
-          <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3">
-            <p className="text-sm text-blue-600 dark:text-blue-400">
+          <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 rounded-lg p-2.5">
+            <p className="text-xs text-blue-700 dark:text-blue-400">
               To change the guard, use <strong>Reassign</strong>, so earlier scans stay with {guardName}.
             </p>
           </div>
         )}
       </div>
-
-      {/* Footer */}
-      <div className="border-t border-[color:var(--border)] p-4 flex gap-3">
-        <button
-          onClick={onClose}
-          disabled={loading}
-          className="flex-1 px-4 py-2 border border-[color:var(--border)] rounded-lg text-[color:var(--text)] hover:bg-[color:var(--hover)] transition disabled:opacity-50"
-        >
-          Discard
-        </button>
-        <button
-          onClick={handleSave}
-          disabled={loading || (canEditCheckpoints && formData.checkpointIds.length === 0) || !!errors.endsAt}
-          className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {loading ? 'Saving...' : 'Save changes'}
-        </button>
-      </div>
-    </div>
+    </Modal>
   )
 }
