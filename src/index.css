@@ -1163,3 +1163,113 @@ body.auth-no-scroll {
     stroke-dashoffset: 0;
   }
 }
+
+
+/* Modal Animations */
+.modal-overlay-enter {
+  animation: fadeIn 0.2s ease-out;
+}
+
+.modal-overlay-exit {
+  animation: fadeOut 0.2s ease-out;
+}
+
+.modal-scale-in {
+  animation: scaleIn 0.2s ease-out;
+}
+
+.modal-scale-out {
+  animation: scaleOut 0.2s ease-out;
+}
+
+.modal-slide-in-right {
+  animation: slideInRight 0.22s ease-out;
+}
+
+.modal-slide-out-right {
+  animation: slideOutRight 0.22s ease-out;
+}
+
+.modal-slide-up {
+  animation: slideUp 0.25s ease-out;
+}
+
+.modal-slide-down {
+  animation: slideDown 0.25s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes scaleOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideDown {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
