@@ -32,8 +32,17 @@ export async function getMyPatrol(req, res) {
       // Assignment time window has passed, update status
       const { getAssignmentProgress } = await import('../utils/rounds.js')
       const progress = await getAssignmentProgress(currentAssignment.id)
-      const allCompleted = progress.total > 0 && progress.completed === progress.total
-      const newStatus = allCompleted ? 'completed' : 'ended'
+      
+      let newStatus
+      if (progress.total === 0) {
+        newStatus = 'missed' // No checkpoints at all
+      } else if (progress.completed === progress.total) {
+        newStatus = 'completed' // All checkpoints scanned
+      } else if (progress.completed > 0) {
+        newStatus = 'partial' // Some checkpoints scanned
+      } else {
+        newStatus = 'missed' // No checkpoints scanned
+      }
       
       await currentAssignment.update({ status: newStatus })
       currentAssignment = null // No longer "current" assignment

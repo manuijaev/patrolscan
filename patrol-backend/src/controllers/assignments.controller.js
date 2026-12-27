@@ -375,8 +375,8 @@ async function getAssignmentDisplayFields(assignment) {
   } else {
     // For SCHEDULED mode: get round info and next checkpoint
     
-    // If assignment has ended, don't show next checkpoint info
-    if (assignment.status === 'ended' || assignment.status === 'completed') {
+    // If assignment has ended (completed, partial, or missed), don't show next checkpoint info
+    if (['completed', 'partial', 'missed', 'cancelled'].includes(assignment.status)) {
       const rounds = await PatrolRound.findAll({
         where: { 
           assignmentId: assignment.id,
@@ -586,10 +586,19 @@ export async function getAssignments(req, res) {
     const enriched = await Promise.all(assignments.map(async (assignment) => {
       // Auto-update assignment status if it has ended
       if (assignment.status === 'in_progress' && now > new Date(assignment.endsAt)) {
-        // Check if all checkpoints were completed
+        // Check progress to determine final status
         const progress = await getAssignmentProgress(assignment.id)
-        const allCompleted = progress.total > 0 && progress.completed === progress.total
-        const newStatus = allCompleted ? 'completed' : 'ended'
+        
+        let newStatus
+        if (progress.total === 0) {
+          newStatus = 'missed' // No checkpoints at all
+        } else if (progress.completed === progress.total) {
+          newStatus = 'completed' // All checkpoints scanned
+        } else if (progress.completed > 0) {
+          newStatus = 'partial' // Some checkpoints scanned
+        } else {
+          newStatus = 'missed' // No checkpoints scanned
+        }
         
         // Update in database
         await assignment.update({ status: newStatus })

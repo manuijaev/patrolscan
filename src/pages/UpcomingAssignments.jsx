@@ -144,7 +144,7 @@ export default function UpcomingAssignments() {
   const stats = {
     active: assignments.filter(a => a.status === 'in_progress').length,
     upcoming: assignments.filter(a => a.status === 'upcoming').length,
-    ended: assignments.filter(a => ['completed', 'ended'].includes(a.status)).length,
+    ended: assignments.filter(a => ['completed', 'partial', 'missed'].includes(a.status)).length,
     cancelled: assignments.filter(a => a.status === 'cancelled').length
   }
 
@@ -164,7 +164,7 @@ export default function UpcomingAssignments() {
   } else if (statusFilter === 'upcoming') {
     filteredAssignments = assignments.filter(a => a.status === 'upcoming')
   } else if (statusFilter === 'ended') {
-    filteredAssignments = assignments.filter(a => ['completed', 'ended'].includes(a.status))
+    filteredAssignments = assignments.filter(a => ['completed', 'partial', 'missed'].includes(a.status))
   } else if (statusFilter === 'cancelled') {
     filteredAssignments = assignments.filter(a => a.status === 'cancelled')
   }
