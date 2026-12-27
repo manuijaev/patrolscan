@@ -41,7 +41,7 @@ export default function Settings() {
       // Load patrol mode
       const modeRes = await api.get('/settings/patrol-mode', {
         headers: { Authorization: `Bearer ${token}` }
-      })
+      }).catch(() => ({ data: { patrolMode: 'FREE' } }))
       const currentMode = modeRes.data.patrolMode || 'FREE'
       setPatrolMode(currentMode)
       setSelectedMode(currentMode)

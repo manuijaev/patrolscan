@@ -172,7 +172,7 @@ export default function ScanQR() {
         const token = getToken()
         const modeRes = await api.get('/settings/patrol-mode', {
           headers: { Authorization: `Bearer ${token}` }
-        })
+        }).catch(() => ({ data: { patrolMode: 'FREE' } }))
         
         if (modeRes.data.patrolMode === 'SCHEDULED') {
           // Check for open rounds
