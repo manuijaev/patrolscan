@@ -111,7 +111,7 @@ export const updatePatrolSettings = async (req, res) => {
       targetId:   null,
       details: {
         patrolMode,
-        scheduleConfig: scheduleSnapshot || null
+        scheduleConfig: scheduleConfig || null
       }
     })
     
