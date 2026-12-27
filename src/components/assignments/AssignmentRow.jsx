@@ -9,6 +9,7 @@ import {
   IconQrcode
 } from '@tabler/icons-react'
 import StatusBadge from '../ui/StatusBadge'
+import Modal from '../ui/Modal'
 import { formatNairobiRange } from '../../utils/timezone'
 
 export default function AssignmentRow({ 
@@ -398,40 +399,32 @@ export default function AssignmentRow({
       )}
       
       {/* QR Codes Modal */}
-      {showQRModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowQRModal(false)}>
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-4xl w-full max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">Checkpoint QR Codes</h3>
-              <button
-                onClick={() => setShowQRModal(false)}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition"
-              >
-                <IconAlertCircle size={20} />
-              </button>
+      <Modal
+        isOpen={showQRModal}
+        onClose={() => setShowQRModal(false)}
+        title="Checkpoint QR Codes"
+        variant="modal"
+        size="xl"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {assignmentCheckpoints.map(checkpoint => (
+            <div key={checkpoint.id} className="border border-zinc-200 dark:border-zinc-700 rounded-lg p-3 text-center bg-white dark:bg-zinc-800/50">
+              <h4 className="font-medium text-sm mb-1">{checkpoint.name}</h4>
+              {checkpoint.location && (
+                <p className="text-xs text-zinc-500 mb-2">{checkpoint.location}</p>
+              )}
+              <div className="flex justify-center bg-white p-3 rounded-lg border border-zinc-100">
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(JSON.stringify({ type: 'patrol-checkpoint', id: checkpoint.id, name: checkpoint.name }))}`}
+                  alt={`QR code for ${checkpoint.name}`}
+                  className="w-32 h-32"
+                />
+              </div>
+              <p className="text-xs text-zinc-400 mt-2 font-mono truncate">{checkpoint.id}</p>
             </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {assignmentCheckpoints.map(checkpoint => (
-                <div key={checkpoint.id} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 text-center">
-                  <h4 className="font-medium mb-2">{checkpoint.name}</h4>
-                  {checkpoint.location && (
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">{checkpoint.location}</p>
-                  )}
-                  <div className="flex justify-center bg-white p-4 rounded-lg">
-                    <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(checkpoint.id)}`}
-                      alt={`QR code for ${checkpoint.name}`}
-                      className="w-48 h-48"
-                    />
-                  </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 font-mono">{checkpoint.id}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+          ))}
         </div>
-      )}
+      </Modal>
       
       {/* Rounds Detail Modal (SCHEDULED mode only) */}
       {showRoundsModal && assignment.mode === 'SCHEDULED' && (

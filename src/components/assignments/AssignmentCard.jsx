@@ -12,6 +12,7 @@ import {
   IconUserPlus
 } from '@tabler/icons-react'
 import StatusBadge from '../ui/StatusBadge'
+import Modal from '../ui/Modal'
 import api from '../../api/axios'
 import { getToken } from '../../auth/authStore'
 
@@ -359,50 +360,72 @@ export default function AssignmentCard({
       </div>
 
       {/* Cancel dialog */}
-      {showCancelDialog && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-[color:var(--panel)] rounded-lg p-6 max-w-md w-full">
-            <h3 className="text-lg font-semibold mb-4">Cancel Assignment</h3>
-            <p className="text-sm text-[color:var(--text-muted)] mb-4">
-              Cancel assignment for {guardName}? This will stop all future rounds.
-            </p>
+      <Modal
+        isOpen={showCancelDialog}
+        onClose={() => setShowCancelDialog(false)}
+        title={`Cancel ${guardName}'s assignment?`}
+        variant="dialog"
+        size="sm"
+        primaryAction={{
+          label: `Cancel ${guardName}'s assignment`,
+          onClick: handleCancelSubmit,
+          variant: 'danger'
+        }}
+        secondaryAction={{
+          label: 'Keep Assignment',
+          onClick: () => setShowCancelDialog(false)
+        }}
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            This will stop all future slots. Completed scans will remain in the logs.
+          </p>
+          <div>
+            <label className="block text-sm font-medium mb-1.5 text-zinc-700 dark:text-zinc-300">
+              Reason (optional)
+            </label>
             <input
               type="text"
-              placeholder="Reason (optional)"
+              placeholder="Why is this being cancelled?"
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
-              className="w-full px-3 py-2 rounded border border-[color:var(--border)] bg-[color:var(--bg-muted)] mb-4"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-red-500"
+              autoFocus
             />
-            <div className="flex gap-2 justify-end">
-              <button
-                onClick={() => setShowCancelDialog(false)}
-                className="ui-btn ui-btn-secondary"
-              >
-                Keep Assignment
-              </button>
-              <button
-                onClick={handleCancelSubmit}
-                className="ui-btn bg-[color:var(--danger)] hover:bg-red-700 text-white"
-              >
-                Cancel Assignment
-              </button>
-            </div>
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* Reassign dialog */}
-      {showReassignDialog && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-[color:var(--panel)] rounded-lg p-6 max-w-md w-full">
-            <h3 className="text-lg font-semibold mb-4">Reassign to Another Guard</h3>
-            <p className="text-sm text-[color:var(--text-muted)] mb-4">
-              Transfer this assignment to a different guard. Completed work stays with {guardName}.
-            </p>
+      <Modal
+        isOpen={showReassignDialog}
+        onClose={() => setShowReassignDialog(false)}
+        title={`Reassign ${guardName}'s assignment`}
+        variant="dialog"
+        size="sm"
+        primaryAction={{
+          label: 'Reassign',
+          onClick: handleReassignSubmit,
+          disabled: !newGuardId
+        }}
+        secondaryAction={{
+          label: 'Cancel',
+          onClick: () => setShowReassignDialog(false)
+        }}
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Transfer this assignment to another guard. {guardName}'s completed work will remain in the logs.
+          </p>
+          <div>
+            <label className="block text-sm font-medium mb-1.5 text-zinc-700 dark:text-zinc-300">
+              New Guard
+            </label>
             <select
               value={newGuardId}
               onChange={(e) => setNewGuardId(e.target.value)}
-              className="w-full px-3 py-2 rounded border border-[color:var(--border)] bg-[color:var(--bg-muted)] mb-3"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-red-500"
+              autoFocus
             >
               <option value="">Select guard...</option>
               {guards
@@ -411,31 +434,21 @@ export default function AssignmentCard({
                   <option key={g.id} value={g.id}>{g.name}</option>
                 ))}
             </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1.5 text-zinc-700 dark:text-zinc-300">
+              Notes (optional)
+            </label>
             <input
               type="text"
-              placeholder="Notes (optional)"
+              placeholder="Reason for reassignment..."
               value={reassignNotes}
               onChange={(e) => setReassignNotes(e.target.value)}
-              className="w-full px-3 py-2 rounded border border-[color:var(--border)] bg-[color:var(--bg-muted)] mb-4"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-red-500"
             />
-            <div className="flex gap-2 justify-end">
-              <button
-                onClick={() => setShowReassignDialog(false)}
-                className="ui-btn ui-btn-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleReassignSubmit}
-                disabled={!newGuardId}
-                className="ui-btn ui-btn-primary disabled:opacity-50"
-              >
-                Reassign
-              </button>
-            </div>
           </div>
         </div>
-      )}
+      </Modal>
     </>
   )
 }
