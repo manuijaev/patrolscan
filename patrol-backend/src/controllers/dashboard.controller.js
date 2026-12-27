@@ -3,6 +3,7 @@ import { getAllCheckpoints } from '../db/models/index.js'
 import { getGuardsWithCheckpoints, getCheckpointResetDate } from '../db/models/index.js'
 import { getBranchAdminId, getAccessibleGuardIds, filterScansByGuardIds, filterIncidentsByGuardIds } from '../utils/access.js'
 import { getAll as getAllIncidents } from '../data/incidents.js'
+import { Op } from 'sequelize'
 
 const RESPONSE_SLA_SECONDS = 15 * 60
 const notificationStateByAdmin = new Map()
@@ -496,10 +497,25 @@ export async function getNotifications(req, res) {
     }
 
     // 4) Successful scans (informational/other)
+    // Only show scans that successfully linked to a round (not orphaned scans)
     // Use midnight today instead of 24 hours ago for proper "today" filtering
     const midnightToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    
+    // Get scans that have been linked to round_checkpoints (successfully counted)
+    const { default: RoundCheckpoint } = await import('../db/models/RoundCheckpoint.js')
+    const linkedScanIds = new Set(
+      (await RoundCheckpoint.findAll({
+        attributes: ['scanId'],
+        where: { scanId: { [Op.ne]: null } }
+      })).map(rc => rc.scanId)
+    )
+    
     const successfulScans = regularScans
-      .filter(s => new Date(s.scannedAt) >= midnightToday && s.result !== 'failed')
+      .filter(s => 
+        new Date(s.scannedAt) >= midnightToday && 
+        s.result !== 'failed' &&
+        linkedScanIds.has(s.id) // Only scans that linked to a round
+      )
       .sort((a, b) => new Date(b.scannedAt) - new Date(a.scannedAt))
 
     for (const scan of successfulScans.slice(0, 15)) {

@@ -104,7 +104,16 @@ export default function GuardLogin() {
           <label className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)]">
             {guardProfile ? 'Confirm to continue' : 'Enter your 4-digit PIN'}
           </label>
-          <div className="pin-dots">
+          
+          {/* Visual PIN dots - tappable to focus input */}
+          <div 
+            className="pin-dots cursor-pointer"
+            onClick={() => {
+              if (!guardProfile && !loading && !success) {
+                document.getElementById('pin-input')?.focus()
+              }
+            }}
+          >
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
@@ -115,8 +124,10 @@ export default function GuardLogin() {
             ))}
           </div>
 
+          {/* Hidden native input for keyboard */}
           {!guardProfile && (
             <input
+              id="pin-input"
               type="text"
               inputMode="numeric"
               pattern="[0-9]*"
@@ -135,9 +146,13 @@ export default function GuardLogin() {
                   setGuardProfile(null)
                 }
               }}
-              className="w-full text-center text-3xl sm:text-4xl tracking-[1em] font-mono bg-transparent border-none focus:outline-none text-transparent caret-[color:var(--accent)] selection:bg-[color:var(--accent-soft)]"
-              style={{ WebkitTextSecurity: 'disc', textSecurity: 'disc' }}
-              placeholder=""
+              className="sr-only"
+              style={{ 
+                position: 'absolute',
+                left: '-9999px',
+                width: '1px',
+                height: '1px'
+              }}
               autoFocus
               autoComplete="off"
               disabled={loading || success}

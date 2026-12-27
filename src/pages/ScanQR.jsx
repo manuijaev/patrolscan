@@ -188,67 +188,24 @@ export default function ScanQR() {
     }
   }
 
-  // Check if guard is authorized to scan
-  async function checkScanAuthorization() {
-    // Extract values at function call time
-    const currentHasAssignment = patrolData?.hasAssignment
-    
-    try {
-      const token = getToken()
-      const res = await api.get('/guards/me/scan-authorization', {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      
-      return {
-        authorized: res.data.authorized || false,
-        reason: res.data.reason || 'Not authorized'
-      }
-    } catch (err) {
-      // If endpoint doesn't exist, check locally
-      // Guard is authorized if:
-      // 1. They have an active assignment, OR
-      // 2. Their branch is in SCHEDULED mode and there are open rounds
-      
-      if (currentHasAssignment) {
-        return { authorized: true, reason: 'Active assignment' }
-      }
-      
-      // Check if branch has SCHEDULED mode with open rounds
-      try {
-        const token = getToken()
-        const modeRes = await api.get('/settings/patrol-mode', {
-          headers: { Authorization: `Bearer ${token}` }
-        }).catch(() => ({ data: { patrolMode: 'FREE' } }))
-        
-        if (modeRes.data.patrolMode === 'SCHEDULED') {
-          // Check for open rounds
-          const roundsRes = await api.get('/guards/me/open-rounds', {
-            headers: { Authorization: `Bearer ${token}` }
-          })
-          
-          if (roundsRes.data && roundsRes.data.length > 0) {
-            return { authorized: true, reason: 'Open rounds available' }
-          }
-        }
-      } catch (err) {
-        console.error('Authorization check error:', err)
-      }
-      
-      return { 
-        authorized: false, 
-        reason: 'You are not assigned to any patrol. Contact your supervisor for assignment.' 
-      }
-    }
-  }
-
   // Scanner functions
   const startScanner = useCallback(async () => {
     if (scanState === 'checking' || scanState === 'cooldown' || scanState === 'extracting' || scanState === 'detected') return
     
-    const authCheck = await checkScanAuthorization()
-    
-    if (!authCheck.authorized) {
-      toast.error(authCheck.reason, { duration: 4000 })
+    // Check authorization first
+    try {
+      const token = getToken()
+      const authRes = await api.get('/guards/me/scan-authorization', {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      
+      if (!authRes.data.authorized) {
+        toast.error(authRes.data.reason || 'Not authorized to scan', { duration: 5000 })
+        return
+      }
+    } catch (err) {
+      console.error('Authorization check failed:', err)
+      toast.error('Failed to verify authorization. Please try again.', { duration: 4000 })
       return
     }
 
@@ -282,7 +239,7 @@ export default function ScanQR() {
         toast.error('No camera found')
       }
     }
-  }, [scanState, startCamera, patrolData, videoRef])
+  }, [scanState, startCamera, videoRef])
 
   const closeScanner = useCallback(async () => {
     await stopCamera()
