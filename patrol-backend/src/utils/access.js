@@ -45,8 +45,9 @@ export async function getBranchAdminId(user) {
     }
     
     // managerId is the Sequelize camelCase alias for manager_id column
+    // If no manager assigned, supervisor acts as their own branch admin
     if (!supervisor.managerId) {
-      throw new Error(`Supervisor ${user.id} has no manager_id assigned`)
+      return user.id // Supervisor is their own branch admin
     }
     
     return supervisor.managerId
@@ -71,11 +72,12 @@ export async function getBranchAdminId(user) {
       throw new Error(`Guard's supervisor not found: ${guard.supervisorId}`)
     }
     
-    if (!supervisor.manager_id) {
-      throw new Error(`Guard's supervisor ${supervisor.id} has no manager_id assigned`)
+    // If supervisor has no manager, supervisor acts as branch admin
+    if (!supervisor.managerId) {
+      return supervisor.id
     }
     
-    return supervisor.manager_id
+    return supervisor.managerId
   }
 
   throw new Error(`Unknown user role: ${user.role}`)
