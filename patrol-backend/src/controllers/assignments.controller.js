@@ -96,11 +96,15 @@ export async function previewAssignment(req, res) {
       })
     }
     
-    // Check for overlapping assignments (only within this branch)
+    // Check for overlapping assignments (only within the user's hierarchy)
+    // A guard can't have overlapping assignments from the same admin hierarchy
+    const { getAccessibleAdminIds } = await import('../utils/access.js')
+    const accessibleAdminIds = await getAccessibleAdminIds(req.user, branchAdminId)
+    
     const overlapping = await Assignment.findOne({
       where: {
         guardId,
-        adminId: branchAdminId,  // Only check overlaps within same branch
+        adminId: { [Op.in]: accessibleAdminIds },  // Check within hierarchy
         status: { [Op.ne]: 'cancelled' },
         [Op.or]: [
           {
@@ -352,29 +356,32 @@ async function getAssignmentDisplayFields(assignment) {
   
   if (assignment.mode === 'FREE') {
     // For FREE mode: count scans today
+    // Get all round IDs for this assignment
     const rounds = await PatrolRound.findAll({
       where: { 
         assignmentId: assignment.id,
         status: { [Op.notIn]: ['cancelled'] }
       },
-      include: [{
-        model: RoundCheckpoint,
-        as: 'checkpoints',
+      attributes: ['id']
+    })
+    
+    const roundIds = rounds.map(r => r.id)
+    
+    // Count scanned checkpoints today across all rounds
+    let scannedToday = 0
+    if (roundIds.length > 0) {
+      const scannedCheckpoints = await RoundCheckpoint.count({
         where: {
+          roundId: { [Op.in]: roundIds },
           scanId: { [Op.ne]: null },  // Has a scan
           scannedAt: {
             [Op.gte]: todayStartUTC,
             [Op.lt]: todayEndUTC
           }
-        },
-        required: false
-      }]
-    })
-    
-    // Count unique scanned checkpoints today
-    const scannedToday = rounds.reduce((sum, round) => {
-      return sum + (round.checkpoints ? round.checkpoints.length : 0)
-    }, 0)
+        }
+      })
+      scannedToday = scannedCheckpoints
+    }
     
     return {
       scansToday: scannedToday
@@ -387,10 +394,7 @@ async function getAssignmentDisplayFields(assignment) {
         status: { [Op.notIn]: ['cancelled'] }
       },
       order: [['startsAt', 'ASC']],
-      include: [{
-        model: RoundCheckpoint,
-        as: 'checkpoints'
-      }]
+      attributes: ['id', 'startsAt', 'endsAt', 'graceMinutes', 'status']
     })
     
     if (rounds.length === 0) {
@@ -417,33 +421,37 @@ async function getAssignmentDisplayFields(assignment) {
       if (now >= roundStart && now <= graceEnd) {
         currentRoundIndex = i
         
+        // Get checkpoints for this round
+        const roundCheckpoints = await RoundCheckpoint.findAll({
+          where: { roundId: round.id },
+          order: [['id', 'ASC']]
+        })
+        
         // Find next uncompleted checkpoint in this round
-        if (round.checkpoints) {
-          const nextUncompleted = round.checkpoints.find(rc => !rc.scanId)
-          if (nextUncompleted) {
-            // Get checkpoint details
-            const allCheckpoints = await getAllCheckpoints()
-            const checkpoint = allCheckpoints.find(cp => String(cp.id) === String(nextUncompleted.checkpointId))
+        const nextUncompleted = roundCheckpoints.find(rc => !rc.scanId)
+        if (nextUncompleted) {
+          // Get checkpoint details
+          const allCheckpoints = await getAllCheckpoints()
+          const checkpoint = allCheckpoints.find(cp => String(cp.id) === String(nextUncompleted.checkpointId))
+          
+          if (checkpoint) {
+            nextCheckpoint = {
+              name: checkpoint.name,
+              id: checkpoint.id
+            }
             
-            if (checkpoint) {
-              nextCheckpoint = {
-                name: checkpoint.name,
-                id: checkpoint.id
-              }
-              
-              // Calculate time to end of round
-              const timeLeft = graceEnd - now
-              const minutesLeft = Math.floor(timeLeft / (60 * 1000))
-              
-              if (minutesLeft < 60) {
-                timeToNext = `${minutesLeft} min`
-              } else {
-                const hoursLeft = Math.floor(minutesLeft / 60)
-                const remainingMins = minutesLeft % 60
-                timeToNext = remainingMins > 0 
-                  ? `${hoursLeft}h ${remainingMins}m` 
-                  : `${hoursLeft}h`
-              }
+            // Calculate time to end of round
+            const timeLeft = graceEnd - now
+            const minutesLeft = Math.floor(timeLeft / (60 * 1000))
+            
+            if (minutesLeft < 60) {
+              timeToNext = `${minutesLeft} min`
+            } else {
+              const hoursLeft = Math.floor(minutesLeft / 60)
+              const remainingMins = minutesLeft % 60
+              timeToNext = remainingMins > 0 
+                ? `${hoursLeft}h ${remainingMins}m` 
+                : `${hoursLeft}h`
             }
           }
         }
@@ -452,9 +460,15 @@ async function getAssignmentDisplayFields(assignment) {
         // This is a future round, use it as next
         currentRoundIndex = Math.max(0, i - 1)
         
+        // Get checkpoints for this round
+        const roundCheckpoints = await RoundCheckpoint.findAll({
+          where: { roundId: round.id },
+          order: [['id', 'ASC']]
+        })
+        
         // Get first checkpoint of this round
-        if (round.checkpoints && round.checkpoints.length > 0) {
-          const firstCheckpoint = round.checkpoints[0]
+        if (roundCheckpoints.length > 0) {
+          const firstCheckpoint = roundCheckpoints[0]
           const allCheckpoints = await getAllCheckpoints()
           const checkpoint = allCheckpoints.find(cp => String(cp.id) === String(firstCheckpoint.checkpointId))
           
@@ -505,14 +519,15 @@ export async function getAssignments(req, res) {
   try {
     const { guardId, status, date, startDate, endDate } = req.query
     
-    // Get branch admin ID and accessible guard IDs
-    const { getBranchAdminId, getAccessibleGuardIds } = await import('../utils/access.js')
+    // Get branch admin ID, accessible admin IDs, and accessible guard IDs
+    const { getBranchAdminId, getAccessibleGuardIds, getAccessibleAdminIds } = await import('../utils/access.js')
     const branchAdminId = await getBranchAdminId(req.user)
     const accessibleGuardIds = await getAccessibleGuardIds(req.user, branchAdminId)
+    const accessibleAdminIds = await getAccessibleAdminIds(req.user, branchAdminId)
     
     const where = { 
-      adminId: branchAdminId,  // Only assignments in this branch
-      guardId: { [Op.in]: accessibleGuardIds }  // Only accessible guards
+      adminId: { [Op.in]: accessibleAdminIds },  // Show assignments from hierarchy
+      guardId: { [Op.in]: accessibleGuardIds }   // Only accessible guards
     }
     
     if (guardId) {
@@ -1235,9 +1250,12 @@ export async function updateAssignment(req, res) {
     
     // Check for overlaps if guard or time changed
     if (changes.guardId || changes.startsAt || changes.endsAt) {
+      const { getAccessibleAdminIds } = await import('../utils/access.js')
+      const accessibleAdminIds = await getAccessibleAdminIds(req.user, branchAdminId)
+      
       const overlapCheck = await checkGuardOverlap(
         assignment.guardId,
-        assignment.adminId,  // Pass adminId to scope check to same branch
+        accessibleAdminIds,  // Pass array of accessible admin IDs
         assignment.startsAt,
         assignment.endsAt,
         assignment.id,

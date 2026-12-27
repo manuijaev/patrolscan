@@ -37,19 +37,24 @@ export function validateShiftDuration(startsAt, endsAt) {
 }
 
 /**
- * Check for overlapping assignments for the same guard within the same branch
+ * Check for overlapping assignments for the same guard within a set of admins
  * @param {number} guardId 
- * @param {number} adminId - Branch admin ID to scope the check
+ * @param {number|number[]} adminIds - Admin ID(s) to scope the check (can be single ID or array)
  * @param {Date} startsAt 
  * @param {Date} endsAt 
  * @param {number} excludeAssignmentId - Optional assignment to exclude (for updates)
  * @param {Transaction} transaction 
  * @returns {Object} { hasOverlap: boolean, conflictingAssignment?: Object }
  */
-export async function checkGuardOverlap(guardId, adminId, startsAt, endsAt, excludeAssignmentId = null, transaction = null) {
+export async function checkGuardOverlap(guardId, adminIds, startsAt, endsAt, excludeAssignmentId = null, transaction = null) {
+  // Handle both single ID and array of IDs
+  const adminIdFilter = Array.isArray(adminIds) 
+    ? { [Op.in]: adminIds }
+    : adminIds
+    
   const whereClause = {
     guardId,
-    adminId,  // Only check within the same branch
+    adminId: adminIdFilter,  // Check within specified admin(s)
     status: { [Op.notIn]: ['cancelled'] },
     [Op.or]: [
       // New assignment starts during existing assignment

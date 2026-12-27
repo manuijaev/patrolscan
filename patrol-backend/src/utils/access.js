@@ -146,6 +146,50 @@ export async function getAccessibleGuardIds(user, branchAdminId) {
   return []
 }
 
+/**
+ * Get IDs of admins whose assignments should be visible to a user
+ * Super-admin: ALL admins
+ * Admin: themselves + their supervisors
+ * Supervisor: only themselves
+ * 
+ * @param {Object} user - User object from req.user
+ * @param {number} branchAdminId - Branch admin ID (from getBranchAdminId)
+ * @returns {Promise<number[]>} Array of accessible admin IDs
+ */
+export async function getAccessibleAdminIds(user, branchAdminId) {
+  const Admin = (await import('../db/models/Admin.js')).default
+  
+  // Super-admin can see all assignments
+  if (user.role === 'super-admin') {
+    const allAdmins = await Admin.findAll({
+      where: { isActive: true },
+      attributes: ['id']
+    })
+    return allAdmins.map(a => a.id)
+  }
+  
+  // Admin can see their own + their supervisors' assignments
+  if (user.role === 'admin') {
+    const supervisors = await Admin.findAll({
+      where: {
+        role: 'supervisor',
+        managerId: branchAdminId,
+        isActive: true
+      },
+      attributes: ['id']
+    })
+    
+    return [branchAdminId, ...supervisors.map(s => s.id)]
+  }
+  
+  // Supervisor can only see their own assignments
+  if (user.role === 'supervisor') {
+    return [user.id]
+  }
+  
+  return []
+}
+
 export function guardBelongsToUser(user, guard) {
   if (!guard) return false
   if (user?.role === 'supervisor') {
