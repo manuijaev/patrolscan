@@ -172,7 +172,11 @@ export const updatePatrolSettings = async (req, res) => {
         frequencyMinutes: updatedConfig.frequencyMinutes,
         graceMinutes: updatedConfig.graceMinutes
       } : null,
-      note: 'Changes apply to shifts and slots that have not started yet'
+      note: 'Changes apply to new assignments only. Ongoing shifts continue normally.',
+      warnings: patrolMode === 'FREE' ? [
+        'Switched to FREE mode: Future open rounds deleted',
+        'Existing assignments will complete, but future assignments should be recreated in FREE mode'
+      ] : []
     })
   } catch (error) {
     // Only rollback if transaction hasn't been committed yet
