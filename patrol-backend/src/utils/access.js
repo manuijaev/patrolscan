@@ -182,8 +182,17 @@ export async function getAccessibleAdminIds(user, branchAdminId) {
     return [branchAdminId, ...supervisors.map(s => s.id)]
   }
   
-  // Supervisor can only see their own assignments
+  // Supervisor can see their own + their admin's assignments
   if (user.role === 'supervisor') {
+    const Admin = (await import('../db/models/Admin.js')).default
+    const supervisor = await Admin.findByPk(user.id)
+    
+    if (supervisor && supervisor.managerId) {
+      // Return supervisor's ID + their manager (admin) ID
+      return [user.id, supervisor.managerId]
+    }
+    
+    // If no manager, just return their own
     return [user.id]
   }
   
