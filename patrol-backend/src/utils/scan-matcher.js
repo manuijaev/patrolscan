@@ -10,9 +10,8 @@ import { Op } from 'sequelize'
  * SCHEDULED mode rules:
  *   - Only unfilled slots are candidates (each slot accepts exactly one scan per checkpoint).
  *   - Among unfilled slots whose window (startsAt … endsAt + graceMinutes) covers the scan,
- *     prefer the slot that **started most recently before the scan time** (i.e. highest startsAt
- *     that is still <= scanTime). This correctly sends a 14:22 scan to the 14:15 slot rather
- *     than re-filling the already-completed 14:00 slot.
+ *     prefer the OLDEST slot (earliest startsAt). This correctly sends a 14:22 scan to the
+ *     14:15 slot (which opened first) rather than re-filling the already-completed 14:00 slot.
  *   - Own assignment rounds beat open rounds at equal startsAt.
  *
  * FREE mode rules:
@@ -101,11 +100,11 @@ export async function findCandidateRounds(guardId, checkpointId, scannedAt, admi
   }
 
   if (hasScheduled) {
-    // For SCHEDULED: prefer latest slot start (most recent slot that opened before scan).
-    // Own rounds before open rounds; among equal, latest startsAt wins.
+    // For SCHEDULED: prefer OLDEST slot (earliest startsAt = first slot that opened).
+    // Own rounds before open rounds; among equal, earliest startsAt wins.
     candidates.sort((a, b) => {
       if (a.isOwnRound !== b.isOwnRound) return a.isOwnRound ? -1 : 1
-      return b.startsAt.getTime() - a.startsAt.getTime()
+      return a.startsAt.getTime() - b.startsAt.getTime() // OLDEST first
     })
   } else {
     // FREE: allow already-filled slots; prefer earliest endsAt (original behaviour).
