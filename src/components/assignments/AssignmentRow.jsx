@@ -22,6 +22,9 @@ export default function AssignmentRow({
 }) {
   const [showMenu, setShowMenu] = useState(false)
   const [showQRModal, setShowQRModal] = useState(false)
+  const [showRoundsModal, setShowRoundsModal] = useState(false)
+  const [rounds, setRounds] = useState([])
+  const [loadingRounds, setLoadingRounds] = useState(false)
 
   const guard = guards.find(g => g.id === assignment.guardId)
   const guardName = guard?.name || assignment.guardName || 'Unknown Guard'
@@ -35,10 +38,29 @@ export default function AssignmentRow({
   const isUpcoming = assignment.status === 'upcoming'
   const isCompleted = assignment.status === 'completed'
   const isCancelled = assignment.status === 'cancelled'
-  const isEnded = assignment.status === 'ended'
+  const isEnded = ['completed', 'partial', 'missed'].includes(assignment.status)
 
   // Format date range
   const dateRange = formatNairobiRange(assignment.startsAt, assignment.endsAt)
+  
+  // Load rounds when modal opens
+  async function loadRounds() {
+    if (loadingRounds || rounds.length > 0) return
+    
+    try {
+      setLoadingRounds(true)
+      const token = await import('../../auth/authStore').then(m => m.getToken())
+      const api = await import('../../api/axios').then(m => m.default)
+      const response = await api.get(`/assignments/${assignment.id}/rounds`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      setRounds(response.data.rounds || [])
+    } catch (err) {
+      console.error('Failed to load rounds:', err)
+    } finally {
+      setLoadingRounds(false)
+    }
+  }
   
   // Generate initials
   function getInitials(name) {
@@ -58,21 +80,25 @@ export default function AssignmentRow({
 
   // Get progress display based on mode
   function getProgressDisplay() {
-    if (mode === 'FREE') {
-      // Show scans today only
-      const scansToday = assignment.scansToday || 0
+    const progress = assignment.progress || { completed: 0, total: 0 }
+    
+    if (assignment.mode === 'FREE') {
+      // Show actual scans completed
       return (
         <div className="flex items-center gap-2">
-          <span className="text-sm text-[color:var(--text-secondary)]">
-            {scansToday} scan{scansToday !== 1 ? 's' : ''} today
+          <span className="text-sm font-medium text-[color:var(--text)]">
+            {progress.completed} scan{progress.completed !== 1 ? 's' : ''}
+          </span>
+          <span className="text-xs text-[color:var(--text-secondary)]">
+            completed
           </span>
         </div>
       )
     } else {
-      // SCHEDULED mode: Show round progress and next checkpoint
-      const progress = assignment.progress || { completed: 0, total: 0 }
+      // SCHEDULED mode: Show round progress and make it clickable
       const currentRound = assignment.currentRound || 0
       const totalRounds = assignment.totalRounds || 0
+      const completedRounds = Math.floor((progress.completed / (progress.total / totalRounds)) || 0)
       const nextCheckpoint = assignment.nextCheckpoint
       const timeToNext = assignment.timeToNext
       
@@ -86,9 +112,17 @@ export default function AssignmentRow({
                 style={{ width: `${Math.min((progress.completed / progress.total) * 100, 100)}%` }}
               />
             </div>
-            <span className="text-xs text-[color:var(--text-secondary)] whitespace-nowrap">
-              Round {currentRound}/{totalRounds}
-            </span>
+            {/* Clickable round info */}
+            <button
+              onClick={() => {
+                setShowRoundsModal(true)
+                loadRounds()
+              }}
+              className="text-xs text-[color:var(--primary)] hover:underline whitespace-nowrap font-medium"
+              title="Click to view round details"
+            >
+              Round {completedRounds}/{totalRounds}
+            </button>
           </div>
           
           {/* Next checkpoint */}
@@ -101,6 +135,11 @@ export default function AssignmentRow({
               )}
             </div>
           )}
+          
+          {/* Actual scans count */}
+          <span className="text-xs text-[color:var(--text-secondary)]">
+            ({progress.completed} scans)
+          </span>
         </div>
       )
     }
@@ -164,10 +203,18 @@ export default function AssignmentRow({
         </div>
 
         {/* Status badge */}
-        <div className="min-w-[100px]">
+        <div className="min-w-[100px] flex items-center gap-2">
           <StatusBadge variant={assignment.status}>
             {getStatusLabel()}
           </StatusBadge>
+          {/* Mode badge */}
+          <span className={`text-xs px-2 py-1 rounded font-medium ${
+            assignment.mode === 'FREE' 
+              ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300' 
+              : 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+          }`}>
+            {assignment.mode === 'FREE' ? 'FREE' : 'SCHEDULED'}
+          </span>
         </div>
 
         {/* Actions */}
@@ -258,9 +305,19 @@ export default function AssignmentRow({
               </p>
             </div>
           </div>
-          <StatusBadge variant={assignment.status}>
-            {getStatusLabel()}
-          </StatusBadge>
+          <div className="flex flex-col items-end gap-2">
+            <StatusBadge variant={assignment.status}>
+              {getStatusLabel()}
+            </StatusBadge>
+            {/* Mode badge */}
+            <span className={`text-xs px-2 py-0.5 rounded font-medium ${
+              assignment.mode === 'FREE' 
+                ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300' 
+                : 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+            }`}>
+              {assignment.mode === 'FREE' ? 'FREE' : 'SCHEDULED'}
+            </span>
+          </div>
         </div>
 
         {/* Checkpoint names */}
@@ -400,6 +457,145 @@ export default function AssignmentRow({
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+      
+      {/* Rounds Detail Modal (SCHEDULED mode only) */}
+      {showRoundsModal && assignment.mode === 'SCHEDULED' && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowRoundsModal(false)}>
+          <div className="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-4xl w-full max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="text-lg font-semibold">Round Details</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                  {guardName} · {assignmentCheckpoints.length} checkpoints per round
+                </p>
+              </div>
+              <button
+                onClick={() => setShowRoundsModal(false)}
+                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition"
+              >
+                ✕
+              </button>
+            </div>
+            
+            {loadingRounds ? (
+              <div className="text-center py-12 text-gray-500">Loading rounds...</div>
+            ) : rounds.length === 0 ? (
+              <div className="text-center py-12 text-gray-500">No rounds found</div>
+            ) : (
+              <div className="space-y-3">
+                {rounds.map((round, idx) => {
+                  const startTime = new Date(round.startsAt)
+                  const endTime = new Date(round.endsAt)
+                  const progress = round.progress || { completed: 0, total: 0 }
+                  const isCompleted = progress.completed === progress.total && progress.total > 0
+                  const isMissed = round.status === 'missed'
+                  const isPartial = progress.completed > 0 && progress.completed < progress.total
+                  
+                  return (
+                    <div
+                      key={round.id}
+                      className={`border rounded-lg p-4 ${
+                        isCompleted 
+                          ? 'border-green-300 dark:border-green-700 bg-green-50 dark:bg-green-900/20' 
+                          : isMissed
+                          ? 'border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/20'
+                          : isPartial
+                          ? 'border-yellow-300 dark:border-yellow-700 bg-yellow-50 dark:bg-yellow-900/20'
+                          : 'border-gray-200 dark:border-gray-700'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between mb-3">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <h4 className="font-semibold">Slot {idx + 1}</h4>
+                            {isCompleted && (
+                              <span className="text-xs px-2 py-0.5 rounded bg-green-500 text-white font-medium">
+                                ✓ Completed
+                              </span>
+                            )}
+                            {isMissed && (
+                              <span className="text-xs px-2 py-0.5 rounded bg-red-500 text-white font-medium">
+                                ✗ Missed
+                              </span>
+                            )}
+                            {isPartial && (
+                              <span className="text-xs px-2 py-0.5 rounded bg-yellow-500 text-white font-medium">
+                                ⚠ Partial
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-sm text-gray-600 dark:text-gray-400">
+                            {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - {endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {round.graceMinutes > 0 && (
+                              <span className="text-xs ml-2">
+                                (+ {round.graceMinutes} min grace)
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-lg font-bold">
+                            {progress.completed}/{progress.total}
+                          </div>
+                          <div className="text-xs text-gray-500">scans</div>
+                        </div>
+                      </div>
+                      
+                      {/* Progress bar */}
+                      <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
+                        <div
+                          className={`h-2 rounded-full transition-all ${
+                            isCompleted 
+                              ? 'bg-green-500' 
+                              : isMissed
+                              ? 'bg-red-500'
+                              : isPartial
+                              ? 'bg-yellow-500'
+                              : 'bg-blue-500'
+                          }`}
+                          style={{ width: `${Math.min((progress.completed / progress.total) * 100, 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            
+            {/* Summary at bottom */}
+            {!loadingRounds && rounds.length > 0 && (
+              <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                  <div>
+                    <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                      {rounds.length}
+                    </div>
+                    <div className="text-xs text-gray-500 mt-1">Total Rounds</div>
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-green-600 dark:text-green-400">
+                      {rounds.filter(r => r.status === 'completed' || r.status === 'completed_late').length}
+                    </div>
+                    <div className="text-xs text-gray-500 mt-1">Completed</div>
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
+                      {rounds.filter(r => r.status === 'partial').length}
+                    </div>
+                    <div className="text-xs text-gray-500 mt-1">Partial</div>
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-red-600 dark:text-red-400">
+                      {rounds.filter(r => r.status === 'missed').length}
+                    </div>
+                    <div className="text-xs text-gray-500 mt-1">Missed</div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
