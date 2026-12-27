@@ -10,10 +10,21 @@ export const getAll = async (req, res) => {
     const branchAdminId = await getBranchAdminId(req.user)
     
     const allCheckpoints = await checkpointsDb.getAllCheckpoints()
+    
+    // For super-admin, return all checkpoints
+    if (req.user.role === 'super-admin') {
+      return res.json(allCheckpoints)
+    }
+    
     // Filter by branch using adminId (Sequelize camelCase mapping for admin_id)
     const branchCheckpoints = allCheckpoints.filter(cp => cp.adminId === branchAdminId)
+    
+    console.log(`[Checkpoints] User ${req.user.email} (role: ${req.user.role}) branchAdminId: ${branchAdminId}`)
+    console.log(`[Checkpoints] Total checkpoints: ${allCheckpoints.length}, filtered: ${branchCheckpoints.length}`)
+    
     res.json(branchCheckpoints)
   } catch (error) {
+    console.error('[Checkpoints] Error:', error.message)
     res.status(500).json({ error: 'Failed to fetch checkpoints' })
   }
 }
