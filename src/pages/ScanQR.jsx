@@ -274,10 +274,6 @@ export default function ScanQR() {
   }, [stopCamera])
 
   async function handleScan(decodedText) {
-    // Show location capture animation
-    setShowLocationRadar(true)
-    setIsCapturingLocation(true)
-    
     try {
       const qrData = JSON.parse(decodedText)
       
@@ -291,6 +287,10 @@ export default function ScanQR() {
 
       const checkpointId = qrData.id
       const checkpointName = qrData.checkpointName || qrData.name || 'Unknown'
+
+      // Show location capture animation IMMEDIATELY
+      setShowLocationRadar(true)
+      setIsCapturingLocation(true)
 
       // Get fresh location (animated)
       let currentLocation = userLocation
