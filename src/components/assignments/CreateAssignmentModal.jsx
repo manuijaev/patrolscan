@@ -6,6 +6,7 @@ import { getToken } from '../../auth/authStore'
 export default function CreateAssignmentModal({ guards, checkpoints, patrolMode, preSelectedGuardId, onClose, onSuccess }) {
   const [step, setStep] = useState(1) // 1: form, 2: preview
   const [loading, setLoading] = useState(false)
+  const [existingAssignments, setExistingAssignments] = useState([])
   
   const [formData, setFormData] = useState({
     guardId: preSelectedGuardId || '',
@@ -16,6 +17,37 @@ export default function CreateAssignmentModal({ guards, checkpoints, patrolMode,
   })
   
   const [preview, setPreview] = useState(null)
+  
+  // Load existing assignments to check for conflicts
+  useState(() => {
+    loadExistingAssignments()
+  }, [])
+  
+  async function loadExistingAssignments() {
+    try {
+      const token = getToken()
+      const res = await api.get('/assignments', {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      setExistingAssignments(res.data.assignments || [])
+    } catch (err) {
+      console.error('Failed to load assignments:', err)
+    }
+  }
+  
+  // Check if selected guard has an active/upcoming assignment
+  function getGuardAssignmentConflict() {
+    if (!formData.guardId) return null
+    
+    const guardAssignment = existingAssignments.find(a => 
+      a.guardId === Number(formData.guardId) && 
+      (a.status === 'in_progress' || a.status === 'upcoming')
+    )
+    
+    return guardAssignment
+  }
+  
+  const guardConflict = getGuardAssignmentConflict()
 
   function handleCheckpointToggle(checkpointId) {
     if (formData.checkpointIds.includes(checkpointId)) {
@@ -139,6 +171,32 @@ export default function CreateAssignmentModal({ guards, checkpoints, patrolMode,
                 <p className="text-xs text-[color:var(--text-secondary)] mt-1">
                   Creating assignment for selected guard
                 </p>
+              )}
+              
+              {/* Show warning if guard already assigned */}
+              {guardConflict && (
+                <div className="mt-2 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-lg flex items-start gap-2">
+                  <svg className="w-5 h-5 text-amber-600 dark:text-amber-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-amber-800 dark:text-amber-400">
+                      Guard already has an assignment
+                    </p>
+                    <p className="text-xs text-amber-700 dark:text-amber-500 mt-1">
+                      This guard has an existing {guardConflict.status === 'in_progress' ? 'active' : 'upcoming'} assignment
+                      {guardConflict.startsAt && (
+                        <span> starting {new Date(guardConflict.startsAt).toLocaleDateString('en-US', { 
+                          month: 'short', 
+                          day: 'numeric',
+                          hour: 'numeric',
+                          minute: '2-digit'
+                        })}</span>
+                      )}. 
+                      {' '}You cannot create overlapping assignments. Please edit the existing assignment or choose a different guard.
+                    </p>
+                  </div>
+                </div>
               )}
             </div>
 
