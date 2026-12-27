@@ -374,6 +374,26 @@ async function getAssignmentDisplayFields(assignment) {
     }
   } else {
     // For SCHEDULED mode: get round info and next checkpoint
+    
+    // If assignment has ended, don't show next checkpoint info
+    if (assignment.status === 'ended' || assignment.status === 'completed') {
+      const rounds = await PatrolRound.findAll({
+        where: { 
+          assignmentId: assignment.id,
+          status: { [Op.notIn]: ['cancelled'] }
+        },
+        order: [['startsAt', 'ASC']],
+        attributes: ['id']
+      })
+      
+      return {
+        currentRound: rounds.length,
+        totalRounds: rounds.length,
+        nextCheckpoint: null,
+        timeToNext: null
+      }
+    }
+    
     const rounds = await PatrolRound.findAll({
       where: { 
         assignmentId: assignment.id,
@@ -560,8 +580,27 @@ export async function getAssignments(req, res) {
       ]
     })
     
+    const now = new Date()
+    
     // Enrich with guard names, checkpoints, progress, and display fields
     const enriched = await Promise.all(assignments.map(async (assignment) => {
+      // Auto-update assignment status if it has ended
+      if (assignment.status === 'in_progress' && now > new Date(assignment.endsAt)) {
+        // Check if all checkpoints were completed
+        const progress = await getAssignmentProgress(assignment.id)
+        const allCompleted = progress.total > 0 && progress.completed === progress.total
+        const newStatus = allCompleted ? 'completed' : 'ended'
+        
+        // Update in database
+        await assignment.update({ status: newStatus })
+        assignment.status = newStatus // Update in-memory object too
+      }
+      // Also check if upcoming assignment should now be in_progress
+      else if (assignment.status === 'upcoming' && now >= new Date(assignment.startsAt)) {
+        await assignment.update({ status: 'in_progress' })
+        assignment.status = 'in_progress'
+      }
+      
       const guard = await getGuardById(assignment.guardId)
       
       const checkpoints = await AssignmentCheckpoint.findAll({

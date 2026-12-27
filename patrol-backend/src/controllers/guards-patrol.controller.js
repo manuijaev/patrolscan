@@ -17,7 +17,7 @@ export async function getMyPatrol(req, res) {
     const now = new Date()
     
     // Find current assignment (in_progress)
-    const currentAssignment = await Assignment.findOne({
+    let currentAssignment = await Assignment.findOne({
       where: {
         guardId,
         status: 'in_progress',
@@ -27,9 +27,21 @@ export async function getMyPatrol(req, res) {
       order: [['startsAt', 'DESC']]
     })
     
+    // Auto-update assignment status if it has ended
+    if (currentAssignment && now > new Date(currentAssignment.endsAt)) {
+      // Assignment time window has passed, update status
+      const { getAssignmentProgress } = await import('../utils/rounds.js')
+      const progress = await getAssignmentProgress(currentAssignment.id)
+      const allCompleted = progress.total > 0 && progress.completed === progress.total
+      const newStatus = allCompleted ? 'completed' : 'ended'
+      
+      await currentAssignment.update({ status: newStatus })
+      currentAssignment = null // No longer "current" assignment
+    }
+    
     if (!currentAssignment) {
       // Check for upcoming assignment
-      const upcomingAssignment = await Assignment.findOne({
+      let upcomingAssignment = await Assignment.findOne({
         where: {
           guardId,
           status: 'upcoming',
@@ -38,7 +50,12 @@ export async function getMyPatrol(req, res) {
         order: [['startsAt', 'ASC']]
       })
       
-      if (upcomingAssignment) {
+      // Also check if an upcoming assignment should now be in_progress
+      if (upcomingAssignment && now >= new Date(upcomingAssignment.startsAt)) {
+        await upcomingAssignment.update({ status: 'in_progress' })
+        currentAssignment = upcomingAssignment
+        upcomingAssignment = null
+      } else if (upcomingAssignment) {
         const checkpoints = await AssignmentCheckpoint.findAll({
           where: { assignmentId: upcomingAssignment.id }
         })
@@ -55,10 +72,12 @@ export async function getMyPatrol(req, res) {
         })
       }
       
-      return res.json({
-        hasAssignment: false,
-        message: 'No active patrol assignment'
-      })
+      if (!currentAssignment) {
+        return res.json({
+          hasAssignment: false,
+          message: 'No active patrol assignment'
+        })
+      }
     }
     
     // Get assignment checkpoints
