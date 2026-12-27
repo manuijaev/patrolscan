@@ -127,7 +127,9 @@ export const updatePatrolSettings = async (req, res) => {
     } else if (patrolMode === 'FREE') {
       // Delete all future open rounds when switching to FREE mode
       const now = new Date()
-      await PatrolRound.destroy({
+      
+      // First, find the rounds to delete
+      const roundsToDelete = await PatrolRound.findAll({
         where: {
           adminId: branchAdminId,
           assignmentId: null,
@@ -136,18 +138,20 @@ export const updatePatrolSettings = async (req, res) => {
         }
       })
       
-      // Also delete their checkpoints
-      const openRounds = await PatrolRound.findAll({
-        where: {
-          adminId: branchAdminId,
-          assignmentId: null
-        }
-      })
-      const openRoundIds = openRounds.map(r => r.id)
-      if (openRoundIds.length > 0) {
+      const roundIdsToDelete = roundsToDelete.map(r => r.id)
+      
+      if (roundIdsToDelete.length > 0) {
+        // Delete round_checkpoints first (child records)
         await RoundCheckpoint.destroy({
           where: {
-            roundId: { [Op.in]: openRoundIds }
+            roundId: { [Op.in]: roundIdsToDelete }
+          }
+        })
+        
+        // Then delete the rounds (parent records)
+        await PatrolRound.destroy({
+          where: {
+            id: { [Op.in]: roundIdsToDelete }
           }
         })
       }
