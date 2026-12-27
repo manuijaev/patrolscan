@@ -180,7 +180,7 @@ export default function UpcomingAssignments() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => loadData()}
-              className="ui-btn ui-btn-secondary flex items-center gap-2"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition text-sm font-medium"
             >
               <IconRefresh size={18} />
               Refresh
@@ -188,7 +188,7 @@ export default function UpcomingAssignments() {
             
             <button
               onClick={() => setShowCreateModal(true)}
-              className="ui-btn ui-btn-primary"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-700 text-white transition text-sm font-semibold"
             >
               + New Assignment
             </button>
@@ -197,46 +197,46 @@ export default function UpcomingAssignments() {
       />
 
       {/* Tab Navigation */}
-      <div className="bg-[color:var(--surface)] rounded-xl border border-[color:var(--border)] p-1 inline-flex gap-1">
+      <div className="flex gap-2 flex-wrap">
         <button
           onClick={() => setStatusFilter('in_progress')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
             statusFilter === 'in_progress'
-              ? 'bg-blue-500 text-white'
-              : 'text-[color:var(--text-secondary)] hover:text-[color:var(--text)] hover:bg-[color:var(--hover)]'
+              ? 'bg-black dark:bg-white text-white dark:text-black'
+              : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
           }`}
         >
-          Active {stats.active > 0 && <span className="ml-1 opacity-80">{stats.active}</span>}
+          Active {stats.active > 0 && stats.active}
         </button>
         <button
           onClick={() => setStatusFilter('upcoming')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
             statusFilter === 'upcoming'
-              ? 'bg-orange-500 text-white'
-              : 'text-[color:var(--text-secondary)] hover:text-[color:var(--text)] hover:bg-[color:var(--hover)]'
+              ? 'bg-black dark:bg-white text-white dark:text-black'
+              : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
           }`}
         >
-          Upcoming {stats.upcoming > 0 && <span className="ml-1 opacity-80">{stats.upcoming}</span>}
+          Upcoming {stats.upcoming > 0 && stats.upcoming}
         </button>
         <button
           onClick={() => setStatusFilter('ended')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
             statusFilter === 'ended'
-              ? 'bg-green-500 text-white'
-              : 'text-[color:var(--text-secondary)] hover:text-[color:var(--text)] hover:bg-[color:var(--hover)]'
+              ? 'bg-black dark:bg-white text-white dark:text-black'
+              : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
           }`}
         >
-          Ended {stats.ended > 0 && <span className="ml-1 opacity-80">{stats.ended}</span>}
+          Ended {stats.ended > 0 && stats.ended}
         </button>
         <button
           onClick={() => setStatusFilter('cancelled')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
             statusFilter === 'cancelled'
-              ? 'bg-gray-500 text-white'
-              : 'text-[color:var(--text-secondary)] hover:text-[color:var(--text)] hover:bg-[color:var(--hover)]'
+              ? 'bg-black dark:bg-white text-white dark:text-black'
+              : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
           }`}
         >
-          Cancelled {stats.cancelled > 0 && <span className="ml-1 opacity-80">{stats.cancelled}</span>}
+          Cancelled {stats.cancelled > 0 && stats.cancelled}
         </button>
       </div>
 

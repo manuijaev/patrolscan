@@ -59,9 +59,9 @@ export default function EditAssignmentPanel({ assignment, guards, checkpoints, o
       const newWarnings = []
       const newErrors = {}
       
+      // Show warning for long shifts but don't block
       if (duration.hours > 24) {
         newWarnings.push(`This shift lasts ${duration.text}. Check the end date.`)
-        newErrors.endsAt = `Shift duration cannot exceed 24 hours (current: ${Math.round(duration.hours)} hours)`
       } else if (duration.days >= 1) {
         newWarnings.push(`This shift lasts ${duration.text}. Check the end date.`)
       }
@@ -124,7 +124,17 @@ export default function EditAssignmentPanel({ assignment, guards, checkpoints, o
       }
       
       if (canEditCheckpoints) {
-        updates.checkpointIds = formData.checkpointIds.map(id => String(id))
+        // Only include if checkpoints actually changed
+        const oldCheckpointIds = assignment.checkpoints?.map(cp => String(cp)) || []
+        const newCheckpointIds = formData.checkpointIds.map(id => String(id))
+        
+        // Sort and compare
+        const oldSorted = [...oldCheckpointIds].sort().join(',')
+        const newSorted = [...newCheckpointIds].sort().join(',')
+        
+        if (oldSorted !== newSorted) {
+          updates.checkpointIds = newCheckpointIds
+        }
       }
       
       if (formData.notes !== assignment.notes) {

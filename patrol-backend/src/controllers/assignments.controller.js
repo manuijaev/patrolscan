@@ -1234,15 +1234,7 @@ export async function updateAssignment(req, res) {
         return res.status(400).json({ error: durationCheck.error })
       }
       
-      // Block if > 24 hours for new/edited shifts
-      if (durationCheck.durationHours > 24) {
-        await transaction.rollback()
-        return res.status(400).json({ 
-          error: `Shift duration cannot exceed 24 hours (current: ${Math.round(durationCheck.durationHours)} hours)`,
-          durationHours: durationCheck.durationHours
-        })
-      }
-      
+      // Show warning if > 24 hours but allow it
       if (durationCheck.warnings) {
         warnings.push(...durationCheck.warnings)
       }

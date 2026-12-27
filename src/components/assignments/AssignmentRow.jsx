@@ -31,6 +31,22 @@ export default function AssignmentRow({
 
   // Format date range
   const dateRange = formatNairobiRange(assignment.startsAt, assignment.endsAt)
+  
+  // Generate initials
+  function getInitials(name) {
+    return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+  }
+  
+  // Generate consistent grayscale avatar color
+  function getAvatarColor(name) {
+    const colors = [
+      'bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200',
+      'bg-gray-400 dark:bg-gray-500 text-gray-800 dark:text-gray-100',
+      'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
+    ]
+    const index = name.charCodeAt(0) % colors.length
+    return colors[index]
+  }
 
   // Get progress display based on mode
   function getProgressDisplay() {
@@ -109,8 +125,8 @@ export default function AssignmentRow({
       <div className="flex items-center gap-4 p-4">
         {/* Guard name with avatar */}
         <div className="flex items-center gap-3 min-w-[180px]">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
-            {guardName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+          <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${getAvatarColor(guardName)}`}>
+            {getInitials(guardName)}
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-medium text-[color:var(--text)] truncate">{guardName}</p>
@@ -146,7 +162,7 @@ export default function AssignmentRow({
           {!isCancelled && (
             <button
               onClick={() => onEdit(assignment)}
-              className="p-2 hover:bg-[color:var(--hover)] rounded-lg transition-colors text-[color:var(--text-secondary)] hover:text-[color:var(--primary)]"
+              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition text-gray-600 dark:text-gray-400"
               title="Edit"
             >
               <IconEdit size={18} />
@@ -158,7 +174,7 @@ export default function AssignmentRow({
             <div className="relative">
               <button
                 onClick={() => setShowMenu(!showMenu)}
-                className="p-2 hover:bg-[color:var(--hover)] rounded-lg transition-colors text-[color:var(--text-secondary)]"
+                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition text-gray-600 dark:text-gray-400"
                 title="More actions"
               >
                 <IconDots size={18} />
@@ -170,14 +186,14 @@ export default function AssignmentRow({
                     className="fixed inset-0 z-10" 
                     onClick={() => setShowMenu(false)}
                   />
-                  <div className="absolute right-0 mt-1 w-44 bg-[color:var(--panel)] border border-[color:var(--border)] rounded-lg shadow-xl z-20 overflow-hidden">
+                  <div className="absolute right-0 mt-1 w-44 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 overflow-hidden">
                     {isInProgress && (
                       <button
                         onClick={() => {
                           setShowMenu(false)
                           onReassign(assignment)
                         }}
-                        className="w-full text-left px-4 py-2.5 text-sm hover:bg-[color:var(--hover)] flex items-center gap-2 text-[color:var(--text)]"
+                        className="w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2 text-gray-700 dark:text-gray-300"
                       >
                         <IconUserPlus size={16} />
                         Reassign
@@ -188,7 +204,7 @@ export default function AssignmentRow({
                         setShowMenu(false)
                         onCancel(assignment)
                       }}
-                      className="w-full text-left px-4 py-2.5 text-sm hover:bg-[color:var(--hover)] flex items-center gap-2 text-[color:var(--danger)]"
+                      className="w-full text-left px-4 py-2.5 text-sm text-red-600 dark:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2"
                     >
                       <IconUserX size={16} />
                       Cancel
