@@ -21,9 +21,20 @@ export async function previewAssignment(req, res) {
   try {
     const { guardId, checkpointIds, startsAt, endsAt, notes } = req.body
     
+    console.log('[previewAssignment] Request:', { guardId, checkpointIds, startsAt, endsAt, user: req.user })
+    
     // Get branch admin ID
     const { getBranchAdminId } = await import('../utils/access.js')
-    const branchAdminId = await getBranchAdminId(req.user)
+    let branchAdminId
+    try {
+      branchAdminId = await getBranchAdminId(req.user)
+      console.log('[previewAssignment] Branch admin ID:', branchAdminId)
+    } catch (accessError) {
+      console.error('[previewAssignment] Access error:', accessError)
+      return res.status(403).json({
+        error: 'Access denied: ' + accessError.message
+      })
+    }
     
     // Validate inputs
     if (!guardId || !checkpointIds || !startsAt || !endsAt) {
@@ -72,9 +83,14 @@ export async function previewAssignment(req, res) {
       })
     }
     
-    if (durationHours > 24) {
+    // For FREE mode, allow any duration (guard can patrol throughout the entire period)
+    // For SCHEDULED mode, enforce 24-hour limit per shift
+    const admin = await getAdminById(branchAdminId)
+    const patrolMode = admin?.patrolMode || 'FREE'
+    
+    if (patrolMode === 'SCHEDULED' && durationHours > 24) {
       return res.status(400).json({
-        error: 'Shift cannot exceed 24 hours'
+        error: 'Scheduled shifts cannot exceed 24 hours'
       })
     }
     
@@ -83,10 +99,6 @@ export async function previewAssignment(req, res) {
         error: 'Shift cannot end in the past'
       })
     }
-    
-    // Get admin and patrol mode using branch admin ID
-    const admin = await getAdminById(branchAdminId)
-    const patrolMode = admin?.patrolMode || 'FREE'
     
     // Check for overlapping assignments
     const overlapping = await Assignment.findOne({
@@ -180,8 +192,12 @@ export async function previewAssignment(req, res) {
       warnings
     })
   } catch (error) {
-    console.error('Error previewing assignment:', error)
-    res.status(500).json({ error: 'Failed to preview assignment' })
+    console.error('[previewAssignment] Error:', error)
+    console.error('[previewAssignment] Stack:', error.stack)
+    res.status(500).json({ 
+      error: 'Failed to preview assignment',
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined
+    })
   }
 }
 
