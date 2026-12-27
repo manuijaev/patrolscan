@@ -335,6 +335,169 @@ export async function createAssignment(req, res) {
 }
 
 /**
+ * Get display fields for an assignment (scansToday, currentRound, etc.)
+ * These fields are needed by the frontend for proper display
+ */
+async function getAssignmentDisplayFields(assignment) {
+  const now = new Date()
+  const nairobiOffset = 3 * 60 * 60 * 1000 // EAT is UTC+3
+  
+  // Get timezone boundaries for "today" in Nairobi
+  const nairobiNow = new Date(now.getTime() + nairobiOffset)
+  const nairobiMidnight = new Date(nairobiNow)
+  nairobiMidnight.setHours(0, 0, 0, 0)
+  const todayStartUTC = new Date(nairobiMidnight.getTime() - nairobiOffset)
+  const todayEndUTC = new Date(todayStartUTC.getTime() + 24 * 60 * 60 * 1000)
+  
+  if (assignment.mode === 'FREE') {
+    // For FREE mode: count scans today
+    const rounds = await PatrolRound.findAll({
+      where: { 
+        assignmentId: assignment.id,
+        status: { [Op.notIn]: ['cancelled'] }
+      },
+      include: [{
+        model: RoundCheckpoint,
+        as: 'checkpoints',
+        where: {
+          scanId: { [Op.ne]: null },  // Has a scan
+          scannedAt: {
+            [Op.gte]: todayStartUTC,
+            [Op.lt]: todayEndUTC
+          }
+        },
+        required: false
+      }]
+    })
+    
+    // Count unique scanned checkpoints today
+    const scannedToday = rounds.reduce((sum, round) => {
+      return sum + (round.checkpoints ? round.checkpoints.length : 0)
+    }, 0)
+    
+    return {
+      scansToday: scannedToday
+    }
+  } else {
+    // For SCHEDULED mode: get round info and next checkpoint
+    const rounds = await PatrolRound.findAll({
+      where: { 
+        assignmentId: assignment.id,
+        status: { [Op.notIn]: ['cancelled'] }
+      },
+      order: [['startsAt', 'ASC']],
+      include: [{
+        model: RoundCheckpoint,
+        as: 'checkpoints'
+      }]
+    })
+    
+    if (rounds.length === 0) {
+      return {
+        currentRound: 0,
+        totalRounds: 0,
+        nextCheckpoint: null,
+        timeToNext: null
+      }
+    }
+    
+    // Find current or next round
+    let currentRoundIndex = -1
+    let nextCheckpoint = null
+    let timeToNext = null
+    
+    for (let i = 0; i < rounds.length; i++) {
+      const round = rounds[i]
+      const roundStart = new Date(round.startsAt)
+      const roundEnd = new Date(round.endsAt)
+      const graceEnd = new Date(roundEnd.getTime() + (round.graceMinutes || 10) * 60000)
+      
+      // If round is active or upcoming
+      if (now >= roundStart && now <= graceEnd) {
+        currentRoundIndex = i
+        
+        // Find next uncompleted checkpoint in this round
+        if (round.checkpoints) {
+          const nextUncompleted = round.checkpoints.find(rc => !rc.scanId)
+          if (nextUncompleted) {
+            // Get checkpoint details
+            const allCheckpoints = await getAllCheckpoints()
+            const checkpoint = allCheckpoints.find(cp => String(cp.id) === String(nextUncompleted.checkpointId))
+            
+            if (checkpoint) {
+              nextCheckpoint = {
+                name: checkpoint.name,
+                id: checkpoint.id
+              }
+              
+              // Calculate time to end of round
+              const timeLeft = graceEnd - now
+              const minutesLeft = Math.floor(timeLeft / (60 * 1000))
+              
+              if (minutesLeft < 60) {
+                timeToNext = `${minutesLeft} min`
+              } else {
+                const hoursLeft = Math.floor(minutesLeft / 60)
+                const remainingMins = minutesLeft % 60
+                timeToNext = remainingMins > 0 
+                  ? `${hoursLeft}h ${remainingMins}m` 
+                  : `${hoursLeft}h`
+              }
+            }
+          }
+        }
+        break
+      } else if (now < roundStart) {
+        // This is a future round, use it as next
+        currentRoundIndex = Math.max(0, i - 1)
+        
+        // Get first checkpoint of this round
+        if (round.checkpoints && round.checkpoints.length > 0) {
+          const firstCheckpoint = round.checkpoints[0]
+          const allCheckpoints = await getAllCheckpoints()
+          const checkpoint = allCheckpoints.find(cp => String(cp.id) === String(firstCheckpoint.checkpointId))
+          
+          if (checkpoint) {
+            nextCheckpoint = {
+              name: checkpoint.name,
+              id: checkpoint.id
+            }
+            
+            // Calculate time until round starts
+            const timeUntilStart = roundStart - now
+            const minutesUntil = Math.floor(timeUntilStart / (60 * 1000))
+            
+            if (minutesUntil < 60) {
+              timeToNext = `${minutesUntil} min`
+            } else {
+              const hoursUntil = Math.floor(minutesUntil / 60)
+              const remainingMins = minutesUntil % 60
+              timeToNext = remainingMins > 0 
+                ? `${hoursUntil}h ${remainingMins}m` 
+                : `${hoursUntil}h`
+            }
+          }
+        }
+        break
+      }
+    }
+    
+    // If no current round found, use last completed round
+    if (currentRoundIndex === -1) {
+      // All rounds are in the past
+      currentRoundIndex = rounds.length - 1
+    }
+    
+    return {
+      currentRound: currentRoundIndex + 1,
+      totalRounds: rounds.length,
+      nextCheckpoint,
+      timeToNext
+    }
+  }
+}
+
+/**
  * Get all assignments (with filters)
  */
 export async function getAssignments(req, res) {
@@ -395,7 +558,7 @@ export async function getAssignments(req, res) {
       ]
     })
     
-    // Enrich with guard names, checkpoints, and progress
+    // Enrich with guard names, checkpoints, progress, and display fields
     const enriched = await Promise.all(assignments.map(async (assignment) => {
       const guard = await getGuardById(assignment.guardId)
       
@@ -405,11 +568,15 @@ export async function getAssignments(req, res) {
       
       const progress = await getAssignmentProgress(assignment.id)
       
+      // Get additional display fields based on mode
+      const displayFields = await getAssignmentDisplayFields(assignment)
+      
       return {
         ...assignment.toJSON(),
         guardName: guard?.name || 'Unknown',
         checkpoints: checkpoints.map(c => c.checkpointId),
-        progress
+        progress,
+        ...displayFields
       }
     }))
     
