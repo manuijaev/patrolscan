@@ -45,8 +45,7 @@ SELECT
   pr.ends_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi' as round_ends_eat,
   rc.checkpoint_id,
   rc.scan_id,
-  rc.on_time,
-  rc.scanned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi' as scanned_at_eat
+  rc.on_time
 FROM round_checkpoints rc
 JOIN patrol_rounds pr ON pr.id = rc.round_id
 WHERE pr.assignment_id = 5
@@ -87,8 +86,7 @@ SELECT
   pr.ends_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi' as round_end_eat,
   pr.status as round_status,
   rc.scan_id as current_scan,
-  rc.on_time as current_on_time,
-  rc.scanned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi' as current_scanned_at_eat
+  rc.on_time as current_on_time
 FROM patrol_rounds pr
 LEFT JOIN round_checkpoints rc ON rc.round_id = pr.id
 WHERE pr.id IN (248, 249)
@@ -102,7 +100,6 @@ ORDER BY pr.id;
 UPDATE round_checkpoints
 SET 
   scan_id = 'scan-1798369380155',
-  scanned_at = '2026-12-27 11:02:59+00',  -- 14:02:59 EAT
   on_time = false  -- scanned after 11:00-11:15 window, but within 11:25 grace
 WHERE round_id = 248
   AND checkpoint_id = 'cp-1798346831091-u7sqie53w';  -- Gate f
@@ -116,7 +113,6 @@ WHERE id = 248;
 UPDATE round_checkpoints
 SET 
   scan_id = 'scan-1798370557386',
-  scanned_at = '2026-12-27 11:22:36+00',  -- 14:22:36 EAT
   on_time = false  -- scanned after 11:15-11:30 window, but within 11:40 grace
 WHERE round_id = 249
   AND checkpoint_id = 'cp-1798346831091-u7sqie53w';  -- Gate f
@@ -137,8 +133,7 @@ SELECT
   pr.ends_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi' as round_end_eat,
   pr.status as round_status,
   rc.scan_id as corrected_scan,
-  rc.on_time as corrected_on_time,
-  rc.scanned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi' as corrected_scanned_at_eat
+  rc.on_time as corrected_on_time
 FROM patrol_rounds pr
 LEFT JOIN round_checkpoints rc ON rc.round_id = pr.id
 WHERE pr.id IN (248, 249)
