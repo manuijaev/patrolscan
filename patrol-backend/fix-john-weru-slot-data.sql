@@ -40,7 +40,6 @@ ORDER BY starts_at;
 -- Show round_checkpoints with their current scan links
 SELECT 
   'ROUND_CHECKPOINT' as record_type,
-  rc.id as rc_id,
   rc.round_id,
   pr.starts_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi' as round_starts_eat,
   pr.ends_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi' as round_ends_eat,
