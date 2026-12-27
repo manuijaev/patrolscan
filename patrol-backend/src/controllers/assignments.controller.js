@@ -941,3 +941,288 @@ export async function reassignAssignment(req, res) {
     res.status(500).json({ error: 'Failed to reassign assignment' })
   }
 }
+
+
+/**
+ * Update an existing assignment
+ * PATCH /api/assignments/:id
+ * 
+ * Allowed updates depend on assignment status:
+ * - Upcoming: guard, start, end, checkpoints, notes
+ * - Active: end, checkpoints, notes (guard change uses reassign)
+ * - Ended/Cancelled: notes only
+ */
+export async function updateAssignment(req, res) {
+  const transaction = await sequelize.transaction()
+  
+  try {
+    const { id } = req.params
+    const updates = req.body
+    
+    console.log('[updateAssignment] Request:', { id, updates, user: req.user })
+    
+    // Get branch admin ID
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
+    
+    // Get existing assignment
+    const assignment = await Assignment.findByPk(id, { transaction })
+    
+    if (!assignment) {
+      await transaction.rollback()
+      return res.status(404).json({ error: 'Assignment not found' })
+    }
+    
+    // Check permissions
+    if (assignment.adminId !== branchAdminId && req.user.role !== 'super-admin') {
+      await transaction.rollback()
+      return res.status(403).json({ error: 'Access denied: Assignment belongs to different branch' })
+    }
+    
+    // Validate what can be edited based on status
+    const { validateStatusPermissions, validateShiftDuration, checkGuardOverlap, validateCheckpoints } = await import('../utils/assignment-validator.js')
+    
+    const permissionCheck = validateStatusPermissions(assignment.status, updates)
+    if (!permissionCheck.valid) {
+      await transaction.rollback()
+      return res.status(400).json({ 
+        error: permissionCheck.error,
+        allowedFields: permissionCheck.allowedFields,
+        disallowedFields: permissionCheck.disallowedFields
+      })
+    }
+    
+    // Store old values for activity log
+    const oldValues = {
+      guardId: assignment.guardId,
+      startsAt: assignment.startsAt,
+      endsAt: assignment.endsAt,
+      notes: assignment.notes
+    }
+    
+    // Get old checkpoint IDs
+    const oldCheckpoints = await AssignmentCheckpoint.findAll({
+      where: { assignmentId: id },
+      transaction
+    })
+    oldValues.checkpointIds = oldCheckpoints.map(ac => ac.checkpointId)
+    
+    // Track what actually changed
+    const changes = {}
+    const warnings = []
+    
+    // Validate and apply updates
+    
+    // 1. Guard ID (only for upcoming assignments)
+    if (updates.guardId && updates.guardId !== assignment.guardId) {
+      const guard = await getGuardById(updates.guardId)
+      if (!guard) {
+        await transaction.rollback()
+        return res.status(404).json({ error: 'Guard not found' })
+      }
+      
+      if (guard.adminId !== branchAdminId) {
+        await transaction.rollback()
+        return res.status(403).json({ error: 'Guard belongs to different branch' })
+      }
+      
+      changes.guardId = { from: oldValues.guardId, to: updates.guardId }
+      assignment.guardId = updates.guardId
+    }
+    
+    // 2. Start time (only for upcoming assignments)
+    if (updates.startsAt && updates.startsAt !== assignment.startsAt.toISOString()) {
+      changes.startsAt = { from: oldValues.startsAt, to: updates.startsAt }
+      assignment.startsAt = new Date(updates.startsAt)
+    }
+    
+    // 3. End time
+    if (updates.endsAt && updates.endsAt !== assignment.endsAt.toISOString()) {
+      changes.endsAt = { from: oldValues.endsAt, to: updates.endsAt }
+      assignment.endsAt = new Date(updates.endsAt)
+    }
+    
+    // Validate duration if start or end changed
+    if (changes.startsAt || changes.endsAt) {
+      const durationCheck = validateShiftDuration(assignment.startsAt, assignment.endsAt)
+      
+      if (!durationCheck.valid) {
+        await transaction.rollback()
+        return res.status(400).json({ error: durationCheck.error })
+      }
+      
+      // Block if > 24 hours for new/edited shifts
+      if (durationCheck.durationHours > 24) {
+        await transaction.rollback()
+        return res.status(400).json({ 
+          error: `Shift duration cannot exceed 24 hours (current: ${Math.round(durationCheck.durationHours)} hours)`,
+          durationHours: durationCheck.durationHours
+        })
+      }
+      
+      if (durationCheck.warnings) {
+        warnings.push(...durationCheck.warnings)
+      }
+    }
+    
+    // Check for overlaps if guard or time changed
+    if (changes.guardId || changes.startsAt || changes.endsAt) {
+      const overlapCheck = await checkGuardOverlap(
+        assignment.guardId,
+        assignment.startsAt,
+        assignment.endsAt,
+        assignment.id,
+        transaction
+      )
+      
+      if (overlapCheck.hasOverlap) {
+        await transaction.rollback()
+        return res.status(409).json({ 
+          error: 'Guard already has assignment during this time',
+          conflictingAssignment: {
+            id: overlapCheck.conflictingAssignment.id,
+            startsAt: overlapCheck.conflictingAssignment.startsAt,
+            endsAt: overlapCheck.conflictingAssignment.endsAt
+          }
+        })
+      }
+    }
+    
+    // 4. Checkpoints
+    let checkpointIds = oldValues.checkpointIds
+    if (updates.checkpointIds && Array.isArray(updates.checkpointIds)) {
+      // Validate checkpoints
+      const guard = await getGuardById(assignment.guardId)
+      const allCheckpoints = await getAllCheckpoints()
+      
+      const checkpointValidation = validateCheckpoints(updates.checkpointIds, guard, allCheckpoints)
+      if (!checkpointValidation.valid) {
+        await transaction.rollback()
+        return res.status(400).json({ 
+          error: checkpointValidation.error,
+          invalidCheckpoints: checkpointValidation.invalidCheckpoints
+        })
+      }
+      
+      // Check if checkpoints actually changed
+      const oldIds = oldValues.checkpointIds.sort()
+      const newIds = updates.checkpointIds.map(String).sort()
+      
+      if (JSON.stringify(oldIds) !== JSON.stringify(newIds)) {
+        changes.checkpointIds = { from: oldIds, to: newIds }
+        checkpointIds = updates.checkpointIds
+        
+        // Delete old checkpoint associations
+        await AssignmentCheckpoint.destroy({
+          where: { assignmentId: id },
+          transaction
+        })
+        
+        // Create new checkpoint associations
+        const newAssignmentCheckpoints = updates.checkpointIds.map(cpId => ({
+          assignmentId: id,
+          checkpointId: String(cpId)
+        }))
+        
+        await AssignmentCheckpoint.bulkCreate(newAssignmentCheckpoints, { transaction })
+      }
+    }
+    
+    // 5. Notes
+    if (updates.notes !== undefined && updates.notes !== assignment.notes) {
+      changes.notes = { from: oldValues.notes, to: updates.notes }
+      assignment.notes = updates.notes
+    }
+    
+    // Check if anything actually changed
+    if (Object.keys(changes).length === 0) {
+      await transaction.rollback()
+      return res.status(200).json({ 
+        message: 'No changes detected',
+        assignment: assignment.toJSON()
+      })
+    }
+    
+    // Save assignment
+    await assignment.save({ transaction })
+    
+    // Rebuild rounds if needed
+    let rebuiltRounds = null
+    const { needsRoundRebuild, rebuildAssignmentRounds } = await import('../utils/round-rebuilder.js')
+    
+    if (needsRoundRebuild(assignment, updates)) {
+      console.log('[updateAssignment] Rebuilding rounds...')
+      
+      // Get schedule config
+      const scheduleConfig = await ScheduleConfig.findOne({
+        where: { adminId: branchAdminId },
+        transaction
+      })
+      
+      const config = scheduleConfig ? scheduleConfig.toJSON() : {
+        startTime: '06:00',
+        endTime: '18:00',
+        frequencyMinutes: 60,
+        graceMinutes: 10
+      }
+      
+      // Rebuild rounds
+      rebuiltRounds = await rebuildAssignmentRounds(
+        assignment,
+        { ...assignment.toJSON(), ...oldValues }, // old assignment
+        checkpointIds,
+        config,
+        transaction
+      )
+      
+      console.log('[updateAssignment] Rounds rebuilt:', rebuiltRounds)
+    }
+    
+    // Log activity
+    await logActivity(transaction, {
+      adminId: branchAdminId,
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'assignment.edit',
+      targetType: 'assignment',
+      targetId: id,
+      details: {
+        changes,
+        rebuiltRounds: rebuiltRounds ? {
+          deleted: rebuiltRounds.deleted,
+          created: rebuiltRounds.created,
+          kept: rebuiltRounds.kept,
+          updated: rebuiltRounds.updated
+        } : null
+      }
+    })
+    
+    await transaction.commit()
+    
+    // Calculate updated progress
+    const progress = await getAssignmentProgress(id)
+    
+    // Return response
+    return res.status(200).json({
+      assignment: {
+        ...assignment.toJSON(),
+        progress
+      },
+      changes,
+      rebuiltRounds: rebuiltRounds ? {
+        deleted: rebuiltRounds.deleted,
+        created: rebuiltRounds.created,
+        kept: rebuiltRounds.kept,
+        updated: rebuiltRounds.updated
+      } : null,
+      warnings
+    })
+    
+  } catch (error) {
+    await transaction.rollback()
+    console.error('[updateAssignment] Error:', error)
+    return res.status(500).json({ 
+      error: 'Failed to update assignment: ' + error.message 
+    })
+  }
+}

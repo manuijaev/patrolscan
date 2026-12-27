@@ -1,87 +1,138 @@
-// Frontend timezone utilities for Africa/Nairobi (EAT - UTC+3)
+// Timezone utilities for Africa/Nairobi
 import { format, parseISO } from 'date-fns'
-import { toZonedTime, fromZonedTime } from 'date-fns-tz'
+import { formatInTimeZone, utcToZonedTime, zonedTimeToUtc } from 'date-fns-tz'
 
 const NAIROBI_TZ = 'Africa/Nairobi'
 
 /**
- * Convert datetime-local input value (browser local time) to Nairobi time string
- * This is what we send to the backend API
- * 
- * @param {string} datetimeLocalValue - Value from <input type="datetime-local">
- * @returns {string} ISO string interpreted as Nairobi time (without timezone suffix)
- * 
- * Example:
- *   Browser in London (GMT), user enters "2026-12-26T06:00"
- *   This function returns "2026-12-26T06:00" but tells backend to interpret it as Nairobi time
- *   Backend will convert 6 AM Nairobi -> 3 AM UTC
+ * Format a UTC date as Nairobi time
+ * @param {string|Date} utcDate 
+ * @param {string} formatStr - date-fns format string
+ * @returns {string}
  */
-export function datetimeLocalToNairobi(datetimeLocalValue) {
-  // The input value is in browser local time
-  // We need to treat it as if the user meant Nairobi time
-  // So we just pass it through - the backend will interpret it as Nairobi time
-  return datetimeLocalValue
-}
-
-/**
- * Convert UTC ISO string to datetime-local format (Nairobi time)
- * This is for populating form fields from backend data
- * 
- * @param {string} utcIsoString - ISO string from backend (UTC)
- * @returns {string} Format suitable for <input type="datetime-local"> showing Nairobi time
- * 
- * Example:
- *   Input: "2026-12-26T03:00:00.000Z" (3 AM UTC)
- *   Output: "2026-12-26T06:00" (6 AM Nairobi time)
- */
-export function utcToDatetimeLocal(utcIsoString) {
-  const utcDate = parseISO(utcIsoString)
-  const nairobiDate = toZonedTime(utcDate, NAIROBI_TZ)
-  return format(nairobiDate, "yyyy-MM-dd'T'HH:mm")
-}
-
-/**
- * Format a UTC ISO string as a readable Nairobi time
- * @param {string} utcIsoString - ISO string from backend (UTC)
- * @param {string} formatString - date-fns format string
- * @returns {string} Formatted Nairobi time
- */
-export function formatNairobiTime(utcIsoString, formatString = 'MMM d, yyyy h:mm a') {
-  const utcDate = parseISO(utcIsoString)
-  const nairobiDate = toZonedTime(utcDate, NAIROBI_TZ)
-  return format(nairobiDate, formatString)
-}
-
-/**
- * Get current Nairobi time as datetime-local value
- * @returns {string} Current time in datetime-local format (Nairobi time)
- */
-export function getCurrentNairobiDatetimeLocal() {
-  const now = new Date()
-  const nairobiNow = toZonedTime(now, NAIROBI_TZ)
-  return format(nairobiNow, "yyyy-MM-dd'T'HH:mm")
-}
-
-/**
- * Format duration between two times
- * @param {string} startUtc - Start time (UTC ISO string)
- * @param {string} endUtc - End time (UTC ISO string)
- * @returns {string} Duration in readable format (e.g., "8 hours")
- */
-export function formatDuration(startUtc, endUtc) {
-  const start = new Date(startUtc)
-  const end = new Date(endUtc)
-  const durationMs = end - start
-  const hours = Math.floor(durationMs / (1000 * 60 * 60))
-  const minutes = Math.floor((durationMs % (1000 * 60 * 60)) / (1000 * 60))
+export function formatNairobiTime(utcDate, formatStr = 'dd MMM HH:mm') {
+  if (!utcDate) return '--'
   
-  if (hours === 0) {
-    return `${minutes} minutes`
-  } else if (minutes === 0) {
-    return `${hours} ${hours === 1 ? 'hour' : 'hours'}`
-  } else {
-    return `${hours}h ${minutes}m`
+  try {
+    const date = typeof utcDate === 'string' ? parseISO(utcDate) : utcDate
+    return formatInTimeZone(date, NAIROBI_TZ, formatStr)
+  } catch (error) {
+    console.error('Error formatting Nairobi time:', error)
+    return '--'
   }
 }
 
-export const TIMEZONE = NAIROBI_TZ
+/**
+ * Format a date/time range in Nairobi time
+ * @param {string|Date} start 
+ * @param {string|Date} end 
+ * @returns {string} e.g., "27 Dec 09:38 - 31 Dec 09:37"
+ */
+export function formatNairobiRange(start, end) {
+  if (!start || !end) return '--'
+  
+  try {
+    const startStr = formatNairobiTime(start, 'dd MMM HH:mm')
+    const endStr = formatNairobiTime(end, 'dd MMM HH:mm')
+    return `${startStr} - ${endStr}`
+  } catch (error) {
+    console.error('Error formatting range:', error)
+    return '--'
+  }
+}
+
+/**
+ * Format full date and time for datetime-local input
+ * @param {string|Date} utcDate 
+ * @returns {string} e.g., "2026-12-27T09:38"
+ */
+export function formatForDateTimeLocal(utcDate) {
+  if (!utcDate) return ''
+  
+  try {
+    const date = typeof utcDate === 'string' ? parseISO(utcDate) : utcDate
+    const nairobiDate = utcToZonedTime(date, NAIROBI_TZ)
+    return format(nairobiDate, "yyyy-MM-dd'T'HH:mm")
+  } catch (error) {
+    console.error('Error formatting for datetime-local:', error)
+    return ''
+  }
+}
+
+/**
+ * Convert datetime-local input value to UTC
+ * @param {string} localDateTimeStr - e.g., "2026-12-27T09:38"
+ * @returns {Date} UTC Date object
+ */
+export function dateTimeLocalToUTC(localDateTimeStr) {
+  if (!localDateTimeStr) return null
+  
+  try {
+    // Parse the local string as if it's in Nairobi timezone
+    const localDate = new Date(localDateTimeStr)
+    return zonedTimeToUtc(localDate, NAIROBI_TZ)
+  } catch (error) {
+    console.error('Error converting to UTC:', error)
+    return null
+  }
+}
+
+/**
+ * Calculate duration between two dates
+ * @param {string|Date} start 
+ * @param {string|Date} end 
+ * @returns {Object} { hours: number, days: number, text: string }
+ */
+export function calculateDuration(start, end) {
+  if (!start || !end) return { hours: 0, days: 0, text: '--' }
+  
+  try {
+    const startDate = typeof start === 'string' ? parseISO(start) : start
+    const endDate = typeof end === 'string' ? parseISO(end) : end
+    
+    const durationMs = endDate - startDate
+    const hours = durationMs / (1000 * 60 * 60)
+    const days = Math.floor(hours / 24)
+    
+    let text = ''
+    if (days > 0) {
+      text = `${days} day${days > 1 ? 's' : ''}`
+      const remainingHours = Math.round(hours % 24)
+      if (remainingHours > 0) {
+        text += ` ${remainingHours} hr${remainingHours > 1 ? 's' : ''}`
+      }
+    } else {
+      text = `${Math.round(hours)} hr${Math.round(hours) !== 1 ? 's' : ''}`
+    }
+    
+    return { hours, days, text }
+  } catch (error) {
+    console.error('Error calculating duration:', error)
+    return { hours: 0, days: 0, text: '--' }
+  }
+}
+
+/**
+ * Get current time in Nairobi
+ * @returns {Date}
+ */
+export function getNairobiNow() {
+  return utcToZonedTime(new Date(), NAIROBI_TZ)
+}
+
+/**
+ * Check if a date is in the past (Nairobi time)
+ * @param {string|Date} date 
+ * @returns {boolean}
+ */
+export function isInPast(date) {
+  if (!date) return false
+  
+  try {
+    const checkDate = typeof date === 'string' ? parseISO(date) : date
+    const now = new Date()
+    return checkDate < now
+  } catch (error) {
+    return false
+  }
+}
