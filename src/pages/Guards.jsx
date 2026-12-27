@@ -1,9 +1,18 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
+import { 
+  IconSearch,
+  IconUserPlus,
+  IconDots,
+  IconEdit,
+  IconTrash,
+  IconAlertCircle
+} from '@tabler/icons-react'
 import api from '../api/axios'
 import { getToken, getUser } from '../auth/authStore'
 import PageHeader from '../components/ui/PageHeader'
 import { TableSkeleton } from '../components/ui/LoadingSkeleton'
+import CreateAssignmentModal from '../components/assignments/CreateAssignmentModal'
 
 const ADMIN_ROLE_OPTIONS = [
   { value: 'supervisor', label: 'Supervisor' },
@@ -12,40 +21,105 @@ const ADMIN_ROLE_OPTIONS = [
 
 function SupervisorGuardManager() {
   const [guards, setGuards] = useState([])
+  const [assignments, setAssignments] = useState([])
+  const [checkpoints, setCheckpoints] = useState([])
   const [loading, setLoading] = useState(false)
-  const [editingId, setEditingId] = useState(null)
-  const [editName, setEditName] = useState('')
-  const [editPin, setEditPin] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [filterStatus, setFilterStatus] = useState('all')
+  const [patrolMode, setPatrolMode] = useState('FREE')
+  const [showAssignModal, setShowAssignModal] = useState(false)
+  const [selectedGuardForAssign, setSelectedGuardForAssign] = useState(null)
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [editingGuard, setEditingGuard] = useState(null)
+  const [showMenu, setShowMenu] = useState(null)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(null)
   
-  // Create form state
+  // Form state
   const [name, setName] = useState('')
   const [pin, setPin] = useState('')
+  const [pinError, setPinError] = useState('')
+  const [pinChecking, setPinChecking] = useState(false)
 
-  async function loadGuards() {
+  async function loadData() {
     try {
-      const res = await api.get('/guards', {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      })
-      setGuards(res.data)
+      const token = getToken()
+      const headers = { Authorization: `Bearer ${token}` }
+      
+      const [guardsRes, assignmentsRes, checkpointsRes] = await Promise.all([
+        api.get('/guards', { headers }),
+        api.get('/assignments', { headers }),
+        api.get('/checkpoints', { headers })
+      ])
+      
+      setGuards(guardsRes.data)
+      setAssignments(assignmentsRes.data.assignments || [])
+      setCheckpoints(checkpointsRes.data || [])
+      
+      try {
+        const modeRes = await api.get('/settings/patrol-mode', { headers })
+        setPatrolMode(modeRes.data.patrolMode || 'FREE')
+      } catch (modeErr) {
+        setPatrolMode('FREE')
+      }
     } catch (err) {
-      console.error('Failed to load guards', err)
+      console.error('Failed to load data', err)
+      toast.error('Failed to load guards data')
     }
   }
 
   useEffect(() => {
-    loadGuards()
-    
-    // Auto-refresh every 10 seconds to keep data up to date
-    const interval = setInterval(() => {
-      loadGuards()
-    }, 10000)
-    
+    loadData()
+    const interval = setInterval(loadData, 30000)
     return () => clearInterval(interval)
   }, [])
+
+  async function checkPinAvailability(pinToCheck, excludeGuardId = null) {
+    if (!pinToCheck || pinToCheck.length !== 4) {
+      return { available: true, message: '' }
+    }
+
+    const inUse = guards.some(g => 
+      g.pin === pinToCheck && 
+      g.isActive !== false && 
+      g.id !== excludeGuardId
+    )
+
+    if (inUse) {
+      const guardUsingPin = guards.find(g => g.pin === pinToCheck && g.id !== excludeGuardId)
+      return { 
+        available: false, 
+        message: `PIN ${pinToCheck} is already used by ${guardUsingPin?.name || 'another guard'}` 
+      }
+    }
+
+    return { available: true, message: '' }
+  }
+
+  async function handlePinChange(newPin, guardId = null) {
+    const sanitized = newPin.replace(/\D/g, '').slice(0, 4)
+    setPin(sanitized)
+
+    if (sanitized.length === 4) {
+      setPinChecking(true)
+      const result = await checkPinAvailability(sanitized, guardId)
+      setPinChecking(false)
+      setPinError(result.available ? '' : result.message)
+    } else {
+      setPinError('')
+    }
+  }
 
   async function handleCreate(e) {
     e.preventDefault()
     if (!name.trim() || pin.length !== 4) return
+
+    const pinCheck = await checkPinAvailability(pin)
+    if (!pinCheck.available) {
+      setPinError(pinCheck.message)
+      toast.error(pinCheck.message)
+      return
+    }
 
     setLoading(true)
     try {
@@ -54,208 +128,657 @@ function SupervisorGuardManager() {
         { name: name.trim(), pin },
         { headers: { Authorization: `Bearer ${getToken()}` } }
       )
+      toast.success('Guard created successfully')
       setName('')
       setPin('')
-      await loadGuards()
+      setPinError('')
+      setShowCreateModal(false)
+      await loadData()
     } catch (err) {
-      console.error('Failed to create guard', err)
+      const errorMsg = err.response?.data?.message || 'Failed to create guard'
+      toast.error(errorMsg)
+      if (errorMsg.includes('PIN')) setPinError(errorMsg)
     } finally {
       setLoading(false)
     }
   }
 
-  function startEdit(guard) {
-    setEditingId(guard.id)
-    setEditName(guard.name)
-    setEditPin('')
-  }
+  async function handleUpdate(e) {
+    e.preventDefault()
+    if (!editingGuard || !name.trim()) return
 
-  function cancelEdit() {
-    setEditingId(null)
-    setEditName('')
-    setEditPin('')
-  }
+    if (pin && pin.length === 4) {
+      const pinCheck = await checkPinAvailability(pin, editingGuard.id)
+      if (!pinCheck.available) {
+        setPinError(pinCheck.message)
+        toast.error(pinCheck.message)
+        return
+      }
+    }
 
-  async function saveEdit(guardId) {
-    if (!editName.trim()) return
-    
     setLoading(true)
     try {
       await api.put(
-        `/guards/${guardId}`,
-        { name: editName.trim(), pin: editPin || undefined },
+        `/guards/${editingGuard.id}`,
+        { name: name.trim(), pin: pin || undefined },
         { headers: { Authorization: `Bearer ${getToken()}` } }
       )
-      setEditingId(null)
-      setEditPin('')
-      await loadGuards()
+      toast.success('Guard updated successfully')
+      setShowEditModal(false)
+      setEditingGuard(null)
+      setName('')
+      setPin('')
+      setPinError('')
+      await loadData()
     } catch (err) {
-      console.error('Failed to update guard', err)
+      const errorMsg = err.response?.data?.message || 'Failed to update guard'
+      toast.error(errorMsg)
+      if (errorMsg.includes('PIN')) setPinError(errorMsg)
     } finally {
       setLoading(false)
     }
   }
 
-  async function deleteGuard(guardId) {
-    if (!confirm('Are you sure you want to delete this guard?')) return
-
+  async function handleDelete(guardId) {
     setLoading(true)
     try {
-      await api.delete(
-        `/guards/${guardId}`,
-        { headers: { Authorization: `Bearer ${getToken()}` } }
-      )
-      await loadGuards()
+      await api.delete(`/guards/${guardId}`, {
+        headers: { Authorization: `Bearer ${getToken()}` }
+      })
+      toast.success('Guard deleted successfully')
+      setShowDeleteConfirm(null)
+      await loadData()
     } catch (err) {
-      console.error('Failed to delete guard', err)
+      toast.error('Failed to delete guard')
     } finally {
       setLoading(false)
     }
+  }
+
+  function openEditModal(guard) {
+    setEditingGuard(guard)
+    setName(guard.name)
+    setPin('')
+    setPinError('')
+    setShowEditModal(true)
+    setShowMenu(null)
+  }
+
+  function openAssignModal(guard) {
+    setSelectedGuardForAssign(guard)
+    setShowAssignModal(true)
+    setShowMenu(null)
+  }
+
+  function getInitials(name) {
+    return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+  }
+
+  function getAvatarColor(name) {
+    // Generate consistent color based on name
+    const colors = [
+      'bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200',
+      'bg-gray-400 dark:bg-gray-500 text-gray-800 dark:text-gray-100',
+      'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
+    ]
+    const index = name.charCodeAt(0) % colors.length
+    return colors[index]
+  }
+
+  function getGuardAssignment(guardId) {
+    return assignments.find(a => 
+      a.guardId === guardId && 
+      (a.status === 'in_progress' || a.status === 'upcoming')
+    )
+  }
+
+  function getGuardStats(guardId) {
+    const guardAssignments = assignments.filter(a => a.guardId === guardId)
+    const completed = guardAssignments.filter(a => a.status === 'completed').length
+    const total = guardAssignments.length
+    const percentage = total > 0 ? Math.round((completed / total) * 100) : 0
+    return { completed, total, percentage }
+  }
+
+  const filteredGuards = guards.filter(guard => {
+    if (searchQuery && !guard.name.toLowerCase().includes(searchQuery.toLowerCase())) {
+      return false
+    }
+    
+    const assignment = getGuardAssignment(guard.id)
+    if (filterStatus === 'on_duty') return !!assignment
+    if (filterStatus === 'available') return !assignment && guard.isActive !== false
+    if (filterStatus === 'inactive') return guard.isActive === false
+    
+    return true
+  })
+
+  const stats = {
+    total: guards.length,
+    onDuty: guards.filter(g => getGuardAssignment(g.id)).length,
+    available: guards.filter(g => !getGuardAssignment(g.id) && g.isActive !== false).length,
+    inactive: guards.filter(g => g.isActive === false).length,
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-6">
       <PageHeader
         title="Guards"
-        subtitle="Manage guard access and PINs"
+        subtitle={`${stats.total} guards · ${stats.onDuty === 0 ? 'none' : stats.onDuty} on duty`}
+        actions={
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-700 text-white transition text-sm font-semibold"
+          >
+            <IconUserPlus size={18} />
+            + Add guard
+          </button>
+        }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4 sm:gap-6">
-        {/* Create Form */}
-        <form
-          onSubmit={handleCreate}
-          className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-4 sm:p-6 space-y-4 h-fit"
-        >
-          <h3 className="text-base sm:text-lg font-semibold">Register Guard</h3>
-
-          <div className="space-y-2">
-            <label className="text-sm text-[color:var(--text-muted)]">Name</label>
-            <input
-              value={name}
-              onChange={e => setName(e.target.value)}
-              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
-                focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
-              placeholder="Guard name"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm text-[color:var(--text-muted)]">PIN</label>
-            <input
-              value={pin}
-              onChange={e => setPin(e.target.value.replace(/\D/g, ''))}
-              maxLength={4}
-              inputMode="numeric"
-              className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
-                focus:outline-none focus:border-[color:var(--accent)] text-lg tracking-widest"
-              placeholder="1234"
-            />
-          </div>
-
+      {/* Search and Filters */}
+      <div className="flex flex-col sm:flex-row gap-4 items-center">
+        <div className="flex-1 relative w-full">
+          <IconSearch size={20} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder="Search guards by name"
+            className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700
+              focus:outline-none focus:ring-2 focus:ring-gray-300 dark:focus:ring-gray-600 text-sm"
+          />
+        </div>
+        <div className="flex gap-2 flex-wrap">
           <button
-            disabled={loading || pin.length !== 4 || !name.trim()}
-            className="w-full py-2 rounded bg-[color:var(--accent)]
-              hover:bg-[color:var(--accent-strong)] transition font-semibold disabled:opacity-60"
+            onClick={() => setFilterStatus('all')}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              filterStatus === 'all'
+                ? 'bg-black dark:bg-white text-white dark:text-black'
+                : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
+            }`}
           >
-            {loading ? 'Creating...' : 'Create Guard'}
+            All {stats.total}
           </button>
-        </form>
-
-        {/* Guards List */}
-        <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-4 sm:p-6">
-          <div className="flex items-center justify-between mb-4">
-            <span className="text-sm text-[color:var(--text-muted)]">
-              {guards.length} guard{guards.length !== 1 ? 's' : ''}
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {guards.map(guard => (
-              <div
-                key={guard.id}
-                className="rounded border border-[color:var(--border)]
-                  bg-[color:var(--bg-muted)] overflow-hidden"
-              >
-                {editingId === guard.id ? (
-                  // Edit Mode
-                  <div className="p-3 sm:p-4 space-y-3">
-                    <div className="space-y-1">
-                      <label className="text-xs text-[color:var(--text-muted)]">Name</label>
-                      <input
-                        value={editName}
-                        onChange={e => setEditName(e.target.value)}
-                        className="w-full rounded bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
-                          focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs text-[color:var(--text-muted)]">New PIN</label>
-                      <input
-                        value={editPin}
-                        onChange={e => setEditPin(e.target.value.replace(/\D/g, ''))}
-                        maxLength={4}
-                        inputMode="numeric"
-                        className="w-full rounded bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
-                          focus:outline-none focus:border-[color:var(--accent)] text-lg tracking-widest"
-                        placeholder="Optional"
-                      />
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => saveEdit(guard.id)}
-                        disabled={!editName.trim() || loading}
-                        className="flex-1 py-2 rounded bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50"
-                      >
-                        Save
-                      </button>
-                      <button
-                        onClick={cancelEdit}
-                        className="flex-1 py-2 rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition font-medium"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  // View Mode
-                  <div className="flex items-center justify-between p-3 sm:p-4 gap-2 sm:gap-3">
-                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                      <div className="ui-initials shrink-0">
-                        {(guard.name || 'G').slice(0, 2).toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-medium text-sm sm:text-base truncate">{guard.name}</p>
-                        <p className="text-xs text-[color:var(--text-muted)]">
-                          PIN: <span className="font-mono font-semibold text-[color:var(--accent)]">{guard.pin || '****'}</span>
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => startEdit(guard)}
-                        className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm rounded hover:bg-[color:var(--panel)] transition text-[color:var(--text-muted)] hover:text-[color:var(--accent)]"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => deleteGuard(guard.id)}
-                        className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm rounded hover:bg-[color:var(--danger-soft)] transition text-[color:var(--text-muted)] hover:text-[color:var(--danger)]"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-            {!guards.length && (
-              <div className="text-center py-8 text-[color:var(--text-muted)] text-sm">
-                <p>No guards yet</p>
-              </div>
-            )}
-          </div>
+          <button
+            onClick={() => setFilterStatus('on_duty')}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              filterStatus === 'on_duty'
+                ? 'bg-black dark:bg-white text-white dark:text-black'
+                : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
+            }`}
+          >
+            On duty {stats.onDuty}
+          </button>
+          <button
+            onClick={() => setFilterStatus('available')}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              filterStatus === 'available'
+                ? 'bg-black dark:bg-white text-white dark:text-black'
+                : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
+            }`}
+          >
+            Available {stats.available}
+          </button>
+          <button
+            onClick={() => setFilterStatus('inactive')}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              filterStatus === 'inactive'
+                ? 'bg-black dark:bg-white text-white dark:text-black'
+                : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
+            }`}
+          >
+            Inactive {stats.inactive}
+          </button>
         </div>
       </div>
+
+      {/* Table */}
+      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <table className="w-full">
+          <thead className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-700">
+            <tr>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Guard</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">PIN</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Right now</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Completion</th>
+              <th className="text-right px-6 py-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-200 dark:divide-gray-700 bg-white dark:bg-gray-800">
+            {filteredGuards.length === 0 ? (
+              <tr>
+                <td colSpan="5" className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <IconAlertCircle size={48} className="text-gray-400 dark:text-gray-500" />
+                    <div>
+                      <h3 className="text-lg font-semibold mb-1 text-gray-900 dark:text-gray-100">No guards found</h3>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">
+                        {searchQuery ? 'Try adjusting your search' : 'Add your first guard to get started'}
+                      </p>
+                    </div>
+                    {!searchQuery && (
+                      <button
+                        onClick={() => setShowCreateModal(true)}
+                        className="mt-2 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white transition text-sm font-semibold"
+                      >
+                        Add first guard
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              filteredGuards.map(guard => {
+                const assignment = getGuardAssignment(guard.id)
+                const stats = getGuardStats(guard.id)
+                
+                return (
+                  <tr key={guard.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${getAvatarColor(guard.name)}`}>
+                          {getInitials(guard.name)}
+                        </div>
+                        <span className="font-medium text-gray-900 dark:text-gray-100">{guard.name}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className="font-mono text-sm text-gray-900 dark:text-gray-100">{guard.pin || '••••'}</span>
+                    </td>
+                    <td className="px-6 py-4">
+                      {assignment ? (
+                        <span className="text-sm text-gray-600 dark:text-gray-400">On patrol</span>
+                      ) : (
+                        <span className="text-sm text-gray-600 dark:text-gray-400">Available</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      {stats.total > 0 ? (
+                        <span className="text-sm text-gray-600 dark:text-gray-400">{stats.total} patrols total</span>
+                      ) : (
+                        <span className="text-sm text-gray-600 dark:text-gray-400">No patrols yet</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        {assignment ? (
+                          <button
+                            disabled
+                            className="px-4 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-400 dark:text-gray-500 cursor-not-allowed opacity-50"
+                          >
+                            Assigned
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => openAssignModal(guard)}
+                            className="px-4 py-1.5 rounded-lg border border-red-600 dark:border-red-500 text-red-600 dark:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 text-sm font-medium transition"
+                          >
+                            Assign patrol
+                          </button>
+                        )}
+                        <div className="relative">
+                          <button
+                            onClick={() => setShowMenu(showMenu === guard.id ? null : guard.id)}
+                            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition text-gray-600 dark:text-gray-400"
+                          >
+                            <IconDots size={18} />
+                          </button>
+                          {showMenu === guard.id && (
+                            <>
+                              <div className="fixed inset-0 z-10" onClick={() => setShowMenu(null)} />
+                              <div className="absolute right-0 mt-1 w-40 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 overflow-hidden">
+                                <button
+                                  onClick={() => openEditModal(guard)}
+                                  className="w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2 text-gray-700 dark:text-gray-300"
+                                >
+                                  <IconEdit size={16} />
+                                  Edit
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setShowMenu(null)
+                                    setShowDeleteConfirm(guard.id)
+                                  }}
+                                  className="w-full text-left px-4 py-2.5 text-sm text-red-600 dark:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2"
+                                >
+                                  <IconTrash size={16} />
+                                  Delete
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })
+            )}
+          </tbody>
+        </table>
+        
+        {filteredGuards.length > 10 && (
+          <div className="px-6 py-3 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400">
+            {filteredGuards.length - 10} more guards
+          </div>
+        )}
+      </div>
+
+      {/* Create Guard Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div 
+            className="modal-content rounded-xl p-6 max-w-md w-full shadow-2xl"
+            style={{
+              backgroundColor: 'var(--panel)',
+              border: '1px solid var(--border)',
+              color: 'var(--text)'
+            }}
+          >
+            <h3 className="text-xl font-bold mb-4" style={{ color: 'var(--text)' }}>Add New Guard</h3>
+            <form onSubmit={handleCreate} className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium" style={{ color: 'var(--text)' }}>Full Name</label>
+                <input
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  className="w-full rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 text-sm"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)'
+                  }}
+                  placeholder="John Doe"
+                  required
+                  autoFocus
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium" style={{ color: 'var(--text)' }}>4-Digit PIN</label>
+                <div className="relative">
+                  <input
+                    value={pin}
+                    onChange={e => handlePinChange(e.target.value, null)}
+                    maxLength={4}
+                    inputMode="numeric"
+                    className="w-full rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 text-2xl tracking-widest text-center font-mono"
+                    style={{
+                      backgroundColor: 'var(--surface)',
+                      border: pinError ? '1px solid #ef4444' : '1px solid var(--border)',
+                      color: 'var(--text)'
+                    }}
+                    placeholder="••••"
+                    required
+                  />
+                  {pinChecking && pin.length === 4 && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                      <div className="animate-spin rounded-full h-5 w-5 border-2 border-blue-500 border-t-transparent"></div>
+                    </div>
+                  )}
+                  {!pinChecking && pin.length === 4 && !pinError && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                      <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                    </div>
+                  )}
+                  {!pinChecking && pinError && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                      <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </div>
+                  )}
+                </div>
+                {pinError && (
+                  <p className="text-xs text-red-500 flex items-center gap-1">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    {pinError}
+                  </p>
+                )}
+                {!pinError && pin.length === 4 && !pinChecking && (
+                  <p className="text-xs text-green-600 flex items-center gap-1">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    PIN available
+                  </p>
+                )}
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Guard will use this PIN to log in on mobile device
+                </p>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreateModal(false)
+                    setName('')
+                    setPin('')
+                    setPinError('')
+                  }}
+                  className="flex-1 py-2.5 rounded-lg transition font-medium"
+                  style={{
+                    border: '1px solid var(--border)',
+                    backgroundColor: 'transparent',
+                    color: 'var(--text)'
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading || pin.length !== 4 || !name.trim() || !!pinError || pinChecking}
+                  className="flex-1 py-2.5 rounded-lg transition font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{
+                    backgroundColor: 'var(--accent)',
+                    color: '#ffffff'
+                  }}
+                  onMouseOver={e => !e.currentTarget.disabled && (e.currentTarget.style.backgroundColor = 'var(--accent-strong)')}
+                  onMouseOut={e => e.currentTarget.style.backgroundColor = 'var(--accent)'}
+                >
+                  {loading ? 'Creating...' : pinChecking ? 'Checking...' : 'Create Guard'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Guard Modal */}
+      {showEditModal && editingGuard && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div 
+            className="modal-content rounded-xl p-6 max-w-md w-full shadow-2xl"
+            style={{
+              backgroundColor: 'var(--panel)',
+              border: '1px solid var(--border)',
+              color: 'var(--text)'
+            }}
+          >
+            <h3 className="text-xl font-bold mb-4" style={{ color: 'var(--text)' }}>Edit Guard</h3>
+            <form onSubmit={handleUpdate} className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium" style={{ color: 'var(--text)' }}>Full Name</label>
+                <input
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  className="w-full rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 text-sm"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)'
+                  }}
+                  placeholder="John Doe"
+                  required
+                  autoFocus
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium" style={{ color: 'var(--text)' }}>New 4-Digit PIN (optional)</label>
+                <div className="relative">
+                  <input
+                    value={pin}
+                    onChange={e => handlePinChange(e.target.value, editingGuard.id)}
+                    maxLength={4}
+                    inputMode="numeric"
+                    className="w-full rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 text-2xl tracking-widest text-center font-mono"
+                    style={{
+                      backgroundColor: 'var(--surface)',
+                      border: pinError ? '1px solid #ef4444' : '1px solid var(--border)',
+                      color: 'var(--text)'
+                    }}
+                    placeholder="••••"
+                  />
+                  {pinChecking && pin.length === 4 && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                      <div className="animate-spin rounded-full h-5 w-5 border-2 border-blue-500 border-t-transparent"></div>
+                    </div>
+                  )}
+                  {!pinChecking && pin.length === 4 && !pinError && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                      <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                    </div>
+                  )}
+                  {!pinChecking && pinError && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                      <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </div>
+                  )}
+                </div>
+                {pinError && (
+                  <p className="text-xs text-red-500 flex items-center gap-1">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    {pinError}
+                  </p>
+                )}
+                {!pinError && pin.length === 4 && !pinChecking && (
+                  <p className="text-xs text-green-600 flex items-center gap-1">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    PIN available
+                  </p>
+                )}
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Leave blank to keep current PIN
+                </p>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditModal(false)
+                    setEditingGuard(null)
+                    setName('')
+                    setPin('')
+                    setPinError('')
+                  }}
+                  className="flex-1 py-2.5 rounded-lg transition font-medium"
+                  style={{
+                    border: '1px solid var(--border)',
+                    backgroundColor: 'transparent',
+                    color: 'var(--text)'
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading || !name.trim() || (pin.length > 0 && pin.length !== 4) || !!pinError || pinChecking}
+                  className="flex-1 py-2.5 rounded-lg transition font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{
+                    backgroundColor: 'var(--accent)',
+                    color: '#ffffff'
+                  }}
+                  onMouseOver={e => !e.currentTarget.disabled && (e.currentTarget.style.backgroundColor = 'var(--accent-strong)')}
+                  onMouseOut={e => e.currentTarget.style.backgroundColor = 'var(--accent)'}
+                >
+                  {loading ? 'Updating...' : pinChecking ? 'Checking...' : 'Update Guard'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div 
+            className="modal-content rounded-xl p-6 max-w-md w-full shadow-2xl"
+            style={{
+              backgroundColor: 'var(--panel)',
+              border: '1px solid var(--border)',
+              color: 'var(--text)'
+            }}
+          >
+            <div className="flex items-start gap-4 mb-4">
+              <div className="p-2 rounded-full bg-red-100 dark:bg-red-900/20">
+                <IconAlertCircle size={24} className="text-red-600 dark:text-red-400" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold mb-2" style={{ color: 'var(--text)' }}>Delete Guard</h3>
+                <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                  Are you sure you want to delete this guard? This action cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(null)}
+                disabled={loading}
+                className="flex-1 py-2.5 rounded-lg transition font-medium disabled:opacity-50"
+                style={{
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'transparent',
+                  color: 'var(--text)'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(showDeleteConfirm)}
+                disabled={loading}
+                className="flex-1 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white transition font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? 'Deleting...' : 'Delete Guard'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assignment Modal */}
+      {showAssignModal && selectedGuardForAssign && (
+        <CreateAssignmentModal
+          guards={[selectedGuardForAssign]}
+          checkpoints={checkpoints}
+          patrolMode={patrolMode}
+          preSelectedGuardId={selectedGuardForAssign.id}
+          onClose={() => {
+            setShowAssignModal(false)
+            setSelectedGuardForAssign(null)
+          }}
+          onSuccess={() => {
+            setShowAssignModal(false)
+            setSelectedGuardForAssign(null)
+            loadData()
+            toast.success('Patrol assigned successfully!')
+          }}
+        />
+      )}
     </div>
   )
 }

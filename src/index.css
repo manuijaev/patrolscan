@@ -46,12 +46,15 @@ body,
   --bg-muted: var(--color-bg-muted);
   --panel: var(--color-panel);
   --panel-strong: var(--color-panel-strong);
+  --surface: var(--color-panel-strong);
   --border: var(--color-border);
   --text: var(--color-text);
   --text-muted: var(--color-text-muted);
+  --text-secondary: var(--color-text-muted);
   --accent: var(--color-accent);
   --accent-strong: var(--color-accent-strong);
   --accent-soft: var(--color-accent-soft);
+  --primary: #3b82f6;
   --shadow: var(--shadow);
   --nav: #111111;
   --nav-text: #f5f5f5;
@@ -63,6 +66,7 @@ body,
   --success-soft: #ececec;
   --warning-soft: #ececec;
   --danger-soft: rgba(193, 18, 31, 0.1);
+  --hover: rgba(0, 0, 0, 0.05);
 }
 
 .dark {
@@ -71,13 +75,17 @@ body,
   --bg-muted: var(--color-bg-muted-dark);
   --panel: var(--color-panel-dark);
   --panel-strong: var(--color-panel-strong-dark);
+  --surface: var(--color-panel-strong-dark);
   --border: var(--color-border-dark);
   --text: var(--color-text-dark);
   --text-muted: var(--color-text-muted-dark);
+  --text-secondary: var(--color-text-muted-dark);
   --accent: var(--color-accent-dark);
   --accent-strong: var(--color-accent-strong-dark);
   --accent-soft: var(--color-accent-soft-dark);
+  --primary: #3b82f6;
   --shadow: var(--shadow-dark);
+  --hover: rgba(255, 255, 255, 0.05);
   --nav: #0a0a0a;
   --nav-text: #f5f5f5;
   --nav-muted: #a3a3a3;
@@ -104,38 +112,38 @@ body.auth-no-scroll {
   overscroll-behavior: none;
 }
 
-.dark .bg-white,
-.dark .bg-gray-50,
-.dark .bg-gray-100 {
+.dark .bg-white:not(.modal-content),
+.dark .bg-gray-50:not(.modal-content),
+.dark .bg-gray-100:not(.modal-content) {
   background-color: var(--color-panel-dark) !important;
 }
 
-.dark .border-gray-200,
-.dark .border-gray-300 {
+.dark .border-gray-200:not(.modal-content *),
+.dark .border-gray-300:not(.modal-content *) {
   border-color: var(--color-border-dark) !important;
 }
 
-.dark .text-gray-900,
-.dark .text-gray-800,
-.dark .text-gray-700 {
+.dark .text-gray-900:not(.modal-content *),
+.dark .text-gray-800:not(.modal-content *),
+.dark .text-gray-700:not(.modal-content *) {
   color: var(--color-text-dark) !important;
 }
 
-.dark .text-gray-600,
-.dark .text-gray-500,
-.dark .text-gray-400 {
+.dark .text-gray-600:not(.modal-content *),
+.dark .text-gray-500:not(.modal-content *),
+.dark .text-gray-400:not(.modal-content *) {
   color: var(--color-text-muted-dark) !important;
 }
 
-.dark [class*="bg-white"],
-.dark [class*="bg-gray-50"],
-.dark [class*="bg-gray-100"],
-.dark [class*="bg-gray-200"] {
+.dark [class*="bg-white"]:not(.modal-content),
+.dark [class*="bg-gray-50"]:not(.modal-content),
+.dark [class*="bg-gray-100"]:not(.modal-content),
+.dark [class*="bg-gray-200"]:not(.modal-content) {
   background-color: var(--color-panel-dark) !important;
 }
 
-.dark [class*="border-gray-200"],
-.dark [class*="border-gray-300"] {
+.dark [class*="border-gray-200"]:not(.modal-content *),
+.dark [class*="border-gray-300"]:not(.modal-content *) {
   border-color: var(--color-border-dark) !important;
 }
 

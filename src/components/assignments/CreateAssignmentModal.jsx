@@ -3,12 +3,12 @@ import { toast } from 'react-hot-toast'
 import api from '../../api/axios'
 import { getToken } from '../../auth/authStore'
 
-export default function CreateAssignmentModal({ guards, checkpoints, patrolMode, onClose, onSuccess }) {
+export default function CreateAssignmentModal({ guards, checkpoints, patrolMode, preSelectedGuardId, onClose, onSuccess }) {
   const [step, setStep] = useState(1) // 1: form, 2: preview
   const [loading, setLoading] = useState(false)
   
   const [formData, setFormData] = useState({
-    guardId: '',
+    guardId: preSelectedGuardId || '',
     checkpointIds: [],
     startsAt: '',
     endsAt: '',
@@ -109,7 +109,8 @@ export default function CreateAssignmentModal({ guards, checkpoints, patrolMode,
               <select
                 value={formData.guardId}
                 onChange={(e) => setFormData({ ...formData, guardId: e.target.value })}
-                className="w-full px-3 py-2 rounded border border-[color:var(--border)] bg-[color:var(--bg-muted)]"
+                disabled={!!preSelectedGuardId}
+                className="w-full px-3 py-2 rounded border border-[color:var(--border)] bg-[color:var(--bg-muted)] disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <option value="">Select guard...</option>
                 {guards
@@ -118,6 +119,11 @@ export default function CreateAssignmentModal({ guards, checkpoints, patrolMode,
                     <option key={g.id} value={g.id}>{g.name}</option>
                   ))}
               </select>
+              {preSelectedGuardId && (
+                <p className="text-xs text-[color:var(--text-secondary)] mt-1">
+                  Creating assignment for selected guard
+                </p>
+              )}
             </div>
 
             {/* Checkpoints selection */}
