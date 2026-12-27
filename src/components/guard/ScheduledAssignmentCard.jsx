@@ -122,21 +122,20 @@ export default function ScheduledAssignmentCard({ assignment, patrolData }) {
                       {isScanned && <IconCheck size={16} />}
                     </div>
                     
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-0 flex items-center gap-2">
                       <p className={`text-sm ${isScanned ? 'text-zinc-500' : 'text-white'}`}>
                         {checkpoint.name}
                       </p>
+                      {isNext && (
+                        <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded font-medium whitespace-nowrap">
+                          Scan now
+                        </span>
+                      )}
                     </div>
                     
-                    {isNext && (
-                      <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded">
-                        Next
-                      </span>
-                    )}
-                    
-                    {!isNext && !isScanned && (
-                      <span className="text-xs text-zinc-600">
-                        Not yet
+                    {!isNext && !isScanned && nextSlotTime && (
+                      <span className="text-xs text-zinc-500 whitespace-nowrap">
+                        Next at {formatTime(nextSlotTime)}
                       </span>
                     )}
                   </div>

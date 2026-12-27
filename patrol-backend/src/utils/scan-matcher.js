@@ -78,10 +78,8 @@ export async function findCandidateRounds(guardId, checkpointId, scannedAt, admi
       continue
     }
     
-    // Check if this checkpoint is already filled
-    if (roundCheckpoint.scanId !== null) {
-      continue
-    }
+    // In FREE mode, guards can scan the same checkpoint multiple times
+    // Skip the "already filled" check - allow duplicate scans
     
     // This is a valid candidate
     const isOwnRound = round.assignmentId !== null

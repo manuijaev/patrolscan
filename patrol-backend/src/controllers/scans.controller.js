@@ -191,7 +191,9 @@ async function validateAndPersistScan({ guardId, payload, transaction }) {
     flag: scanFlag
   })
 
-  // If matched to a round, fill the round checkpoint
+  // If matched to a round, update the round checkpoint
+  // For FREE mode: guards can scan same checkpoint multiple times
+  // Always update the RoundCheckpoint with the latest scan
   if (roundInfo) {
     await RoundCheckpoint.update(
       {

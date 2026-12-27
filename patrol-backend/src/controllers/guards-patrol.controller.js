@@ -83,16 +83,22 @@ export async function getMyPatrol(req, res) {
       })
     )
     
-    // Find current round (or most recent pending)
-    const currentRound = await PatrolRound.findOne({
+    // Find current round (or most recent pending) - including grace period
+    // A round is "current" if: now is between startsAt and (endsAt + graceMinutes)
+    const potentialRounds = await PatrolRound.findAll({
       where: {
         assignmentId: currentAssignment.id,
         status: { [Op.in]: ['pending', 'in_progress'] },
-        startsAt: { [Op.lte]: now },
-        endsAt: { [Op.gte]: now }
+        startsAt: { [Op.lte]: now }
       },
       order: [['startsAt', 'ASC']]
     })
+    
+    // Filter to find the actual current round (considering grace period)
+    const currentRound = potentialRounds.find(round => {
+      const graceEnd = new Date(new Date(round.endsAt).getTime() + round.graceMinutes * 60000)
+      return now <= graceEnd
+    }) || null
     
     // If no current round, find next upcoming round
     let nextRound = null
@@ -149,6 +155,8 @@ export async function getMyPatrol(req, res) {
       where: { assignmentId: currentAssignment.id }
     })
     
+    const totalRounds = allRounds.length
+    
     let totalCheckpoints = 0
     let completedCheckpoints = 0
     
@@ -176,9 +184,7 @@ export async function getMyPatrol(req, res) {
     } : null
     
     // Calculate scans today (using Africa/Nairobi timezone)
-    // For FREE mode: count ALL successful scans by this guard today against
-    // the assignment's checkpoints — not RoundCheckpoint rows, which are capped
-    // at one slot per checkpoint.
+    // Count ALL successful scans by this guard today - any checkpoint, not just assigned ones
     const nairobiDate = new Date(now.toLocaleString('en-US', { timeZone: 'Africa/Nairobi' }))
     const todayStart = new Date(nairobiDate)
     todayStart.setHours(0, 0, 0, 0)
@@ -190,7 +196,6 @@ export async function getMyPatrol(req, res) {
     const scansToday = await Scan.count({
       where: {
         guardId,
-        checkpointId: { [Op.in]: checkpointIds.map(String) },
         result: { [Op.ne]: 'failed' },
         isAlert: { [Op.ne]: true },
         scannedAt: {
@@ -201,6 +206,13 @@ export async function getMyPatrol(req, res) {
     })
     
     // Build response
+    // Calculate current slot number (1-based index of current round)
+    let currentSlotNumber = 0
+    if (currentRound) {
+      const sortedRounds = allRounds.sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))
+      currentSlotNumber = sortedRounds.findIndex(r => r.id === currentRound.id) + 1
+    }
+    
     const response = {
       hasAssignment: true,
       assignment: {
@@ -211,7 +223,8 @@ export async function getMyPatrol(req, res) {
         status: currentAssignment.status,
         checkpoints: checkpoints,
         progress: overallProgress,
-        scansToday: scansToday // Add scans today count
+        scansToday: scansToday, // Add scans today count
+        totalRounds: totalRounds // Add total rounds count
       },
       currentRound: currentRound ? {
         id: currentRound.id,
@@ -219,6 +232,7 @@ export async function getMyPatrol(req, res) {
         endsAt: currentRound.endsAt,
         graceMinutes: currentRound.graceMinutes,
         status: currentRound.status,
+        slotNumber: currentSlotNumber, // Add calculated slot number
         checkpoints: roundCheckpoints,
         progress: roundProgress,
         // Helper fields for mobile UI

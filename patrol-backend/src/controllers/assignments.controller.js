@@ -356,32 +356,18 @@ async function getAssignmentDisplayFields(assignment) {
   const todayEndUTC = new Date(todayStartUTC.getTime() + 24 * 60 * 60 * 1000)
   
   if (assignment.mode === 'FREE') {
-    // For FREE mode: count ALL successful scans today by this guard against
-    // the assignment's checkpoints. Query the Scan table directly — do NOT
-    // use RoundCheckpoint, which only has one slot per checkpoint and therefore
-    // caps the count at the number of checkpoints regardless of how many times
-    // the guard scanned.
-    const checkpoints = await AssignmentCheckpoint.findAll({
-      where: { assignmentId: assignment.id },
-      attributes: ['checkpointId']
-    })
-    const checkpointIds = checkpoints.map(c => String(c.checkpointId))
-    
-    let scannedToday = 0
-    if (checkpointIds.length > 0) {
-      scannedToday = await Scan.count({
-        where: {
-          guardId: assignment.guardId,
-          checkpointId: { [Op.in]: checkpointIds },
-          result: { [Op.ne]: 'failed' },
-          isAlert: { [Op.ne]: true },
-          scannedAt: {
-            [Op.gte]: todayStartUTC,
-            [Op.lt]:  todayEndUTC
-          }
+    // Count ALL successful scans today by this guard - any checkpoint, not just assigned ones
+    const scannedToday = await Scan.count({
+      where: {
+        guardId: assignment.guardId,
+        result: { [Op.ne]: 'failed' },
+        isAlert: { [Op.ne]: true },
+        scannedAt: {
+          [Op.gte]: todayStartUTC,
+          [Op.lt]:  todayEndUTC
         }
-      })
-    }
+      }
+    })
     
     return {
       scansToday: scannedToday
