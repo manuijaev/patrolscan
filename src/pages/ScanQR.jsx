@@ -388,19 +388,35 @@ export default function ScanQR() {
               navigate('/guard-dashboard', { state: { refresh: true }, replace: true })
             }, 300)
           } else {
-            const reason = res.data.failureReason || 'Scan did not meet requirements'
+            const reason = res.data.failureReason || res.data.message || 'Scan did not meet requirements'
             setExtractResult('failed')
             setExtractMessage(reason)
-            toast.error(reason)
+            toast.error(reason, { duration: 5000 })
             await new Promise(resolve => setTimeout(resolve, 3200))
             startCooldown(FAIL_COOLDOWN_MS, 'failed')
           }
         } catch (err) {
+          // Handle 403 Forbidden - guard not authorized to scan
+          if (err.response?.status === 403) {
+            const msg = err.response.data.message || 'You are not authorized to scan. Contact your supervisor.'
+            setExtractResult('failed')
+            setExtractMessage(msg)
+            toast.error(msg, { duration: 6000 })
+            
+            // Don't start cooldown - guard needs to contact supervisor, not retry
+            await new Promise(resolve => setTimeout(resolve, 4000))
+            await closeScanner()
+            setTimeout(() => {
+              navigate('/guard-dashboard', { replace: true })
+            }, 300)
+            return
+          }
+          
           if (err.response?.data?.designated === false) {
             const msg = err.response.data.message || 'Not assigned to this checkpoint'
             setExtractResult('failed')
             setExtractMessage(msg)
-            toast.error(msg)
+            toast.error(msg, { duration: 5000 })
             await new Promise(resolve => setTimeout(resolve, 3200))
             startCooldown(FAIL_COOLDOWN_MS, 'failed')
           } else {
@@ -851,8 +867,7 @@ export default function ScanQR() {
 
             <button
               onClick={closeScanner}
-              disabled={scanState === 'checking' || scanState === 'extracting' || scanState === 'locating' || scanState === 'detected'}
-              className="w-full py-3 rounded-xl border border-zinc-700 hover:bg-zinc-900 transition-colors font-medium disabled:opacity-50"
+              className="w-full py-3 rounded-xl border border-zinc-700 hover:bg-zinc-900 transition-colors font-medium"
             >
               {scanState === 'checking' || scanState === 'locating' ? 'Processing...' : 'Close scanner'}
             </button>

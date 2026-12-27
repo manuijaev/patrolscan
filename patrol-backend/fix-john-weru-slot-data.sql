@@ -52,32 +52,32 @@ WHERE pr.assignment_id = 5
 ORDER BY pr.starts_at, rc.checkpoint_id;
 
 -- Show the three scans
+-- Note: The scans table uses camelCase column names, not snake_case
 SELECT 
   'SCAN' as record_type,
   id as scan_id,
-  scanned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi' as scanned_at_eat,
-  checkpoint_id,
+  "scannedAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Nairobi' as scanned_at_eat,
+  "checkpointId",
   result,
   flag
 FROM scans
 WHERE id IN (
-  'scan-1798368611313',  -- 13:50 EAT
-  'scan-1798369380155',  -- 14:02 EAT
-  'scan-1798370557386'   -- 14:22 EAT (the mislinked one)
+  'scan-1798368611313-kes664yao',  -- 13:50 EAT (round 247)
+  'scan-1798370557386-0ifdd2ek5'   -- 14:22 EAT (currently in round 248, should be 249)
 )
-ORDER BY scanned_at;
+ORDER BY "scannedAt";
 
 -- ────────────────────────────────────────────────────────────────────────────
 -- STEP 2: IDENTIFY AFFECTED RECORDS
 -- ────────────────────────────────────────────────────────────────────────────
 
 -- Round 248 (11:00-11:15 UTC = 14:00-14:15 EAT)
--- Currently linked to: scan-1798370557386 (14:22 EAT - WRONG)
--- Should be linked to: scan-1798369380155 (14:02 EAT - in grace)
+-- Currently linked to: scan-1798370557386-0ifdd2ek5 (14:22 EAT - WRONG, this is too late)
+-- Analysis: There is NO 14:02 scan in the database. Round 248 should have NO scan (missed).
 
 -- Round 249 (11:15-11:30 UTC = 14:15-14:30 EAT)
--- Currently: no scan (missed)
--- Should be linked to: scan-1798370557386 (14:22 EAT - in grace)
+-- Currently: no scan (empty - WRONG)
+-- Should be linked to: scan-1798370557386-0ifdd2ek5 (14:22 EAT - this fits in 249's grace window)
 
 SELECT 
   'BEFORE CORRECTION' as stage,
@@ -96,24 +96,26 @@ ORDER BY pr.id;
 -- STEP 3: DATA CORRECTION
 -- ────────────────────────────────────────────────────────────────────────────
 
--- 3a. Restore round 248 to its original scan (14:02 EAT - late but in grace)
+-- 3a. Remove the 14:22 scan from round 248 (it doesn't belong there)
 UPDATE round_checkpoints
 SET 
-  scan_id = 'scan-1798369380155',
-  on_time = false  -- scanned after 11:00-11:15 window, but within 11:25 grace
+  scan_id = NULL,
+  on_time = NULL,
+  scanned_at = NULL
 WHERE round_id = 248
   AND checkpoint_id = 'cp-1798346831091-u7sqie53w';  -- Gate f
 
--- 3b. Update round 248 status to completed_late
+-- 3b. Update round 248 status to missed (no scan received)
 UPDATE patrol_rounds
-SET status = 'completed_late'
+SET status = 'missed'
 WHERE id = 248;
 
--- 3c. Link round 249 to the 14:22 scan
+-- 3c. Link round 249 to the 14:22 scan (this is where it belongs)
 UPDATE round_checkpoints
 SET 
-  scan_id = 'scan-1798370557386',
-  on_time = false  -- scanned after 11:15-11:30 window, but within 11:40 grace
+  scan_id = 'scan-1798370557386-0ifdd2ek5',
+  on_time = false,  -- scanned after 11:15-11:30 window, but within 11:40 grace
+  scanned_at = (SELECT "scannedAt" FROM scans WHERE id = 'scan-1798370557386-0ifdd2ek5')
 WHERE round_id = 249
   AND checkpoint_id = 'cp-1798346831091-u7sqie53w';  -- Gate f
 
@@ -140,7 +142,7 @@ WHERE pr.id IN (248, 249)
 ORDER BY pr.id;
 
 -- Show updated assignment progress
--- Expected: 3 done (247, 248, 249), 1 missed (250)
+-- Expected: 2 done (247, 249), 2 missed (248, 250)
 SELECT 
   'ASSIGNMENT PROGRESS' as record_type,
   COUNT(*) FILTER (WHERE status IN ('completed', 'completed_late')) as done_count,

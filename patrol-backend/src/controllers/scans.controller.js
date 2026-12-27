@@ -18,6 +18,7 @@ import { getBranchAdminId, getAccessibleGuardIds, filterScansByGuardIds } from '
 import { generateSlots, isTimeInScheduledSlot } from '../utils/schedule.js'
 import { matchScanToRound } from '../utils/scan-matcher.js'
 import { updateRoundStatus } from '../utils/rounds.js'
+import Assignment from '../db/models/Assignment.js'
 import RoundCheckpoint from '../db/models/RoundCheckpoint.js'
 import sequelize from '../db/config.js'
 
@@ -318,6 +319,71 @@ export async function recordScan(req, res) {
       accuracy,
       clientScanId // UUID from mobile app for deduplication
     } = req.body
+    
+    // ============================================================
+    // AUTHORIZATION CHECK: Guard must have an active assignment
+    // ============================================================
+    const now = new Date()
+    const activeAssignment = await Assignment.findOne({
+      where: {
+        guardId,
+        status: { [Op.in]: ['in_progress', 'upcoming'] },
+        startsAt: { [Op.lte]: now },
+        endsAt: { [Op.gte]: now }
+      },
+      transaction
+    })
+    
+    if (!activeAssignment) {
+      await transaction.rollback()
+      
+      // Check if recently cancelled or ended
+      const recentAssignment = await Assignment.findOne({
+        where: {
+          guardId,
+          status: { [Op.in]: ['cancelled', 'completed', 'partial', 'missed'] },
+          updatedAt: { [Op.gte]: new Date(now.getTime() - 60 * 60 * 1000) } // Last hour
+        },
+        order: [['updatedAt', 'DESC']],
+        transaction
+      })
+      
+      if (recentAssignment) {
+        if (recentAssignment.status === 'cancelled') {
+          return res.status(403).json({
+            authorized: false,
+            message: 'Your assignment was cancelled. Contact your supervisor for a new assignment.'
+          })
+        }
+        return res.status(403).json({
+          authorized: false,
+          message: 'Your patrol shift has ended. Contact your supervisor for your next assignment.'
+        })
+      }
+      
+      // Check if upcoming assignment exists
+      const upcomingAssignment = await Assignment.findOne({
+        where: {
+          guardId,
+          status: 'upcoming',
+          startsAt: { [Op.gt]: now }
+        },
+        order: [['startsAt', 'ASC']],
+        transaction
+      })
+      
+      if (upcomingAssignment) {
+        return res.status(403).json({
+          authorized: false,
+          message: `Your patrol starts at ${upcomingAssignment.startsAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Please wait.`
+        })
+      }
+      
+      return res.status(403).json({
+        authorized: false,
+        message: 'You are not assigned to any patrol. Contact your supervisor for assignment.'
+      })
+    }
     
     // Check for duplicate by clientScanId
     if (clientScanId) {

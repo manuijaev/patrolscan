@@ -65,15 +65,16 @@ WHERE pr.assignment_id = 5
 ORDER BY pr.starts_at, rc.checkpoint_id;
 
 -- 8. Show relevant scans
+-- Note: scans table may use camelCase column names
 SELECT 
   id,
-  guard_id,
-  checkpoint_id,
-  scanned_at,
+  "guardId",
+  "checkpointId",
+  "scannedAt",
   result,
   flag
 FROM scans
-WHERE guard_id = 1
-  AND scanned_at >= '2026-12-27 10:00:00'
-  AND scanned_at <= '2026-12-27 12:00:00'
-ORDER BY scanned_at;
+WHERE "guardId" = 1
+  AND "scannedAt" >= '2026-12-27 10:00:00'
+  AND "scannedAt" <= '2026-12-27 12:00:00'
+ORDER BY "scannedAt";

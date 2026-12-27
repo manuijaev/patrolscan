@@ -59,25 +59,6 @@ export default function GuardLogin() {
     }
   }, [pin, guardProfile, loading, verifyPin])
 
-  const handleKeyDown = useCallback((e) => {
-    if (e.key === 'Backspace' && pin.length > 0) {
-      setPin(pin.slice(0, -1))
-      setError('')
-      setGuardProfile(null)
-    }
-  }, [pin])
-
-  useEffect(() => {
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handleKeyDown])
-
-  function appendDigit(digit) {
-    if (loading || success || pin.length >= 4 || guardProfile) return
-    setPin(prev => `${prev}${digit}`.slice(0, 4))
-    setError('')
-  }
-
   function clearPin() {
     if (loading || success) return
     setPin('')
@@ -135,24 +116,33 @@ export default function GuardLogin() {
           </div>
 
           {!guardProfile && (
-            <div className="pin-pad">
-              {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => {
-                    if (key === 'C') clearPin()
-                    else if (key === '⌫') setPin(prev => prev.slice(0, -1))
-                    else appendDigit(key)
-                  }}
-                  className="pin-key"
-                  disabled={loading || success}
-                  aria-label={key === 'C' ? 'Clear PIN' : key === '⌫' ? 'Delete last digit' : `Digit ${key}`}
-                >
-                  {key}
-                </button>
-              ))}
-            </div>
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={4}
+              value={pin}
+              onChange={(e) => {
+                const value = e.target.value.replace(/\D/g, '').slice(0, 4)
+                setPin(value)
+                setError('')
+                setGuardProfile(null)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Backspace' && pin.length > 0) {
+                  setPin(pin.slice(0, -1))
+                  setError('')
+                  setGuardProfile(null)
+                }
+              }}
+              className="w-full text-center text-3xl sm:text-4xl tracking-[1em] font-mono bg-transparent border-none focus:outline-none text-transparent caret-[color:var(--accent)] selection:bg-[color:var(--accent-soft)]"
+              style={{ WebkitTextSecurity: 'disc', textSecurity: 'disc' }}
+              placeholder=""
+              autoFocus
+              autoComplete="off"
+              disabled={loading || success}
+              aria-label="Enter PIN"
+            />
           )}
         </div>
 
