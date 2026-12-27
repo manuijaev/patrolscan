@@ -1,9 +1,11 @@
 import { useRef, useCallback, useEffect } from 'react'
 import jsQR from 'jsqr'
 
+const DETECT_MAX_WIDTH = 640
+
 /**
- * Custom hook for QR code scanning using jsQR
- * Returns corner coordinates for animation
+ * Custom hook for QR code scanning using jsQR.
+ * Returns corner coordinates in the original video pixel space.
  */
 export function useQRScanner({ onDetected, isActive }) {
   const videoRef = useRef(null)
@@ -11,114 +13,177 @@ export function useQRScanner({ onDetected, isActive }) {
   const streamRef = useRef(null)
   const animationFrameRef = useRef(null)
   const isProcessingRef = useRef(false)
+  const isActiveRef = useRef(isActive)
+  const onDetectedRef = useRef(onDetected)
 
-  const stopCamera = useCallback(() => {
+  isActiveRef.current = isActive
+  onDetectedRef.current = onDetected
+
+  const stopLoop = useCallback(() => {
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current)
       animationFrameRef.current = null
     }
-    
+  }, [])
+
+  const attachStream = useCallback(async () => {
+    const video = videoRef.current
+    const stream = streamRef.current
+    if (!video || !stream) return false
+
+    if (video.srcObject !== stream) {
+      video.srcObject = stream
+    }
+
+    video.setAttribute('playsinline', 'true')
+    video.setAttribute('webkit-playsinline', 'true')
+    video.muted = true
+    video.playsInline = true
+
+    try {
+      await video.play()
+    } catch (error) {
+      console.error('Video play error:', error)
+    }
+
+    return true
+  }, [])
+
+  const stopCamera = useCallback(() => {
+    stopLoop()
+
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop())
       streamRef.current = null
     }
-  }, [])
+
+    if (videoRef.current) {
+      videoRef.current.srcObject = null
+    }
+  }, [stopLoop])
 
   const startCamera = useCallback(async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { 
-          facingMode: 'environment',
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        }
-      })
-      
-      streamRef.current = stream
-      
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        videoRef.current.setAttribute('playsinline', 'true')
-        await videoRef.current.play()
+      if (!navigator.mediaDevices?.getUserMedia) {
+        return { success: false, error: 'no-camera' }
       }
-      
+
+      if (!streamRef.current) {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        })
+        streamRef.current = stream
+      }
+
+      await attachStream()
       return { success: true }
     } catch (error) {
       console.error('Camera error:', error)
-      
+
       if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
         return { success: false, error: 'permission-denied' }
       }
-      
+
       return { success: false, error: 'no-camera' }
     }
-  }, [])
+  }, [attachStream])
 
   const scanFrame = useCallback(() => {
-    if (!videoRef.current || !canvasRef.current || isProcessingRef.current || !isActive) {
+    animationFrameRef.current = null
+
+    if (!isActiveRef.current || isProcessingRef.current) {
       return
     }
 
     const video = videoRef.current
     const canvas = canvasRef.current
+
+    if (!video || !canvas || video.readyState < video.HAVE_ENOUGH_DATA || !video.videoWidth) {
+      animationFrameRef.current = requestAnimationFrame(scanFrame)
+      return
+    }
+
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    const scale = Math.min(1, DETECT_MAX_WIDTH / video.videoWidth)
+    const width = Math.max(1, Math.round(video.videoWidth * scale))
+    const height = Math.max(1, Math.round(video.videoHeight * scale))
 
-    if (video.readyState === video.HAVE_ENOUGH_DATA) {
-      // Set canvas size to match video
-      canvas.width = video.videoWidth
-      canvas.height = video.videoHeight
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width
+      canvas.height = height
+    }
 
-      // Draw video frame to canvas
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    ctx.drawImage(video, 0, 0, width, height)
+    const imageData = ctx.getImageData(0, 0, width, height)
+    const code = jsQR(imageData.data, width, height, {
+      inversionAttempts: 'attemptBoth'
+    })
 
-      // Get image data
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    if (code?.location) {
+      isProcessingRef.current = true
 
-      // Detect QR code
-      const code = jsQR(imageData.data, imageData.width, imageData.height, {
-        inversionAttempts: 'dontInvert'
+      const inverseScale = 1 / scale
+      const corners = [
+        code.location.topLeftCorner,
+        code.location.topRightCorner,
+        code.location.bottomRightCorner,
+        code.location.bottomLeftCorner
+      ].map(point => ({
+        x: point.x * inverseScale,
+        y: point.y * inverseScale
+      }))
+
+      const fullCanvas = document.createElement('canvas')
+      fullCanvas.width = video.videoWidth
+      fullCanvas.height = video.videoHeight
+      const fullCtx = fullCanvas.getContext('2d')
+      fullCtx.drawImage(video, 0, 0, fullCanvas.width, fullCanvas.height)
+      const fullImageData = fullCtx.getImageData(0, 0, fullCanvas.width, fullCanvas.height)
+
+      try {
+        video.pause()
+      } catch {
+        // Ignore pause errors on some mobile browsers
+      }
+
+      onDetectedRef.current?.({
+        text: code.data,
+        corners,
+        imageData: fullImageData,
+        videoSize: {
+          width: video.videoWidth,
+          height: video.videoHeight
+        }
       })
-
-      if (code && code.location) {
-        isProcessingRef.current = true
-        
-        // Extract corner coordinates
-        const corners = [
-          code.location.topLeftCorner,
-          code.location.topRightCorner,
-          code.location.bottomRightCorner,
-          code.location.bottomLeftCorner
-        ]
-
-        // Call detection handler
-        onDetected({
-          text: code.data,
-          corners,
-          imageData
-        })
-        
-        return // Stop scanning after detection
-      }
+      return
     }
 
-    // Continue scanning
     animationFrameRef.current = requestAnimationFrame(scanFrame)
-  }, [onDetected, isActive])
+  }, [])
 
-  // Start scanning loop when active
   useEffect(() => {
-    if (isActive && videoRef.current) {
-      scanFrame()
+    if (isActive) {
+      isProcessingRef.current = false
+      stopLoop()
+      animationFrameRef.current = requestAnimationFrame(scanFrame)
+    } else {
+      stopLoop()
     }
-    
-    return () => {
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current)
-      }
-    }
-  }, [isActive, scanFrame])
 
-  // Cleanup on unmount
+    return stopLoop
+  }, [isActive, scanFrame, stopLoop])
+
+  useEffect(() => {
+    if (isActive) {
+      attachStream()
+    }
+  }, [isActive, attachStream])
+
   useEffect(() => {
     return () => {
       stopCamera()
@@ -127,16 +192,21 @@ export function useQRScanner({ onDetected, isActive }) {
 
   const reset = useCallback(() => {
     isProcessingRef.current = false
-    if (isActive) {
+    if (videoRef.current) {
+      videoRef.current.play().catch(() => {})
+    }
+    if (isActiveRef.current) {
+      stopLoop()
       animationFrameRef.current = requestAnimationFrame(scanFrame)
     }
-  }, [isActive, scanFrame])
+  }, [scanFrame, stopLoop])
 
   return {
     videoRef,
     canvasRef,
     startCamera,
     stopCamera,
+    attachStream,
     reset
   }
 }

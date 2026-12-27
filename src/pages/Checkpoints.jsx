@@ -12,6 +12,7 @@ import {
 import api from '../api/axios'
 import { getToken, getUser } from '../auth/authStore'
 import PageHeader from '../components/ui/PageHeader'
+import LocationRadar from '../components/qr/LocationRadar'
 
 export default function Checkpoints() {
   const [checkpoints, setCheckpoints] = useState([])
@@ -21,6 +22,10 @@ export default function Checkpoints() {
   const [editLocation, setEditLocation] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [saving, setSaving] = useState(false)
+
+  // Create checkpoint modal
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [createStep, setCreateStep] = useState(1) // 1: Details, 2: Location, 3: Range
 
   // Create form state
   const [name, setName] = useState('')
@@ -38,6 +43,7 @@ export default function Checkpoints() {
   const [gpsAccuracy, setGpsAccuracy] = useState(null)
   const [allowedRadius, setAllowedRadius] = useState(25) // Default to 25m
   const [capturingLocation, setCapturingLocation] = useState(false)
+  const [showLocationRadar, setShowLocationRadar] = useState(false)
 
   const user = getUser()
   const canDelete = user?.role === 'admin' || user?.role === 'super-admin'
@@ -58,8 +64,21 @@ export default function Checkpoints() {
     loadCheckpoints()
   }, [])
 
-  function wait(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms))
+  function openCreateModal() {
+    setShowCreateModal(true)
+    setCreateStep(1)
+    setName('')
+    setLocation('')
+    setDescription('')
+    setLatitude(null)
+    setLongitude(null)
+    setGpsAccuracy(null)
+    setAllowedRadius(25)
+  }
+
+  function closeCreateModal() {
+    setShowCreateModal(false)
+    setCreateStep(1)
   }
 
   async function handleCaptureLocation() {
@@ -68,46 +87,44 @@ export default function Checkpoints() {
       return
     }
 
+    // Show radar animation immediately
+    setShowLocationRadar(true)
     setCapturingLocation(true)
-    toast.success('Stand still near the checkpoint for 2–3 seconds...')
 
-    try {
-      await wait(2000)
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        const { latitude: lat, longitude: lng, accuracy } = position.coords
 
-      navigator.geolocation.getCurrentPosition(
-        position => {
-          const { latitude: lat, longitude: lng, accuracy } = position.coords
+        setLatitude(lat)
+        setLongitude(lng)
+        setGpsAccuracy(accuracy)
+        setCapturingLocation(false)
 
-          setLatitude(lat)
-          setLongitude(lng)
-          setGpsAccuracy(accuracy)
-
+        // Hide radar after capture
+        setTimeout(() => {
+          setShowLocationRadar(false)
+          
           if (accuracy > 30) {
             toast.error('Signal too weak. Please wait and try again.')
           } else {
             toast.success(`Location captured (±${accuracy.toFixed(1)}m)`)
           }
-
-          setCapturingLocation(false)
-        },
-        error => {
-          console.error('Geolocation error', error)
-          toast.error(
-            error.message || 'Failed to capture location. Please try again.'
-          )
-          setCapturingLocation(false)
-        },
-        {
-          enableHighAccuracy: true,
-          maximumAge: 0,
-          timeout: 10000,
-        }
-      )
-    } catch (err) {
-      console.error('Error during location capture', err)
-      toast.error('Failed to capture location')
-      setCapturingLocation(false)
-    }
+        }, 500)
+      },
+      error => {
+        console.error('Geolocation error', error)
+        setCapturingLocation(false)
+        setShowLocationRadar(false)
+        toast.error(
+          error.message || 'Failed to capture location. Please try again.'
+        )
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 10000,
+      }
+    )
   }
 
   async function handleCreate(e) {
@@ -138,13 +155,7 @@ export default function Checkpoints() {
         { headers: { Authorization: `Bearer ${getToken()}` } }
       )
       toast.success('Checkpoint created successfully')
-      setName('')
-      setLocation('')
-      setDescription('')
-      setLatitude(null)
-      setLongitude(null)
-      setGpsAccuracy(null)
-      setAllowedRadius(25)
+      closeCreateModal()
       await loadCheckpoints()
     } catch (err) {
       console.error('Failed to create checkpoint', err)
@@ -660,6 +671,19 @@ export default function Checkpoints() {
               <IconDownload size={18} />
               Download for printing
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Location Radar Modal */}
+      {showLocationRadar && (
+        <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4">
+          <div className="max-w-md w-full">
+            <LocationRadar
+              accuracy={gpsAccuracy}
+              isCapturing={capturingLocation}
+              onComplete={() => {}}
+            />
           </div>
         </div>
       )}

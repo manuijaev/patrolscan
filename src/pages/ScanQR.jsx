@@ -27,6 +27,8 @@ export default function ScanQR() {
   const sosTimerRef = useRef(null)
   const cooldownTimerRef = useRef(null)
   const canvasRef = useRef(null)
+  const detectionLockRef = useRef(false)
+  const locationWatchRef = useRef(null)
 
   const [patrolData, setPatrolData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -42,10 +44,12 @@ export default function ScanQR() {
   // Animation states
   const [qrCorners, setQrCorners] = useState(null)
   const [qrImageData, setQrImageData] = useState(null)
+  const [qrVideoSize, setQrVideoSize] = useState(null)
   const [extractResult, setExtractResult] = useState(null) // 'checking' | 'success' | 'failed' | 'offline'
   const [extractMessage, setExtractMessage] = useState('')
   const [showLocationRadar, setShowLocationRadar] = useState(false)
   const [isCapturingLocation, setIsCapturingLocation] = useState(false)
+  const [lastResult, setLastResult] = useState(null)
   
   // SOS states
   const [sosPressed, setSosPressed] = useState(false)
@@ -102,25 +106,28 @@ export default function ScanQR() {
       window.removeEventListener('offline', handleOffline)
       stopCamera()
       if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current)
+      if (locationWatchRef.current != null) {
+        navigator.geolocation.clearWatch(locationWatchRef.current)
+        locationWatchRef.current = null
+      }
     }
   }, [stopCamera])
 
   // QR Code detected - start animation sequence
-  async function handleQRDetected({ text, corners, imageData }) {
+  async function handleQRDetected({ text, corners, imageData, videoSize }) {
+    if (detectionLockRef.current) return
+    detectionLockRef.current = true
+
     setScanState('detected')
     setQrCorners(corners)
     setQrImageData(imageData)
+    setQrVideoSize(videoSize)
     
-    // Brief pause to show detection
     await new Promise(resolve => setTimeout(resolve, 100))
     
-    // Start extraction animation
     setScanState('extracting')
-    
-    // Wait for card to reach center
     await new Promise(resolve => setTimeout(resolve, 800))
     
-    // Now process the scan
     setScanState('checking')
     setExtractResult('checking')
     
@@ -236,19 +243,37 @@ export default function ScanQR() {
 
   // Scanner functions
   const startScanner = useCallback(async () => {
-    if (scanState === 'checking' || scanState === 'cooldown') return
+    if (scanState === 'checking' || scanState === 'cooldown' || scanState === 'extracting' || scanState === 'detected') return
     
-    // Check authorization first
     const authCheck = await checkScanAuthorization()
     
     if (!authCheck.authorized) {
       toast.error(authCheck.reason, { duration: 4000 })
       return
     }
+
+    detectionLockRef.current = false
+    setCameraError(null)
+    setQrCorners(null)
+    setQrImageData(null)
+    setQrVideoSize(null)
+    setExtractResult(null)
+    setExtractMessage('')
+    setShowLocationRadar(false)
+    setIsCapturingLocation(false)
+    setIsScannerOpen(true)
+    setScanState('scanning')
+
+    const waitStarted = Date.now()
+    while (!videoRef.current && Date.now() - waitStarted < 1500) {
+      await new Promise(resolve => requestAnimationFrame(resolve))
+    }
     
     const result = await startCamera()
     
     if (!result.success) {
+      setIsScannerOpen(false)
+      setScanState('idle')
       if (result.error === 'permission-denied') {
         setCameraError('permission-denied')
         toast.error('Camera permission denied')
@@ -256,21 +281,25 @@ export default function ScanQR() {
         setCameraError('no-camera')
         toast.error('No camera found')
       }
-      return
     }
-
-    setCameraError(null)
-    setIsScannerOpen(true)
-    setScanState('scanning')
-  }, [scanState, startCamera])
+  }, [scanState, startCamera, patrolData, videoRef])
 
   const closeScanner = useCallback(async () => {
     await stopCamera()
+    detectionLockRef.current = false
+    if (locationWatchRef.current != null) {
+      navigator.geolocation.clearWatch(locationWatchRef.current)
+      locationWatchRef.current = null
+    }
     setIsScannerOpen(false)
     setScanState('idle')
     setQrCorners(null)
     setQrImageData(null)
+    setQrVideoSize(null)
     setExtractResult(null)
+    setExtractMessage('')
+    setShowLocationRadar(false)
+    setIsCapturingLocation(false)
   }, [stopCamera])
 
   async function handleScan(decodedText) {
@@ -280,51 +309,49 @@ export default function ScanQR() {
       if (qrData.type !== 'patrol-checkpoint' || !qrData.id) {
         setExtractResult('failed')
         setExtractMessage('Invalid QR code')
-        await new Promise(resolve => setTimeout(resolve, 2000))
-        startCooldown(FAIL_COOLDOWN_MS)
+        await new Promise(resolve => setTimeout(resolve, 3200))
+        startCooldown(FAIL_COOLDOWN_MS, 'failed')
         return
       }
 
       const checkpointId = qrData.id
       const checkpointName = qrData.checkpointName || qrData.name || 'Unknown'
 
-      // Show location capture animation IMMEDIATELY
+      setScanState('locating')
       setShowLocationRadar(true)
       setIsCapturingLocation(true)
 
-      // Get fresh location (animated)
-      let currentLocation = userLocation
-      if (!currentLocation?.latitude) {
-        try {
-          const position = await new Promise((resolve, reject) => {
-            navigator.geolocation.getCurrentPosition(resolve, reject, {
-              enableHighAccuracy: true,
-              timeout: 10000,
-              maximumAge: 0
-            })
-          })
-          currentLocation = {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy
-          }
-          setUserLocation(currentLocation)
-        } catch (err) {
-          setIsCapturingLocation(false)
-          setShowLocationRadar(false)
-          setExtractResult('failed')
-          setExtractMessage('Location required')
-          toast.error('Location required. Enable GPS and try again.')
-          await new Promise(resolve => setTimeout(resolve, 2000))
-          startCooldown(FAIL_COOLDOWN_MS)
-          return
-        }
+      const radarStartedAt = Date.now()
+      let currentLocation = null
+
+      try {
+        currentLocation = await captureFreshLocation()
+        setUserLocation(currentLocation)
+      } catch (err) {
+        setIsCapturingLocation(false)
+        setShowLocationRadar(false)
+        setExtractResult('failed')
+        setExtractMessage('Location required')
+        toast.error('Location required. Enable GPS and try again.')
+        await new Promise(resolve => setTimeout(resolve, 2000))
+        startCooldown(FAIL_COOLDOWN_MS, 'failed')
+        return
       }
 
-      // Location captured successfully
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const minRadarMs = reducedMotion ? 800 : 3600
+      const radarElapsed = Date.now() - radarStartedAt
+      if (radarElapsed < minRadarMs) {
+        await new Promise(resolve => setTimeout(resolve, minRadarMs - radarElapsed))
+      }
+
       setIsCapturingLocation(false)
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await new Promise(resolve => setTimeout(resolve, reducedMotion ? 120 : 700))
       setShowLocationRadar(false)
+      if (locationWatchRef.current != null) {
+        navigator.geolocation.clearWatch(locationWatchRef.current)
+        locationWatchRef.current = null
+      }
 
       const scanPayload = {
         checkpointId,
@@ -349,8 +376,8 @@ export default function ScanQR() {
             toast.success(`Checked in at ${checkpointName}`)
             if ('vibrate' in navigator) navigator.vibrate([100, 50, 100])
             
-            await new Promise(resolve => setTimeout(resolve, 2000))
-            startCooldown(CHECKPOINT_COOLDOWN_MS)
+            await new Promise(resolve => setTimeout(resolve, 3200))
+            startCooldown(CHECKPOINT_COOLDOWN_MS, 'success')
             
             setTimeout(() => loadPatrolData(), 1000)
           } else {
@@ -358,8 +385,8 @@ export default function ScanQR() {
             setExtractResult('failed')
             setExtractMessage(reason)
             toast.error(reason)
-            await new Promise(resolve => setTimeout(resolve, 2000))
-            startCooldown(FAIL_COOLDOWN_MS)
+            await new Promise(resolve => setTimeout(resolve, 3200))
+            startCooldown(FAIL_COOLDOWN_MS, 'failed')
           }
         } catch (err) {
           if (err.response?.data?.designated === false) {
@@ -367,16 +394,15 @@ export default function ScanQR() {
             setExtractResult('failed')
             setExtractMessage(msg)
             toast.error(msg)
-            await new Promise(resolve => setTimeout(resolve, 2000))
-            startCooldown(FAIL_COOLDOWN_MS)
+            await new Promise(resolve => setTimeout(resolve, 3200))
+            startCooldown(FAIL_COOLDOWN_MS, 'failed')
           } else {
-            // Save offline
             await saveOfflineScan(scanPayload)
             setExtractResult('offline')
             setExtractMessage(`Saved offline: ${checkpointName}`)
             toast.success(`Saved offline: ${checkpointName}`)
-            await new Promise(resolve => setTimeout(resolve, 2000))
-            startCooldown(CHECKPOINT_COOLDOWN_MS)
+            await new Promise(resolve => setTimeout(resolve, 3200))
+            startCooldown(CHECKPOINT_COOLDOWN_MS, 'offline')
           }
         }
       } else {
@@ -384,8 +410,8 @@ export default function ScanQR() {
         setExtractResult('offline')
         setExtractMessage(`Saved offline: ${checkpointName}`)
         toast.success(`Saved offline: ${checkpointName}`)
-        await new Promise(resolve => setTimeout(resolve, 2000))
-        startCooldown(CHECKPOINT_COOLDOWN_MS)
+        await new Promise(resolve => setTimeout(resolve, 3200))
+        startCooldown(CHECKPOINT_COOLDOWN_MS, 'offline')
       }
     } catch (error) {
       console.error('Scan error:', error)
@@ -394,23 +420,97 @@ export default function ScanQR() {
       setExtractResult('failed')
       setExtractMessage('Invalid QR code')
       toast.error('Invalid QR code')
-      await new Promise(resolve => setTimeout(resolve, 2000))
-      startCooldown(FAIL_COOLDOWN_MS)
+      await new Promise(resolve => setTimeout(resolve, 3200))
+      startCooldown(FAIL_COOLDOWN_MS, 'failed')
     }
   }
 
-  function startCooldown(duration) {
+  function captureFreshLocation() {
+    return new Promise((resolve, reject) => {
+      if (!('geolocation' in navigator)) {
+        reject(new Error('Geolocation unavailable'))
+        return
+      }
+
+      let settled = false
+      let bestLocation = null
+      const startedAt = Date.now()
+
+      const finish = (callback) => {
+        if (settled) return
+        settled = true
+        callback()
+      }
+
+      const timeoutId = setTimeout(() => {
+        if (bestLocation) {
+          finish(() => resolve(bestLocation))
+          return
+        }
+        if (locationWatchRef.current != null) {
+          navigator.geolocation.clearWatch(locationWatchRef.current)
+          locationWatchRef.current = null
+        }
+        finish(() => reject(new Error('Location timeout')))
+      }, 10000)
+
+      locationWatchRef.current = navigator.geolocation.watchPosition(
+        (position) => {
+          const nextLocation = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy
+          }
+          if (!bestLocation || nextLocation.accuracy <= bestLocation.accuracy) {
+            bestLocation = nextLocation
+          }
+          setUserLocation(nextLocation)
+
+          const elapsed = Date.now() - startedAt
+          if (bestLocation.accuracy <= 50 || elapsed >= 4000) {
+            clearTimeout(timeoutId)
+            finish(() => resolve(bestLocation))
+          }
+        },
+        (error) => {
+          if (bestLocation) {
+            clearTimeout(timeoutId)
+            finish(() => resolve(bestLocation))
+            return
+          }
+          clearTimeout(timeoutId)
+          if (locationWatchRef.current != null) {
+            navigator.geolocation.clearWatch(locationWatchRef.current)
+            locationWatchRef.current = null
+          }
+          finish(() => reject(error))
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0
+        }
+      )
+    })
+  }
+
+  function startCooldown(duration, result = 'failed') {
+    if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current)
     const endTime = Date.now() + duration
+    setLastResult(result)
     setCooldownTime(Math.ceil(duration / 1000))
     setScanState('cooldown')
+    setIsScannerOpen(false)
+    stopCamera()
     
-    // Reset animation states
     setQrCorners(null)
     setQrImageData(null)
+    setQrVideoSize(null)
     setExtractResult(null)
     setExtractMessage('')
     setShowLocationRadar(false)
     setIsCapturingLocation(false)
+    detectionLockRef.current = false
 
     cooldownTimerRef.current = setInterval(() => {
       const remaining = Math.ceil((endTime - Date.now()) / 1000)
@@ -420,6 +520,7 @@ export default function ScanQR() {
         clearInterval(cooldownTimerRef.current)
         setScanState('idle')
         setCooldownTime(0)
+        setLastResult(null)
         resetScanner()
       }
     }, 1000)
@@ -718,26 +819,25 @@ export default function ScanQR() {
                 videoRef={videoRef}
                 scannerSize={Math.min(250, window.innerWidth - 100)}
                 isScanning={scanState === 'scanning'}
+                lockedCorners={scanState !== 'scanning' ? qrCorners : null}
+                videoSize={qrVideoSize}
               />
 
-              {/* Extract card animation */}
               {qrCorners && qrImageData && (
                 <QRExtractCard
                   corners={qrCorners}
                   imageData={qrImageData}
-                  stageSize={{ width: window.innerWidth - 32, height: window.innerWidth - 32 }}
+                  videoSize={qrVideoSize}
                   result={extractResult}
                   resultMessage={extractMessage}
                 />
               )}
 
-              {/* Location radar overlay */}
               {showLocationRadar && (
-                <div className="absolute inset-0 bg-black/90 flex items-center justify-center">
+                <div className="absolute inset-0 bg-black/90 flex items-center justify-center z-20">
                   <LocationRadar
                     accuracy={userLocation?.accuracy}
                     isCapturing={isCapturingLocation}
-                    onComplete={() => {}}
                   />
                 </div>
               )}
@@ -745,10 +845,10 @@ export default function ScanQR() {
 
             <button
               onClick={closeScanner}
-              disabled={scanState === 'checking'}
+              disabled={scanState === 'checking' || scanState === 'extracting' || scanState === 'locating' || scanState === 'detected'}
               className="w-full py-3 rounded-xl border border-zinc-700 hover:bg-zinc-900 transition-colors font-medium disabled:opacity-50"
             >
-              {scanState === 'checking' ? 'Processing...' : 'Close scanner'}
+              {scanState === 'checking' || scanState === 'locating' ? 'Processing...' : 'Close scanner'}
             </button>
           </div>
         )}
@@ -790,12 +890,12 @@ export default function ScanQR() {
         {scanState === 'cooldown' && (
           <div className="text-center py-8">
             <div className={`w-20 h-20 mx-auto mb-4 rounded-full flex items-center justify-center ${
-              scanState === 'success' ? 'bg-green-500' : 'bg-red-600'
+              lastResult === 'success' || lastResult === 'offline' ? 'bg-zinc-100 text-zinc-950' : 'bg-red-600'
             }`}>
-              {scanState === 'success' ? <IconCheck size={40} /> : <IconX size={40} />}
+              {lastResult === 'success' || lastResult === 'offline' ? <IconCheck size={40} /> : <IconX size={40} />}
             </div>
             <p className="text-lg font-medium mb-2">
-              {scanState === 'success' ? 'Scan recorded!' : 'Scan failed'}
+              {lastResult === 'success' ? 'Scan recorded!' : lastResult === 'offline' ? 'Saved offline' : 'Scan failed'}
             </p>
             <p className="text-sm text-zinc-400">
               Wait {cooldownTime}s before next scan

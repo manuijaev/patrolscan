@@ -1,4 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { prefersReducedMotion } from '../../utils/qrGeometry'
+
+const STAGES = [
+  { accuracy: 140, status: 'Finding satellites…', delay: 0 },
+  { accuracy: 110, status: 'Getting closer…', delay: 900 },
+  { accuracy: 78, status: 'Improving accuracy…', delay: 1800 },
+  { accuracy: 52, status: 'Hold still…', delay: 2700 },
+  { accuracy: 34, status: 'Location locked', delay: 3600 }
+]
 
 /**
  * GPS Location Capture Animation
@@ -6,176 +15,132 @@ import { useEffect, useState } from 'react'
  */
 export default function LocationRadar({ accuracy, isCapturing, onComplete }) {
   const [displayAccuracy, setDisplayAccuracy] = useState(140)
-  const [status, setStatus] = useState('Stand at the checkpoint')
+  const [status, setStatus] = useState('Finding satellites…')
+  const [locked, setLocked] = useState(false)
+  const onCompleteRef = useRef(onComplete)
+  const startedRef = useRef(false)
+
+  onCompleteRef.current = onComplete
 
   useEffect(() => {
     if (!isCapturing) {
-      setDisplayAccuracy(140)
-      setStatus('Stand at the checkpoint')
-      return
+      if (startedRef.current) {
+        setDisplayAccuracy(34)
+        setStatus('Location locked')
+        setLocked(true)
+      }
+      return undefined
     }
 
-    // Simulate progressive accuracy improvement
-    const stages = [
-      { accuracy: 140, status: 'Finding satellites…', delay: 0 },
-      { accuracy: 110, status: 'Getting closer…', delay: 900 },
-      { accuracy: 78, status: 'Improving accuracy…', delay: 1800 },
-      { accuracy: 52, status: 'Hold still…', delay: 2700 },
-      { accuracy: 34, status: 'Location locked', delay: 3600 }
-    ]
+    startedRef.current = true
+    setLocked(false)
+    setDisplayAccuracy(140)
+    setStatus('Finding satellites…')
 
-    const timers = stages.map((stage, i) => 
+    const reduced = prefersReducedMotion()
+    const timers = STAGES.map((stage, index) =>
       setTimeout(() => {
         setDisplayAccuracy(stage.accuracy)
         setStatus(stage.status)
-        
-        // Call completion on last stage
-        if (i === stages.length - 1 && onComplete) {
-          setTimeout(() => onComplete(), 500)
+
+        if (index === STAGES.length - 1) {
+          setLocked(true)
+          setTimeout(() => onCompleteRef.current?.(), reduced ? 80 : 500)
         }
-      }, stage.delay)
+      }, reduced ? Math.min(stage.delay, 80 * index) : stage.delay)
     )
 
     return () => timers.forEach(clearTimeout)
-  }, [isCapturing, onComplete])
+  }, [isCapturing])
 
-  // Use real accuracy if provided and better than display
-  const finalAccuracy = accuracy && accuracy < displayAccuracy ? accuracy : displayAccuracy
-  const isDone = finalAccuracy <= 34
-  const color = isDone ? '#1f9d68' : '#e11d2e'
-
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const shownAccuracy = locked
+    ? (accuracy && accuracy < 34 ? accuracy : 34)
+    : displayAccuracy
+  const color = locked ? '#f5f5f5' : '#c1121f'
+  const reduced = prefersReducedMotion()
 
   return (
     <div className="flex flex-col items-center justify-center p-6">
       <h2 className="text-lg font-semibold mb-4 text-white">Capture location</h2>
-      
-      {/* Radar SVG */}
-      <svg 
-        viewBox="0 0 300 300" 
+
+      <svg
+        viewBox="0 0 300 300"
         className="w-full max-w-[300px] mb-4"
         aria-hidden="true"
       >
-        {/* Grid circles */}
-        <g fill="none" stroke="var(--grid, #333)" opacity="0.3">
-          <circle cx="150" cy="150" r="140"/>
-          <circle cx="150" cy="150" r="95"/>
-          <circle cx="150" cy="150" r="50"/>
-          <path d="M150 10V290M10 150H290"/>
+        <g fill="none" stroke="#5c5c5c" opacity="0.45">
+          <circle cx="150" cy="150" r="140" />
+          <circle cx="150" cy="150" r="95" />
+          <circle cx="150" cy="150" r="50" />
+          <path d="M150 10V290M10 150H290" />
         </g>
 
-        {/* Accuracy circle */}
-        <circle 
-          cx="150" 
-          cy="150" 
-          r={finalAccuracy}
+        <circle
+          className="location-radar-accuracy"
+          cx="150"
+          cy="150"
+          r={shownAccuracy}
           fill={`${color}22`}
           stroke={color}
           strokeWidth="2"
-          style={{
-            transition: prefersReducedMotion ? 'none' : 'r 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), stroke 0.4s, fill 0.4s'
-          }}
+          style={{ r: `${shownAccuracy}px` }}
         />
 
-        {/* Scanning animation */}
-        {isCapturing && !isDone && !prefersReducedMotion && (
+        {isCapturing && !locked && !reduced && (
           <g>
-            {/* Ping wave */}
-            <circle 
-              cx="150" 
-              cy="150" 
+            <circle
+              className="location-radar-ping"
+              cx="150"
+              cy="150"
               r="140"
               fill="none"
-              stroke="#ff4d5a"
+              stroke="#c1121f"
               strokeWidth="2"
-              opacity="0"
-              style={{
-                transformOrigin: '150px 150px',
-                animation: 'radar-ping 1.8s ease-out infinite'
-              }}
             />
-            
-            {/* Sweep line */}
-            <g style={{
-              transformOrigin: '150px 150px',
-              animation: 'radar-spin 1.8s linear infinite'
-            }}>
-              <path 
-                d="M150 150V10A140 140 0 0 1 249 51Z" 
-                fill="#ff4d5a" 
+
+            <g className="location-radar-sweep">
+              <path
+                d="M150 150V10A140 140 0 0 1 249 51Z"
+                fill="#c1121f"
                 opacity="0.16"
               />
-              <path 
-                d="M150 150L249 51" 
-                stroke="#ff4d5a" 
+              <path
+                d="M150 150L249 51"
+                stroke="#c1121f"
                 strokeWidth="2"
               />
             </g>
           </g>
         )}
 
-        {/* Center dot */}
-        <circle 
-          cx="150" 
-          cy="150" 
+        <circle
+          cx="150"
+          cy="150"
           r="16"
           fill={color}
         />
 
-        {/* Success checkmark */}
-        {isDone && (
-          <path 
-            d="M141 150l6 7 12-14" 
-            fill="none" 
-            stroke="#fff" 
-            strokeWidth="3.5" 
-            strokeLinecap="round" 
+        {locked && (
+          <path
+            className="location-radar-check"
+            d="M141 150l6 7 12-14"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="3.5"
+            strokeLinecap="round"
             strokeLinejoin="round"
-            strokeDasharray="60"
-            style={{
-              animation: prefersReducedMotion ? 'none' : 'radar-draw 0.5s ease-out'
-            }}
           />
         )}
       </svg>
 
-      {/* Status text */}
       <div className="text-center" aria-live="polite">
         <div className="text-2xl font-semibold text-white mb-1">
-          {finalAccuracy > 100 ? '—' : `±${Math.round(finalAccuracy)} m`}
+          {locked || shownAccuracy <= 100 ? `±${Math.round(shownAccuracy)} m` : '—'}
         </div>
-        <div className="text-sm text-zinc-400">
-          {status}
+        <div className="text-sm text-zinc-300">
+          {locked ? 'Location locked' : status}
         </div>
       </div>
-
-      <style jsx>{`
-        @keyframes radar-spin {
-          to { transform: rotate(360deg); }
-        }
-        
-        @keyframes radar-ping {
-          from { 
-            transform: scale(0.2); 
-            opacity: 0.8; 
-          }
-          to { 
-            transform: scale(1); 
-            opacity: 0; 
-          }
-        }
-        
-        @keyframes radar-draw {
-          from { stroke-dashoffset: 60; }
-        }
-        
-        @media (prefers-reduced-motion: reduce) {
-          * {
-            animation: none !important;
-            transition: none !important;
-          }
-        }
-      `}</style>
     </div>
   )
 }
