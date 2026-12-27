@@ -60,11 +60,11 @@ export default function Dashboard() {
       const headers = { Authorization: `Bearer ${token}` }
 
       const [statsRes, timelineRes, guardRes, patrolRes, incidentRes, notificationsRes] = await Promise.all([
-        api.get('/dashboard/stats', { headers }),
-        api.get('/dashboard/timeline', { headers }),
-        api.get('/dashboard/guard-performance', { headers }),
-        api.get('/patrol-assignments', { headers }),
-        api.get('/incidents', { headers }),
+        api.get('/dashboard/stats', { headers }).catch(() => ({ data: { patrolsToday: 0, missedPatrols: 0, activeGuards: 0, totalCheckpoints: 0, completionRate: 0, efficiencyScore: 0, onTimeRate: 0, qualityRate: 0 } })),
+        api.get('/dashboard/timeline', { headers }).catch(() => ({ data: [] })),
+        api.get('/dashboard/guard-performance', { headers }).catch(() => ({ data: [] })),
+        api.get('/patrol-assignments', { headers }).catch(() => ({ data: [] })),
+        api.get('/incidents', { headers }).catch(() => ({ data: [] })),
         api.get('/dashboard/notifications', { headers }).catch(() => ({ data: [] })),
       ])
 

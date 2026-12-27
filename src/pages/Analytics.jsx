@@ -66,10 +66,10 @@ export default function Analytics() {
       }
 
       const [scansRes, guardsRes, checkpointsRes, incidentsRes] = await Promise.all([
-        api.get(`/scans/date-range?startDate=${startDate.toISOString()}&endDate=${now.toISOString()}`, { headers }),
-        api.get('/guards', { headers }),
-        api.get('/checkpoints', { headers }),
-        api.get('/incidents', { headers }),
+        api.get(`/scans/date-range?startDate=${startDate.toISOString()}&endDate=${now.toISOString()}`, { headers }).catch(() => ({ data: [] })),
+        api.get('/guards', { headers }).catch(() => ({ data: [] })),
+        api.get('/checkpoints', { headers }).catch(() => ({ data: [] })),
+        api.get('/incidents', { headers }).catch(() => ({ data: [] })),
       ])
 
       setScans(scansRes.data || [])
