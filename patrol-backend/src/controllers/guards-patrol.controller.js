@@ -3,6 +3,7 @@ import Assignment from '../db/models/Assignment.js'
 import AssignmentCheckpoint from '../db/models/AssignmentCheckpoint.js'
 import PatrolRound from '../db/models/PatrolRound.js'
 import RoundCheckpoint from '../db/models/RoundCheckpoint.js'
+import Scan from '../db/models/Scan.js'
 import { getCheckpointById } from '../db/models/index.js'
 import { Op } from 'sequelize'
 
@@ -175,27 +176,29 @@ export async function getMyPatrol(req, res) {
     } : null
     
     // Calculate scans today (using Africa/Nairobi timezone)
+    // For FREE mode: count ALL successful scans by this guard today against
+    // the assignment's checkpoints — not RoundCheckpoint rows, which are capped
+    // at one slot per checkpoint.
     const nairobiDate = new Date(now.toLocaleString('en-US', { timeZone: 'Africa/Nairobi' }))
     const todayStart = new Date(nairobiDate)
     todayStart.setHours(0, 0, 0, 0)
-    const todayEnd = new Date(nairobiDate)
-    todayEnd.setHours(23, 59, 59, 999)
+    // Convert back to UTC for the DB query
+    const nairobiOffsetMs = 3 * 60 * 60 * 1000
+    const todayStartUTC = new Date(todayStart.getTime() - nairobiOffsetMs)
+    const todayEndUTC   = new Date(todayStartUTC.getTime() + 24 * 60 * 60 * 1000)
     
-    // Count scans today across all rounds for this assignment
-    let scansToday = 0
-    for (const round of allRounds) {
-      const rcs = await RoundCheckpoint.findAll({
-        where: { 
-          roundId: round.id,
-          scanId: { [Op.ne]: null }, // Has been scanned
-          scannedAt: { 
-            [Op.gte]: todayStart,
-            [Op.lte]: todayEnd
-          }
+    const scansToday = await Scan.count({
+      where: {
+        guardId,
+        checkpointId: { [Op.in]: checkpointIds.map(String) },
+        result: { [Op.ne]: 'failed' },
+        isAlert: { [Op.ne]: true },
+        scannedAt: {
+          [Op.gte]: todayStartUTC,
+          [Op.lt]:  todayEndUTC
         }
-      })
-      scansToday += rcs.length
-    }
+      }
+    })
     
     // Build response
     const response = {

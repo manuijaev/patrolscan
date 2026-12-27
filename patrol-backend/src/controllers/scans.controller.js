@@ -399,7 +399,9 @@ export async function getAlerts(req, res) {
   try {
     const { guards, guardIds } = await getAccessibleGuards(req)
     const allScans = await getAllScans()
-    const alerts = filterScansByGuardIds(allScans, guardIds).filter(s => s.isAlert === true)
+    // Filter out acknowledged alerts
+    const alerts = filterScansByGuardIds(allScans, guardIds)
+      .filter(s => s.isAlert === true && s.alertAcknowledged !== true)
     const checkpoints = await getAllCheckpoints()
     res.json(enrichScansWithNames(alerts, guards, checkpoints))
   } catch (error) {

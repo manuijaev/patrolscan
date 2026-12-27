@@ -3,6 +3,7 @@ import Assignment from '../db/models/Assignment.js'
 import AssignmentCheckpoint from '../db/models/AssignmentCheckpoint.js'
 import PatrolRound from '../db/models/PatrolRound.js'
 import RoundCheckpoint from '../db/models/RoundCheckpoint.js'
+import Scan from '../db/models/Scan.js'
 import ScheduleConfig from '../db/models/ScheduleConfig.js'
 import { getAdminById, getGuardById, getAllCheckpoints } from '../db/models/index.js'
 import { generateFreeRounds, generateScheduledRounds, getAssignmentProgress } from '../utils/rounds.js'
@@ -355,32 +356,31 @@ async function getAssignmentDisplayFields(assignment) {
   const todayEndUTC = new Date(todayStartUTC.getTime() + 24 * 60 * 60 * 1000)
   
   if (assignment.mode === 'FREE') {
-    // For FREE mode: count scans today
-    // Get all round IDs for this assignment
-    const rounds = await PatrolRound.findAll({
-      where: { 
-        assignmentId: assignment.id,
-        status: { [Op.notIn]: ['cancelled'] }
-      },
-      attributes: ['id']
+    // For FREE mode: count ALL successful scans today by this guard against
+    // the assignment's checkpoints. Query the Scan table directly — do NOT
+    // use RoundCheckpoint, which only has one slot per checkpoint and therefore
+    // caps the count at the number of checkpoints regardless of how many times
+    // the guard scanned.
+    const checkpoints = await AssignmentCheckpoint.findAll({
+      where: { assignmentId: assignment.id },
+      attributes: ['checkpointId']
     })
+    const checkpointIds = checkpoints.map(c => String(c.checkpointId))
     
-    const roundIds = rounds.map(r => r.id)
-    
-    // Count scanned checkpoints today across all rounds
     let scannedToday = 0
-    if (roundIds.length > 0) {
-      const scannedCheckpoints = await RoundCheckpoint.count({
+    if (checkpointIds.length > 0) {
+      scannedToday = await Scan.count({
         where: {
-          roundId: { [Op.in]: roundIds },
-          scanId: { [Op.ne]: null },  // Has a scan
+          guardId: assignment.guardId,
+          checkpointId: { [Op.in]: checkpointIds },
+          result: { [Op.ne]: 'failed' },
+          isAlert: { [Op.ne]: true },
           scannedAt: {
             [Op.gte]: todayStartUTC,
-            [Op.lt]: todayEndUTC
+            [Op.lt]:  todayEndUTC
           }
         }
       })
-      scannedToday = scannedCheckpoints
     }
     
     return {
