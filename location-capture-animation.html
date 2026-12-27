@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Location capture</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--page:#f0f0f2;--fg:#16171a;--mute:#62656d;--grid:#e1e1e5}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121214;--page:#000;--fg:#f4f4f5;--mute:#a1a4ab;--grid:#2b2d32}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--page);color:var(--fg);font-family:system-ui,sans-serif;text-align:center}
+main{width:min(390px,100%);box-sizing:border-box;padding:28px 24px;background:var(--bg);border-radius:20px}
+svg{width:100%;max-width:300px}#busy{display:none}.on #busy{display:block}
+#sweep{transform-origin:150px 150px;animation:spin 1.8s linear infinite}#ping{transform-origin:150px 150px;animation:ping 1.8s ease-out infinite}
+#acc{transition:r .7s cubic-bezier(.2,.8,.2,1),stroke .4s,fill .4s}#tick{display:none;stroke-dasharray:60}.done #tick{display:block;animation:draw .5s ease-out}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes ping{from{transform:scale(.2);opacity:.8}to{transform:scale(1);opacity:0}}@keyframes draw{from{stroke-dashoffset:60}}
+#value{font-size:32px;font-weight:600;margin-top:12px}#status{color:var(--mute);margin:4px 0 24px}
+button{width:100%;height:52px;border:0;border-radius:12px;background:#c1121f;color:#fff;font:600 16px system-ui,sans-serif;cursor:pointer}
+@media (prefers-reduced-motion:reduce){#sweep,#ping,.done #tick{animation:none}#acc{transition:none}}
+</style></head><body>
+<main id="box">
+<h1 style="font-size:20px;margin:0 0 16px">Capture location</h1>
+<svg viewBox="0 0 300 300" aria-hidden="true">
+<g fill="none" style="stroke:var(--grid)"><circle cx="150" cy="150" r="140"/><circle cx="150" cy="150" r="95"/><circle cx="150" cy="150" r="50"/><path d="M150 10V290M10 150H290"/></g>
+<circle id="acc" cx="150" cy="150" r="24" stroke-width="2"/>
+<g id="busy"><circle id="ping" cx="150" cy="150" r="140" fill="none" stroke="#ff4d5a" stroke-width="2"/><g id="sweep"><path d="M150 150V10A140 140 0 0 1 249 51Z" fill="#ff4d5a" opacity=".16"/><path d="M150 150L249 51" stroke="#ff4d5a" stroke-width="2"/></g></g>
+<circle id="dot" cx="150" cy="150" r="16"/>
+<path id="tick" d="M141 150l6 7 12-14" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<div aria-live="polite"><div id="value"></div><div id="status"></div></div>
+<button id="go">Start capture</button>
+</main>
+<script>
+// Demo only: these readings are simulated.
+const rows=[['—','Stand at the checkpoint',24],['—','Finding satellites…',140],['±48 m','Getting closer…',110],['±26 m','Improving accuracy…',78],['±14 m','Hold still…',52],['±8 m','Location locked',34]];
+const $=id=>document.getElementById(id);let timers=[];
+function show(s){
+  const done=s===5,c=done?'#1f9d68':'#e11d2e';
+  $('box').className=done?'done':s?'on':'';
+  $('value').textContent=rows[s][0];$('status').textContent=rows[s][1];
+  $('acc').style.r=rows[s][2]+'px';$('acc').style.stroke=c;$('acc').style.fill=c+'22';$('dot').style.fill=c;
+  $('go').textContent=done?'Capture again':s?'Restart':'Start capture';
+}
+$('go').onclick=()=>{timers.forEach(clearTimeout);show(1);timers=[2,3,4,5].map((s,i)=>setTimeout(()=>show(s),900*(i+1)));};
+show(0);
+</script></body></html>
