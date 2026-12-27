@@ -44,6 +44,12 @@ export default function Checkpoints() {
   const [allowedRadius, setAllowedRadius] = useState(25) // Default to 25m
   const [capturingLocation, setCapturingLocation] = useState(false)
   const [showLocationRadar, setShowLocationRadar] = useState(false)
+  const [locationCaptureState, setLocationCaptureState] = useState('idle') // idle, searching, revealing, complete, error
+  const [locationError, setLocationError] = useState(null)
+  
+  const watchIdRef = useRef(null)
+  const timerRef = useRef(null)
+  const revealTimersRef = useRef([])
 
   const user = getUser()
   const canDelete = user?.role === 'admin' || user?.role === 'super-admin'
@@ -62,6 +68,17 @@ export default function Checkpoints() {
 
   useEffect(() => {
     loadCheckpoints()
+    
+    // Cleanup on unmount
+    return () => {
+      if (watchIdRef.current != null) {
+        navigator.geolocation.clearWatch(watchIdRef.current)
+      }
+      if (timerRef.current != null) {
+        clearTimeout(timerRef.current)
+      }
+      revealTimersRef.current.forEach(clearTimeout)
+    }
   }, [])
 
   function openCreateModal() {
@@ -74,57 +91,175 @@ export default function Checkpoints() {
     setLongitude(null)
     setGpsAccuracy(null)
     setAllowedRadius(25)
+    setLocationCaptureState('idle')
+    setLocationError(null)
   }
 
   function closeCreateModal() {
+    // Clean up any active location capture
+    if (watchIdRef.current != null) {
+      navigator.geolocation.clearWatch(watchIdRef.current)
+      watchIdRef.current = null
+    }
+    if (timerRef.current != null) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    revealTimersRef.current.forEach(clearTimeout)
+    revealTimersRef.current = []
+    
     setShowCreateModal(false)
     setCreateStep(1)
+    setShowLocationRadar(false)
+    setCapturingLocation(false)
+    setLocationCaptureState('idle')
+    setLocationError(null)
+  }
+
+  function cleanupLocationCapture() {
+    if (watchIdRef.current != null) {
+      navigator.geolocation.clearWatch(watchIdRef.current)
+      watchIdRef.current = null
+    }
+    if (timerRef.current != null) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    revealTimersRef.current.forEach(clearTimeout)
+    revealTimersRef.current = []
+  }
+
+  function startRevealSequence(finalLat, finalLng, finalAccuracy) {
+    setLocationCaptureState('revealing')
+    
+    // Reveal latitude after 2s
+    const timer1 = setTimeout(() => {
+      setLatitude(finalLat)
+    }, 2000)
+    
+    // Reveal longitude after 4s
+    const timer2 = setTimeout(() => {
+      setLongitude(finalLng)
+    }, 4000)
+    
+    // Reveal accuracy after 6s, then complete
+    const timer3 = setTimeout(() => {
+      setGpsAccuracy(finalAccuracy)
+      setLocationCaptureState('complete')
+      setCapturingLocation(false)
+      
+      // Show success message based on accuracy
+      if (finalAccuracy <= 10) {
+        toast.success('Location captured')
+      } else {
+        toast('Weak GPS signal', { icon: '⚠️' })
+      }
+    }, 6000)
+    
+    revealTimersRef.current = [timer1, timer2, timer3]
   }
 
   async function handleCaptureLocation() {
     if (!navigator.geolocation) {
-      toast.error('Geolocation is not supported on this device/browser')
+      setLocationError({ type: 'unsupported', message: 'Geolocation is not supported on this device/browser' })
+      setLocationCaptureState('error')
+      setShowLocationRadar(true)
       return
     }
 
-    // Show radar animation immediately
+    // Reset state
+    cleanupLocationCapture()
+    setLatitude(null)
+    setLongitude(null)
+    setGpsAccuracy(null)
+    setLocationError(null)
     setShowLocationRadar(true)
     setCapturingLocation(true)
+    setLocationCaptureState('searching')
 
-    navigator.geolocation.getCurrentPosition(
-      position => {
-        const { latitude: lat, longitude: lng, accuracy } = position.coords
+    let bestReading = null
 
-        setLatitude(lat)
-        setLongitude(lng)
-        setGpsAccuracy(accuracy)
+    // Start 15-second timeout
+    timerRef.current = setTimeout(() => {
+      // Time's up - stop watching
+      if (watchIdRef.current != null) {
+        navigator.geolocation.clearWatch(watchIdRef.current)
+        watchIdRef.current = null
+      }
+      
+      if (bestReading) {
+        // Got a reading, reveal it
+        startRevealSequence(bestReading.latitude, bestReading.longitude, bestReading.accuracy)
+      } else {
+        // No reading at all
+        setLocationError({ type: 'no-reading', message: "Couldn't find your location" })
+        setLocationCaptureState('error')
         setCapturingLocation(false)
+        toast.error('No GPS signal')
+      }
+    }, 15000)
 
-        // Hide radar after capture
-        setTimeout(() => {
-          setShowLocationRadar(false)
-          
-          if (accuracy > 30) {
-            toast.error('Signal too weak. Please wait and try again.')
-          } else {
-            toast.success(`Location captured (±${accuracy.toFixed(1)}m)`)
-          }
-        }, 500)
+    // Start watching position
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      position => {
+        const { latitude: lat, longitude: lng, accuracy: acc } = position.coords
+
+        // Keep the best (most accurate) reading
+        if (!bestReading || acc < bestReading.accuracy) {
+          bestReading = { latitude: lat, longitude: lng, accuracy: acc }
+        }
+
+        // If we hit 10m or better, stop immediately and reveal
+        if (acc <= 10) {
+          cleanupLocationCapture()
+          startRevealSequence(lat, lng, acc)
+        }
       },
       error => {
         console.error('Geolocation error', error)
+        cleanupLocationCapture()
+        
+        let errorType = 'error'
+        let errorMessage = 'Failed to capture location'
+        
+        if (error.code === 1) { // PERMISSION_DENIED
+          errorType = 'denied'
+          errorMessage = 'Location permission denied. Please allow location access in your browser settings.'
+        } else if (error.code === 2) { // POSITION_UNAVAILABLE
+          errorType = 'no-reading'
+          errorMessage = "Couldn't find your location. Try moving outdoors."
+        } else if (error.code === 3) { // TIMEOUT
+          if (bestReading) {
+            // We got a reading before timeout, use it
+            startRevealSequence(bestReading.latitude, bestReading.longitude, bestReading.accuracy)
+            return
+          }
+          errorType = 'no-reading'
+          errorMessage = "Couldn't find your location in time"
+        }
+        
+        setLocationError({ type: errorType, message: errorMessage })
+        setLocationCaptureState('error')
         setCapturingLocation(false)
-        setShowLocationRadar(false)
-        toast.error(
-          error.message || 'Failed to capture location. Please try again.'
-        )
+        toast.error(errorMessage)
       },
       {
         enableHighAccuracy: true,
         maximumAge: 0,
-        timeout: 10000,
+        timeout: 14000, // Browser timeout slightly less than our 15s
       }
     )
+  }
+
+  function handleRetryLocation() {
+    setShowLocationRadar(false)
+    setTimeout(() => handleCaptureLocation(), 100)
+  }
+
+  function handleUseWeakLocation() {
+    setLocationCaptureState('complete')
+    setShowLocationRadar(false)
+    toast.success('Location saved (weak signal)')
   }
 
   async function handleCreate(e) {
@@ -529,10 +664,10 @@ export default function Checkpoints() {
                 <button
                   type="button"
                   onClick={handleCaptureLocation}
-                  disabled={capturingLocation}
-                  className="w-full py-2 rounded-lg border-2 border-red-600 dark:border-red-500 text-red-600 dark:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition font-semibold disabled:opacity-60"
+                  disabled={capturingLocation || locationCaptureState === 'revealing'}
+                  className="w-full py-2 rounded-lg border-2 border-red-600 dark:border-red-500 text-red-600 dark:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {capturingLocation ? 'Capturing location...' : 'Capture location'}
+                  {capturingLocation ? 'Searching...' : locationCaptureState === 'revealing' ? 'Revealing...' : 'Capture location'}
                 </button>
                 {latitude != null && longitude != null && (
                   <div className="mt-2 text-xs text-gray-600 dark:text-gray-400 space-y-1">
@@ -680,9 +815,18 @@ export default function Checkpoints() {
         <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4">
           <div className="max-w-md w-full">
             <LocationRadar
+              captureState={locationCaptureState}
+              latitude={latitude}
+              longitude={longitude}
               accuracy={gpsAccuracy}
-              isCapturing={capturingLocation}
-              onComplete={() => {}}
+              error={locationError}
+              onRetry={handleRetryLocation}
+              onUseAnyway={handleUseWeakLocation}
+              onClose={() => {
+                cleanupLocationCapture()
+                setShowLocationRadar(false)
+                setLocationCaptureState('idle')
+              }}
             />
           </div>
         </div>
