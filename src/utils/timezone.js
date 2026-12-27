@@ -1,6 +1,6 @@
 // Timezone utilities for Africa/Nairobi
 import { format, parseISO } from 'date-fns'
-import { formatInTimeZone, utcToZonedTime, zonedTimeToUtc } from 'date-fns-tz'
+import { formatInTimeZone, toZonedTime, fromZonedTime } from 'date-fns-tz'
 
 const NAIROBI_TZ = 'Africa/Nairobi'
 
@@ -51,7 +51,7 @@ export function formatForDateTimeLocal(utcDate) {
   
   try {
     const date = typeof utcDate === 'string' ? parseISO(utcDate) : utcDate
-    const nairobiDate = utcToZonedTime(date, NAIROBI_TZ)
+    const nairobiDate = toZonedTime(date, NAIROBI_TZ)
     return format(nairobiDate, "yyyy-MM-dd'T'HH:mm")
   } catch (error) {
     console.error('Error formatting for datetime-local:', error)
@@ -70,7 +70,7 @@ export function dateTimeLocalToUTC(localDateTimeStr) {
   try {
     // Parse the local string as if it's in Nairobi timezone
     const localDate = new Date(localDateTimeStr)
-    return zonedTimeToUtc(localDate, NAIROBI_TZ)
+    return fromZonedTime(localDate, NAIROBI_TZ)
   } catch (error) {
     console.error('Error converting to UTC:', error)
     return null
@@ -117,7 +117,7 @@ export function calculateDuration(start, end) {
  * @returns {Date}
  */
 export function getNairobiNow() {
-  return utcToZonedTime(new Date(), NAIROBI_TZ)
+  return toZonedTime(new Date(), NAIROBI_TZ)
 }
 
 /**
