@@ -244,12 +244,31 @@ export async function getAll(req, res) {
   }
 }
 
-// Get scans by guard
+// Get scans by guard (enriched with checkpoint names)
 export async function getByGuard(req, res) {
   try {
     const guardId = req.user?.id
-    const scans = await getScansByGuardId(guardId)
-    res.json(scans)
+    
+    // Get scans (excluding alerts)
+    const allScans = await getScansByGuardId(guardId)
+    const scans = allScans.filter(s => s.isAlert !== true)
+    
+    // Get all checkpoints to enrich with names
+    const checkpoints = await getAllCheckpoints()
+    const checkpointNameById = new Map(checkpoints.map(cp => [String(cp.id), cp.name]))
+    
+    // Enrich scans with checkpoint names
+    const enrichedScans = scans
+      .sort((a, b) => new Date(b.scannedAt) - new Date(a.scannedAt))
+      .map(scan => {
+        const scanObj = scan?.toJSON ? scan.toJSON() : scan
+        return {
+          ...scanObj,
+          checkpointName: checkpointNameById.get(String(scanObj.checkpointId)) || 'Unknown Checkpoint'
+        }
+      })
+    
+    res.json(enrichedScans)
   } catch (error) {
     res.status(500).json({ error: error.message })
   }

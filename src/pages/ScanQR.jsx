@@ -1004,32 +1004,70 @@ export default function ScanQR() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={() => setShowHistorySheet(false)}>
           <div className="bg-zinc-900 w-full rounded-t-3xl p-6 max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold">Recent scans</h2>
+              <h2 className="text-xl font-bold">Recent Scans</h2>
               <button
                 onClick={() => setShowHistorySheet(false)}
-                className="p-2 hover:bg-zinc-800 rounded-lg"
+                className="p-2 hover:bg-zinc-800 rounded-lg transition"
               >
                 <IconX size={24} />
               </button>
             </div>
 
             {recentScans.length === 0 ? (
-              <p className="text-center text-zinc-400 py-8">No scans yet</p>
+              <div className="text-center py-12">
+                <IconHistory size={48} className="mx-auto mb-3 text-zinc-600" />
+                <p className="text-zinc-400">No scans yet</p>
+                <p className="text-sm text-zinc-500 mt-1">Your scan history will appear here</p>
+              </div>
             ) : (
               <div className="space-y-2">
-                {recentScans.map((scan, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-3 bg-zinc-800 rounded-lg">
-                    <div>
-                      <p className="font-medium">{scan.checkpointName || scan.name || 'Unknown'}</p>
-                      <p className="text-sm text-zinc-400">{formatTime(scan.timestamp || scan.scannedAt)}</p>
+                {recentScans.map((scan, idx) => {
+                  const isPassed = scan.result === 'passed'
+                  const checkpointName = scan.checkpointName || 'Unknown Checkpoint'
+                  const scanTime = scan.scannedAt || scan.timestamp
+                  
+                  return (
+                    <div key={scan.id || idx} className="flex items-center justify-between p-4 bg-zinc-800 rounded-xl hover:bg-zinc-750 transition">
+                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                        <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
+                          isPassed ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+                        }`}>
+                          {isPassed ? (
+                            <IconCheck size={20} />
+                          ) : (
+                            <IconAlertCircle size={20} />
+                          )}
+                        </div>
+                        
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-white truncate">{checkpointName}</p>
+                          <p className="text-sm text-zinc-400">{formatTime(scanTime)}</p>
+                          {!isPassed && scan.failureReason && (
+                            <p className="text-xs text-red-400 mt-1 line-clamp-1">{scan.failureReason}</p>
+                          )}
+                        </div>
+                      </div>
+                      
+                      <div className="flex-shrink-0 ml-3">
+                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                          isPassed 
+                            ? 'bg-green-500/20 text-green-400 border border-green-500/30' 
+                            : 'bg-red-500/20 text-red-400 border border-red-500/30'
+                        }`}>
+                          {isPassed ? 'Success' : 'Failed'}
+                        </span>
+                      </div>
                     </div>
-                    <span className={`px-2 py-1 rounded text-xs ${
-                      scan.success ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
-                    }`}>
-                      {scan.success ? 'on time' : 'late'}
-                    </span>
-                  </div>
-                ))}
+                  )
+                })}
+              </div>
+            )}
+            
+            {recentScans.length > 0 && (
+              <div className="mt-6 text-center">
+                <p className="text-sm text-zinc-500">
+                  Showing last {recentScans.length} scans
+                </p>
               </div>
             )}
           </div>
