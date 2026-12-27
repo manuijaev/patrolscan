@@ -424,7 +424,7 @@ async function getAssignmentDisplayFields(assignment) {
         // Get checkpoints for this round
         const roundCheckpoints = await RoundCheckpoint.findAll({
           where: { roundId: round.id },
-          order: [['id', 'ASC']]
+          order: [['checkpointId', 'ASC']]
         })
         
         // Find next uncompleted checkpoint in this round
@@ -463,7 +463,7 @@ async function getAssignmentDisplayFields(assignment) {
         // Get checkpoints for this round
         const roundCheckpoints = await RoundCheckpoint.findAll({
           where: { roundId: round.id },
-          order: [['id', 'ASC']]
+          order: [['checkpointId', 'ASC']]
         })
         
         // Get first checkpoint of this round
