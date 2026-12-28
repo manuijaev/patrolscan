@@ -25,6 +25,7 @@ function SupervisorGuardManager() {
   const [guards, setGuards] = useState([])
   const [assignments, setAssignments] = useState([])
   const [checkpoints, setCheckpoints] = useState([])
+  const [supervisors, setSupervisors] = useState([])
   const [loading, setLoading] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [filterStatus, setFilterStatus] = useState('all')
@@ -36,27 +37,54 @@ function SupervisorGuardManager() {
   const [editingGuard, setEditingGuard] = useState(null)
   const [showMenu, setShowMenu] = useState(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(null)
+  const [showInviteSupervisorModal, setShowInviteSupervisorModal] = useState(false)
   
   // Form state
   const [name, setName] = useState('')
   const [pin, setPin] = useState('')
+  const [supervisorId, setSupervisorId] = useState('')
   const [pinError, setPinError] = useState('')
   const [pinChecking, setPinChecking] = useState(false)
+  
+  // Supervisor invite form state
+  const [supervisorEmail, setSupervisorEmail] = useState('')
+  const [inviting, setInviting] = useState(false)
+  
+  const user = getUser()
+  const isAdmin = user?.role === 'admin' || user?.role === 'super-admin'
 
   async function loadData() {
     try {
       const token = getToken()
       const headers = { Authorization: `Bearer ${token}` }
       
-      const [guardsRes, assignmentsRes, checkpointsRes] = await Promise.all([
+      const requests = [
         api.get('/guards', { headers }),
         api.get('/assignments', { headers }),
         api.get('/checkpoints', { headers })
-      ])
+      ]
       
-      setGuards(guardsRes.data)
-      setAssignments(assignmentsRes.data.assignments || [])
-      setCheckpoints(checkpointsRes.data || [])
+      // Load supervisors list if user is admin
+      if (isAdmin) {
+        requests.push(api.get('/admins', { headers }))
+      }
+      
+      const responses = await Promise.all(requests)
+      
+      setGuards(responses[0].data)
+      setAssignments(responses[1].data.assignments || [])
+      setCheckpoints(responses[2].data || [])
+      
+      // Filter and set supervisors if admin
+      if (isAdmin && responses[3]) {
+        const allAdmins = responses[3].data || []
+        const supervisorList = allAdmins.filter(a => a.role === 'supervisor' && a.inviteAccepted)
+        setSupervisors(supervisorList)
+        // Set first supervisor as default
+        if (supervisorList.length > 0 && !supervisorId) {
+          setSupervisorId(supervisorList[0].id)
+        }
+      }
       
       try {
         const modeRes = await api.get('/settings/patrol-mode', { headers })
@@ -115,6 +143,17 @@ function SupervisorGuardManager() {
   async function handleCreate(e) {
     e.preventDefault()
     if (!name.trim() || pin.length !== 4) return
+    
+    // Check if admin needs to select a supervisor
+    if (isAdmin && !supervisorId) {
+      // If no supervisors exist, show invite modal
+      if (supervisors.length === 0) {
+        setShowInviteSupervisorModal(true)
+        return
+      }
+      toast.error('Please select a supervisor')
+      return
+    }
 
     const pinCheck = await checkPinAvailability(pin)
     if (!pinCheck.available) {
@@ -125,15 +164,23 @@ function SupervisorGuardManager() {
 
     setLoading(true)
     try {
+      const payload = { name: name.trim(), pin }
+      
+      // Add supervisorId if admin is creating the guard
+      if (isAdmin) {
+        payload.supervisorId = supervisorId
+      }
+      
       await api.post(
         '/guards',
-        { name: name.trim(), pin },
+        payload,
         { headers: { Authorization: `Bearer ${getToken()}` } }
       )
       toast.success('Guard created successfully')
       setName('')
       setPin('')
       setPinError('')
+      setSupervisorId(supervisors.length > 0 ? supervisors[0].id : '')
       setShowCreateModal(false)
       await loadData()
     } catch (err) {
@@ -142,6 +189,38 @@ function SupervisorGuardManager() {
       if (errorMsg.includes('PIN')) setPinError(errorMsg)
     } finally {
       setLoading(false)
+    }
+  }
+  
+  async function handleInviteSupervisor(e) {
+    e.preventDefault()
+    if (!supervisorEmail.trim()) return
+    
+    setInviting(true)
+    try {
+      await api.post('/admins', { 
+        email: supervisorEmail.trim(), 
+        role: 'supervisor' 
+      }, {
+        headers: { Authorization: `Bearer ${getToken()}` }
+      })
+      
+      toast.success(`Invite sent to ${supervisorEmail.trim()}`)
+      setSupervisorEmail('')
+      setShowInviteSupervisorModal(false)
+      
+      // Reload data to get updated supervisors list
+      await loadData()
+      
+      // Show a helpful message
+      toast.success('Once the supervisor accepts the invite, you can create guards for them', {
+        duration: 5000
+      })
+    } catch (err) {
+      const errorMsg = err.response?.data?.message || 'Failed to send invite'
+      toast.error(errorMsg)
+    } finally {
+      setInviting(false)
     }
   }
 
@@ -562,6 +641,7 @@ function SupervisorGuardManager() {
           setName('')
           setPin('')
           setPinError('')
+          setSupervisorId(supervisors.length > 0 ? supervisors[0].id : '')
         }}
         title="Add New Guard"
         variant="modal"
@@ -572,7 +652,7 @@ function SupervisorGuardManager() {
           onClick: handleCreate,
           loading: loading,
           loadingLabel: pinChecking ? 'Checking...' : 'Creating...',
-          disabled: pin.length !== 4 || !name.trim() || !!pinError || pinChecking,
+          disabled: pin.length !== 4 || !name.trim() || !!pinError || pinChecking || (isAdmin && !supervisorId),
           variant: 'danger'
         }}
         secondaryAction={{
@@ -582,6 +662,7 @@ function SupervisorGuardManager() {
             setName('')
             setPin('')
             setPinError('')
+            setSupervisorId(supervisors.length > 0 ? supervisors[0].id : '')
           }
         }}
       >
@@ -597,6 +678,34 @@ function SupervisorGuardManager() {
               autoFocus
             />
           </div>
+          
+          {isAdmin && (
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-zinc-900 dark:text-white">Assign to Supervisor</label>
+              <select
+                value={supervisorId}
+                onChange={e => setSupervisorId(e.target.value)}
+                className="w-full rounded-lg px-3 py-2 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-600 text-sm"
+                required
+              >
+                <option value="">Select a supervisor</option>
+                {supervisors.map(supervisor => (
+                  <option key={supervisor.id} value={supervisor.id}>
+                    {supervisor.email}
+                  </option>
+                ))}
+              </select>
+              {supervisors.length === 0 && (
+                <p className="text-xs text-amber-600 flex items-center gap-1">
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  No supervisors available. Create a supervisor first.
+                </p>
+              )}
+            </div>
+          )}
+          
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-zinc-900 dark:text-white">4-Digit PIN</label>
             <div className="relative">
@@ -826,6 +935,65 @@ function SupervisorGuardManager() {
           </div>
         </div>
       )}
+
+      {/* Invite Supervisor Modal */}
+      <Modal
+        isOpen={showInviteSupervisorModal}
+        onClose={() => {
+          setShowInviteSupervisorModal(false)
+          setSupervisorEmail('')
+        }}
+        title="Invite a Supervisor First"
+        variant="modal"
+        size="sm"
+        primaryAction={{
+          label: 'Send Invite',
+          onClick: handleInviteSupervisor,
+          loading: inviting,
+          loadingLabel: 'Sending...',
+          disabled: !supervisorEmail.trim() || inviting,
+          variant: 'primary'
+        }}
+        secondaryAction={{
+          label: 'Cancel',
+          onClick: () => {
+            setShowInviteSupervisorModal(false)
+            setSupervisorEmail('')
+          }
+        }}
+      >
+        <div className="space-y-4">
+          <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 rounded-lg p-3">
+            <p className="text-sm text-blue-700 dark:text-blue-400">
+              You need at least one supervisor before you can create guards. Guards are managed by supervisors.
+            </p>
+          </div>
+          
+          <form onSubmit={(e) => { e.preventDefault(); handleInviteSupervisor(e); }} className="space-y-3">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-zinc-900 dark:text-white">Supervisor Email</label>
+              <input
+                type="email"
+                value={supervisorEmail}
+                onChange={e => setSupervisorEmail(e.target.value)}
+                className="w-full rounded-lg px-3 py-2 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600 text-sm"
+                placeholder="supervisor@example.com"
+                required
+                autoFocus
+              />
+              <p className="text-xs text-zinc-500">
+                They'll receive an email invitation to join as a supervisor
+              </p>
+            </div>
+          </form>
+          
+          <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800">
+            <p className="text-xs text-zinc-500">
+              After they accept the invite, return to this page to create guards for them.
+            </p>
+          </div>
+        </div>
+      </Modal>
 
       {/* Assignment Modal */}
       {showAssignModal && selectedGuardForAssign && (
