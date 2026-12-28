@@ -90,7 +90,7 @@ export default function Dashboard() {
         // Count completed checkpoints today (would need actual scan data for accuracy)
         // For now, using progress data from assignment
         const completedToday = assignment.progress?.completed || 0
-        const totalAssigned = assignment.progress?.total || assignment.checkpointIds?.length || 0
+        const totalAssigned = assignment.progress?.total || assignment.checkpoints?.length || 0
         
         return {
           guardId: assignment.guardId,

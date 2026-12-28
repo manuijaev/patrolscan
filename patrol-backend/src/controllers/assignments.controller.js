@@ -840,8 +840,6 @@ export async function getAssignmentRounds(req, res) {
  * Reassign to another guard (before shift or mid-shift handover)
  */
 export async function reassignAssignment(req, res) {
-  const transaction = await sequelize.transaction()
-  
   try {
     const { id } = req.params
     const { newGuardId, notes } = req.body
@@ -854,70 +852,72 @@ export async function reassignAssignment(req, res) {
     
     if (!newGuardId) {
       console.log('[reassignAssignment] Error: newGuardId is required')
-      await transaction.rollback()
       return res.status(400).json({ error: 'newGuardId is required' })
     }
     
-    const assignment = await Assignment.findOne({
-      where: { 
-        id, 
-        adminId: branchAdminId  // Ensure it's in this branch
-      },
-      transaction
-    })
-    
-    if (!assignment) {
-      await transaction.rollback()
-      return res.status(404).json({ error: 'Assignment not found' })
-    }
-    
-    if (assignment.guardId === Number(newGuardId)) {
-      await transaction.rollback()
-      return res.status(400).json({ error: 'New guard is the same as current guard' })
-    }
-    
-    if (assignment.status === 'cancelled') {
-      await transaction.rollback()
-      return res.status(400).json({ error: 'Cannot reassign a cancelled assignment' })
-    }
-    
-    if (assignment.status === 'completed') {
-      await transaction.rollback()
-      return res.status(400).json({ error: 'Cannot reassign a completed assignment' })
-    }
-    
-    // Check if new guard exists and belongs to the branch
+    // Check if new guard exists and belongs to the branch (before transaction)
     const newGuard = await getGuardById(Number(newGuardId))
     if (!newGuard) {
-      await transaction.rollback()
       return res.status(404).json({ error: 'New guard not found' })
     }
     
     if (newGuard.adminId !== branchAdminId) {
-      await transaction.rollback()
       return res.status(403).json({ error: 'New guard belongs to different branch' })
     }
     
-    // Check if new guard has overlapping assignments
+    // Check if new guard has overlapping assignments (before transaction)
     const { getAccessibleAdminIds } = await import('../utils/access.js')
     const { checkGuardOverlap } = await import('../utils/assignment-validator.js')
     const accessibleAdminIds = await getAccessibleAdminIds(req.user, branchAdminId)
     
-    const overlapCheck = await checkGuardOverlap(
-      Number(newGuardId),
-      accessibleAdminIds,
-      assignment.startsAt,
-      assignment.endsAt,
-      assignment.id,
-      transaction
-    )
+    // Start transaction AFTER validation checks
+    const transaction = await sequelize.transaction()
     
-    if (overlapCheck.hasOverlap) {
-      await transaction.rollback()
-      return res.status(409).json({ 
-        error: 'New guard already has an assignment during this time period',
-        conflictingAssignment: {
-          id: overlapCheck.conflictingAssignment.id,
+    try {
+      const assignment = await Assignment.findOne({
+        where: { 
+          id, 
+          adminId: branchAdminId  // Ensure it's in this branch
+        },
+        transaction
+      })
+      
+      if (!assignment) {
+        await transaction.rollback()
+        return res.status(404).json({ error: 'Assignment not found' })
+      }
+      
+      if (assignment.guardId === Number(newGuardId)) {
+        await transaction.rollback()
+        return res.status(400).json({ error: 'New guard is the same as current guard' })
+      }
+      
+      if (assignment.status === 'cancelled') {
+        await transaction.rollback()
+        return res.status(400).json({ error: 'Cannot reassign a cancelled assignment' })
+      }
+      
+      if (assignment.status === 'completed') {
+        await transaction.rollback()
+        return res.status(400).json({ error: 'Cannot reassign a completed assignment' })
+      }
+      
+      // Check overlap within transaction
+      const overlapCheck = await checkGuardOverlap(
+        Number(newGuardId),
+        accessibleAdminIds,
+        assignment.startsAt,
+        assignment.endsAt,
+        assignment.id,
+        transaction
+      )
+      
+      if (overlapCheck.hasOverlap) {
+        await transaction.rollback()
+        return res.status(409).json({ 
+          error: 'New guard already has an assignment during this time period',
+          conflictingAssignment: {
+            id: overlapCheck.conflictingAssignment.id,
           startsAt: overlapCheck.conflictingAssignment.startsAt,
           endsAt: overlapCheck.conflictingAssignment.endsAt
         }
@@ -1161,6 +1161,13 @@ export async function reassignAssignment(req, res) {
     await transaction.rollback()
     console.error('Error reassigning assignment:', error)
     res.status(500).json({ error: 'Failed to reassign assignment' })
+  }
+  } catch (error) {
+    // Outer catch for validation errors before transaction
+    console.error('Error in reassignAssignment validation:', error)
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Failed to reassign assignment: ' + error.message })
+    }
   }
 }
 
