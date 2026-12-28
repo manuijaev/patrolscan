@@ -17,7 +17,6 @@ import SupervisorDashboard from './pages/SupervisorDashboard'
 import Settings from './pages/Settings'
 import ActivityLog from './pages/ActivityLog'
 import AdminLogin from './auth/AdminLogin'
-import AdminRegister from './auth/AdminRegister'
 import AdminForgotPassword from './auth/AdminForgotPassword'
 import AdminResetPassword from './auth/AdminResetPassword'
 import AdminAcceptInvite from './auth/AdminAcceptInvite'
@@ -64,7 +63,6 @@ export default function App() {
       {/* Public */}
       <Route path="/" element={<Navigate to="/guard-login" replace />} />
       <Route path="/admin-login" element={<AdminLogin />} />
-      <Route path="/admin-register" element={<AdminRegister />} />
       <Route path="/forgot-password" element={<AdminForgotPassword />} />
       <Route path="/reset-password" element={<AdminResetPassword />} />
       <Route path="/accept-invite" element={<AdminAcceptInvite />} />
@@ -102,6 +100,9 @@ export default function App() {
           }
         />
       </Route>
+
+      {/* Admins join by invite only; send old sign-up bookmarks to sign in */}
+      <Route path="admin-register" element={<Navigate to="/admin-login" replace />} />
 
       {/* Guard App */}
       <Route

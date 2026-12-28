@@ -2,7 +2,7 @@ import express from 'express'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
-import { getAdminByEmail, getAllAdmins, createAdmin, getAllGuards, getGuardById } from '../db/models/index.js'
+import { getAdminByEmail, getAllGuards, getGuardById } from '../db/models/index.js'
 import { sendAdminPasswordResetEmail, sendGuardPinResetEmail } from '../utils/email.js'
 import { requireAuth } from '../middleware/auth.middleware.js'
 
@@ -49,46 +49,6 @@ router.post('/admin/login', async (req, res) => {
   
   console.log('Login successful, sending response with user:', user)
   res.json({ token, user })
-})
-
-// ─── Admin registration ───────────────────────────────────────────────────────
-router.post('/admin/register', async (req, res) => {
-  const { email, password, registrationKey } = req.body
-
-  const normalizedEmail = email?.trim().toLowerCase()
-  const trimmedPassword = password?.trim()
-
-  if (!normalizedEmail || !trimmedPassword) {
-    return res.status(400).json({ message: 'Email and password are required' })
-  }
-
-  if (trimmedPassword.length < 8) {
-    return res.status(400).json({ message: 'Password must be at least 8 characters long' })
-  }
-
-  const existingAdmin = await getAdminByEmail(normalizedEmail)
-  if (existingAdmin) {
-    return res.status(409).json({ message: 'Email already in use' })
-  }
-
-  const existingAdmins = await getAllAdmins()
-  const adminRegistrationKey = process.env.ADMIN_REGISTRATION_KEY?.trim()
-
-  if (existingAdmins.length > 0) {
-    if (!adminRegistrationKey) {
-      return res.status(403).json({ message: 'Admin registration is closed. Contact an existing admin.' })
-    }
-    if (!registrationKey || registrationKey !== adminRegistrationKey) {
-      return res.status(403).json({ message: 'Invalid admin registration key' })
-    }
-  }
-
-  const hashedPassword = await bcrypt.hash(trimmedPassword, 10)
-  const role = existingAdmins.length === 0 ? 'super-admin' : 'admin'
-  const newAdmin = await createAdmin({ email: normalizedEmail, password: hashedPassword, role })
-
-  const token = generateToken(newAdmin)
-  return res.status(201).json({ token, role: newAdmin.role || role, message: 'Admin registered successfully' })
 })
 
 // ─── Guard PIN verification (shows profile before login) ─────────────────────
