@@ -48,6 +48,17 @@ export default function Reports({ showHeading = true }) {
     return `${value.toFixed(2)}m`
   }
 
+  function getFlagReason(flag) {
+    const flagReasons = {
+      'off_route': 'Not assigned to this checkpoint',
+      'failed_validation': 'Failed distance validation',
+      'not_your_assignment': 'Not your assignment',
+      'duplicate': 'Duplicate scan',
+      'outside_window': 'Scanned outside time window'
+    }
+    return flagReasons[flag] || `Scan issue: ${flag}`
+  }
+
   function locationText(value) {
     if (!value) return ''
     if (typeof value === 'string') return value
@@ -86,7 +97,9 @@ export default function Reports({ showHeading = true }) {
     const reason =
       typeof scanItem.failureReason === 'string' && scanItem.failureReason.trim()
         ? scanItem.failureReason
-        : (scanItem.result === 'failed' ? 'Validation failed' : 'Passed')
+        : scanItem.flag
+          ? getFlagReason(scanItem.flag)
+          : (scanItem.result === 'failed' ? 'Validation failed' : 'Passed')
 
     return {
       reason,
@@ -101,7 +114,11 @@ export default function Reports({ showHeading = true }) {
   }
 
   function normalizeScan(scanItem) {
-    const result = scanItem.result === 'failed' ? 'failed' : 'passed'
+    // A scan is only truly successful if:
+    // 1. result !== 'failed' (passed distance validation)
+    // 2. No problematic flags (off_route, failed_validation, not_your_assignment)
+    const hasProblematicFlag = scanItem.flag && ['off_route', 'failed_validation', 'not_your_assignment', 'duplicate'].includes(scanItem.flag)
+    const result = (scanItem.result === 'failed' || hasProblematicFlag) ? 'failed' : 'passed'
     return {
       ...scanItem,
       result,
