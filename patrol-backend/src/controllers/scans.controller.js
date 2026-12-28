@@ -373,9 +373,19 @@ export async function recordScan(req, res) {
       })
       
       if (upcomingAssignment) {
+        // Format time in Nairobi timezone with date
+        const startTime = upcomingAssignment.startsAt.toLocaleString('en-US', {
+          timeZone: 'Africa/Nairobi',
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true
+        })
+        
         return res.status(403).json({
           authorized: false,
-          message: `Your patrol starts at ${upcomingAssignment.startsAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Please wait.`
+          message: `Your patrol starts at ${startTime}. Please wait.`
         })
       }
       

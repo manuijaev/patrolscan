@@ -174,24 +174,25 @@ export default function ScheduledAssignmentCard({ assignment, patrolData }) {
 
       {/* Upcoming Slots */}
       {upcomingSlots.length > 0 && (
-        <div className="mt-4">
+        <div className="mt-4 border border-zinc-800 rounded-lg overflow-hidden">
           <button
             onClick={() => setShowUpcoming(!showUpcoming)}
-            className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-zinc-950/50 transition-colors text-sm text-zinc-400"
+            className="w-full flex items-center justify-between p-4 hover:bg-zinc-900 active:bg-zinc-800 transition-colors text-sm text-zinc-400 cursor-pointer touch-manipulation"
+            type="button"
           >
-            <span>See all upcoming slots</span>
-            {showUpcoming ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
+            <span className="font-medium">See all upcoming slots</span>
+            {showUpcoming ? <IconChevronUp size={20} /> : <IconChevronDown size={20} />}
           </button>
           
           {showUpcoming && (
-            <div className="mt-2 space-y-2">
+            <div className="border-t border-zinc-800 p-3 space-y-2 bg-zinc-950/30">
               {upcomingSlots.slice(0, 10).map((slot, idx) => (
                 <div
                   key={slot.id || idx}
-                  className="flex items-center gap-2 p-2 rounded bg-zinc-950/30 text-sm"
+                  className="flex items-center gap-2 p-2 rounded bg-zinc-900 text-sm"
                 >
-                  <IconClock size={16} className="text-zinc-600" />
-                  <span className="text-zinc-400">
+                  <IconClock size={16} className="text-zinc-500" />
+                  <span className="text-zinc-300">
                     {formatTime(slot.startsAt)}
                   </span>
                 </div>
