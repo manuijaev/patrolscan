@@ -103,12 +103,13 @@ export default function Dashboard() {
       setAssignments(transformedAssignments)
       setIncidentCount(Array.isArray(incidentRes.data) ? incidentRes.data.length : 0)
       
-      // Get critical alerts (unacknowledged emergency alerts and high-priority items)
+      // Get critical alerts (high-priority items only - SOS/emergency alerts disabled)
       const criticalAlerts = Array.isArray(notificationsRes.data)
         ? notificationsRes.data
             .filter(n => 
-              (n.type === 'emergency_alert' && !n.acknowledged) ||
-              (n.severity === 'critical' && !n.acknowledged)
+              n.type !== 'emergency_alert' && // Filter out SOS alerts (feature disabled)
+              n.severity === 'critical' && 
+              !n.acknowledged
             )
             .slice(0, 5)
         : []
