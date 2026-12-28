@@ -1313,6 +1313,7 @@ export async function updateAssignment(req, res) {
     
     // Check if anything actually changed
     if (Object.keys(changes).length === 0) {
+      console.log('[updateAssignment] No changes detected, rolling back')
       await transaction.rollback()
       return res.status(200).json({ 
         message: 'No changes detected',
@@ -1320,8 +1321,13 @@ export async function updateAssignment(req, res) {
       })
     }
     
+    console.log('[updateAssignment] Saving assignment with changes:', changes)
+    console.log('[updateAssignment] Assignment before save:', assignment.toJSON())
+    
     // Save assignment
     await assignment.save({ transaction })
+    
+    console.log('[updateAssignment] Assignment saved successfully')
     
     // Rebuild rounds if needed
     let rebuiltRounds = null
@@ -1374,12 +1380,15 @@ export async function updateAssignment(req, res) {
       }
     })
     
+    console.log('[updateAssignment] Committing transaction')
     await transaction.commit()
+    console.log('[updateAssignment] Transaction committed successfully')
     
     // Calculate updated progress
     const progress = await getAssignmentProgress(id)
     
     // Return response
+    console.log('[updateAssignment] Returning success response')
     return res.status(200).json({
       assignment: {
         ...assignment.toJSON(),
