@@ -40,6 +40,7 @@ async function seed() {
     
     // Import after database is created
     const { testConnection, syncDatabase } = await import('./config.js')
+    const { linkOrphanSupervisors } = await import('./link-supervisors.js')
     
     // Test database connection
     console.log('Testing database connection...')
@@ -94,6 +95,8 @@ async function seed() {
       console.log('Guard migration skipped:', err.message)
     }
     
+    await linkOrphanSupervisors()
+
     console.log('Database seeding completed successfully!')
     process.exit(0)
   } catch (error) {
