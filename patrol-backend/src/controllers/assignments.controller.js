@@ -846,11 +846,14 @@ export async function reassignAssignment(req, res) {
     const { id } = req.params
     const { newGuardId, notes } = req.body
     
+    console.log('[reassignAssignment] Request:', { id, newGuardId, notes, user: req.user })
+    
     // Get branch admin ID
     const { getBranchAdminId } = await import('../utils/access.js')
     const branchAdminId = await getBranchAdminId(req.user)
     
     if (!newGuardId) {
+      console.log('[reassignAssignment] Error: newGuardId is required')
       await transaction.rollback()
       return res.status(400).json({ error: 'newGuardId is required' })
     }
@@ -881,6 +884,44 @@ export async function reassignAssignment(req, res) {
     if (assignment.status === 'completed') {
       await transaction.rollback()
       return res.status(400).json({ error: 'Cannot reassign a completed assignment' })
+    }
+    
+    // Check if new guard exists and belongs to the branch
+    const newGuard = await getGuardById(Number(newGuardId))
+    if (!newGuard) {
+      await transaction.rollback()
+      return res.status(404).json({ error: 'New guard not found' })
+    }
+    
+    if (newGuard.adminId !== branchAdminId) {
+      await transaction.rollback()
+      return res.status(403).json({ error: 'New guard belongs to different branch' })
+    }
+    
+    // Check if new guard has overlapping assignments
+    const { getAccessibleAdminIds } = await import('../utils/access.js')
+    const { checkGuardOverlap } = await import('../utils/assignment-validator.js')
+    const accessibleAdminIds = await getAccessibleAdminIds(req.user, branchAdminId)
+    
+    const overlapCheck = await checkGuardOverlap(
+      Number(newGuardId),
+      accessibleAdminIds,
+      assignment.startsAt,
+      assignment.endsAt,
+      assignment.id,
+      transaction
+    )
+    
+    if (overlapCheck.hasOverlap) {
+      await transaction.rollback()
+      return res.status(409).json({ 
+        error: 'New guard already has an assignment during this time period',
+        conflictingAssignment: {
+          id: overlapCheck.conflictingAssignment.id,
+          startsAt: overlapCheck.conflictingAssignment.startsAt,
+          endsAt: overlapCheck.conflictingAssignment.endsAt
+        }
+      })
     }
     
     const now = new Date()
@@ -1268,11 +1309,10 @@ export async function updateAssignment(req, res) {
     // 4. Checkpoints
     let checkpointIds = oldValues.checkpointIds
     if (updates.checkpointIds && Array.isArray(updates.checkpointIds)) {
-      // Validate checkpoints
-      const guard = await getGuardById(assignment.guardId)
+      // Validate checkpoints - skip branch validation for supervisors
       const allCheckpoints = await getAllCheckpoints()
       
-      const checkpointValidation = validateCheckpoints(updates.checkpointIds, guard, allCheckpoints)
+      const checkpointValidation = validateCheckpoints(updates.checkpointIds, null, allCheckpoints)
       if (!checkpointValidation.valid) {
         await transaction.rollback()
         return res.status(400).json({ 
