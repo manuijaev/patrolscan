@@ -28,7 +28,7 @@ SELECT
   pr."assignmentId",
   pr.status as round_status
 FROM scans s
-INNER JOIN round_checkpoints rc ON rc."scanId" = s.id
+INNER JOIN round_checkpoints rc ON rc."scan_id" = s.id
 INNER JOIN patrol_rounds pr ON pr.id = rc."roundId"
 WHERE s.result = 'failed'
 ORDER BY s."scannedAt" DESC;
@@ -40,7 +40,7 @@ SELECT
   COUNT(DISTINCT rc."roundId") as affected_rounds,
   COUNT(DISTINCT s."guardId") as affected_guards
 FROM scans s
-INNER JOIN round_checkpoints rc ON rc."scanId" = s.id
+INNER JOIN round_checkpoints rc ON rc."scan_id" = s.id
 WHERE s.result = 'failed';
 
 -- ────────────────────────────────────────────────────────────────────────────
@@ -54,7 +54,7 @@ SELECT
   s.result as scan_result,
   s."failureReason" as scan_failure_reason
 FROM round_checkpoints rc
-INNER JOIN scans s ON s.id = rc."scanId"
+INNER JOIN scans s ON s.id = rc."scan_id"
 WHERE s.result = 'failed';
 
 SELECT 
@@ -69,11 +69,11 @@ FROM failed_scan_links_backup;
 -- Update round_checkpoints: remove scanId for failed scans
 UPDATE round_checkpoints rc
 SET 
-  "scanId" = NULL,
-  "onTime" = NULL,
-  "scannedAt" = NULL
+  "scan_id" = NULL,
+  "on_time" = NULL,
+  "scanned_at" = NULL
 FROM scans s
-WHERE rc."scanId" = s.id
+WHERE rc."scan_id" = s.id
   AND s.result = 'failed';
 
 -- Show update count
@@ -90,7 +90,7 @@ SELECT
   'VERIFICATION' as check_type,
   COUNT(*) as failed_scans_still_linked
 FROM scans s
-INNER JOIN round_checkpoints rc ON rc."scanId" = s.id
+INNER JOIN round_checkpoints rc ON rc."scan_id" = s.id
 WHERE s.result = 'failed';
 
 -- Expected result: 0 (zero failed scans linked)
@@ -120,9 +120,9 @@ WITH round_stats AS (
     pr.status as old_status,
     pr."endsAt",
     pr."graceMinutes",
-    COUNT(rc."checkpointId") as total_checkpoints,
-    COUNT(rc."scanId") as scanned_checkpoints,
-    COUNT(CASE WHEN rc."onTime" = false THEN 1 END) as late_scans,
+    COUNT(rc."checkpoint_id") as total_checkpoints,
+    COUNT(rc."scan_id") as scanned_checkpoints,
+    COUNT(CASE WHEN rc."on_time" = false THEN 1 END) as late_scans,
     NOW() > (pr."endsAt" + (pr."graceMinutes" || ' minutes')::INTERVAL) as window_closed
   FROM patrol_rounds pr
   INNER JOIN round_checkpoints rc ON rc."roundId" = pr.id
@@ -158,9 +158,9 @@ END
 FROM (
   SELECT 
     pr.id,
-    COUNT(rc."checkpointId") as total_checkpoints,
-    COUNT(rc."scanId") as scanned_checkpoints,
-    COUNT(CASE WHEN rc."onTime" = false THEN 1 END) as late_scans,
+    COUNT(rc."checkpoint_id") as total_checkpoints,
+    COUNT(rc."scan_id") as scanned_checkpoints,
+    COUNT(CASE WHEN rc."on_time" = false THEN 1 END) as late_scans,
     NOW() > (pr."endsAt" + (pr."graceMinutes" || ' minutes')::INTERVAL) as window_closed
   FROM patrol_rounds pr
   INNER JOIN round_checkpoints rc ON rc."roundId" = pr.id
@@ -179,9 +179,9 @@ SELECT
   pr.id as round_id,
   pr."assignmentId",
   pr.status,
-  COUNT(rc."checkpointId") as total_checkpoints,
-  COUNT(rc."scanId") as scanned_checkpoints,
-  ROUND(100.0 * COUNT(rc."scanId") / NULLIF(COUNT(rc."checkpointId"), 0), 1) as completion_percentage
+  COUNT(rc."checkpoint_id") as total_checkpoints,
+  COUNT(rc."scan_id") as scanned_checkpoints,
+  ROUND(100.0 * COUNT(rc."scan_id") / NULLIF(COUNT(rc."checkpoint_id"), 0), 1) as completion_percentage
 FROM patrol_rounds pr
 INNER JOIN round_checkpoints rc ON rc."roundId" = pr.id
 WHERE pr.id IN (SELECT DISTINCT "roundId" FROM failed_scan_links_backup)
