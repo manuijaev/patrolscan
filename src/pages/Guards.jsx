@@ -6,7 +6,8 @@ import {
   IconDots,
   IconEdit,
   IconTrash,
-  IconAlertCircle
+  IconAlertCircle,
+  IconChevronRight
 } from '@tabler/icons-react'
 import api from '../api/axios'
 import { getToken, getUser } from '../auth/authStore'
@@ -862,6 +863,7 @@ function AdminTeamManager() {
   const [editActive, setEditActive] = useState(true)
   const [processingId, setProcessingId] = useState(null)
   const [confirmDeleteAdmin, setConfirmDeleteAdmin] = useState(null)
+  const [expanded, setExpanded] = useState({})
   
   const currentUser = getUser()
   const isSuperAdmin = currentUser?.role === 'super-admin'
@@ -974,13 +976,220 @@ function AdminTeamManager() {
     }
   }
 
+  const roleOptions = isSuperAdmin
+    ? ADMIN_ROLE_OPTIONS
+    : ADMIN_ROLE_OPTIONS.filter(opt => opt.value !== 'admin')
+
+  // The pyramid: super-admin > admins > supervisors > guards. The API only
+  // returns an admin their own supervisors, so their list starts at that level.
+  const owners = admins.filter(a => a.role === 'super-admin')
+  const adminIds = new Set(admins.filter(a => a.role === 'admin').map(a => a.id))
+  const supervisorsOf = id => admins.filter(a => a.role === 'supervisor' && a.managerId === id)
+  // For super-admin: the admins, then supervisors that belong to no admin
+  const ownerBranch = [
+    ...admins.filter(a => a.role === 'admin'),
+    ...admins.filter(a => a.role === 'supervisor' && !adminIds.has(a.managerId)),
+  ]
+  const topLevel = isSuperAdmin ? owners : admins
+
   const pendingCount = admins.filter(a => !a.inviteAccepted && a.role !== 'super-admin').length
+
+  function renderAccount(admin) {
+    const isOwner = admin.role === 'super-admin'
+    const isPending = !admin.inviteAccepted && !isOwner
+    const isBusy = processingId === admin.id
+    const isSelf = admin.id === currentUser?.id
+    const isTargetAdmin = admin.role === 'admin'
+    
+    // Permission checks
+    const canEdit = !isOwner && !isSelf && (
+      isSuperAdmin ||
+      (isAdmin && !isTargetAdmin)
+    )
+    
+    const canRemove = !isOwner && !isSelf && (
+      isSuperAdmin ||
+      (isAdmin && !isTargetAdmin)
+    )
+
+    const isSupervisor = admin.role === 'supervisor'
+    const children = isOwner
+      ? ownerBranch
+      : isSupervisor ? [] : supervisorsOf(admin.id)
+    const guards = admin.guards || []
+    const hasBranch = children.length > 0 || guards.length > 0
+    // Only the super-admin's own row starts open
+    const isOpen = expanded[admin.id] ?? isOwner
+
+    const guardTotal = isSupervisor
+      ? guards.length
+      : children.reduce((sum, c) => sum + (c.guards?.length || 0), guards.length)
+    const count = (n, word) => `${n} ${word}${n !== 1 ? 's' : ''}`
+    const summary = [
+      isOwner && count(children.filter(c => c.role === 'admin').length, 'admin'),
+      admin.role === 'admin' && count(children.length, 'supervisor'),
+      !isOwner && count(guardTotal, 'guard'),
+    ].filter(Boolean).join(' · ')
+
+    return (
+      <div key={admin.id}>
+      <div className="border border-[color:var(--border)] bg-[color:var(--bg-muted)] overflow-hidden">
+        {editingId === admin.id ? (
+          <div className="p-3 sm:p-4 space-y-3">
+            <div className="space-y-1.5">
+              <label className="text-xs text-[color:var(--text-muted)]">Email</label>
+              <input
+                value={editEmail}
+                onChange={e => setEditEmail(e.target.value)}
+                className="w-full rounded bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
+                  focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs text-[color:var(--text-muted)]">Role</label>
+              <select
+                value={editRole}
+                onChange={e => setEditRole(e.target.value)}
+                className="w-full rounded bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
+                  focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
+                disabled={isOwner}
+              >
+                {roleOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer text-sm">
+              <input
+                type="checkbox"
+                checked={editActive}
+                disabled={isOwner}
+                onChange={e => setEditActive(e.target.checked)}
+                className="h-4 w-4"
+              />
+              Active
+            </label>
+            <div className="flex gap-2">
+              <button
+                onClick={() => handleUpdate(admin.id)}
+                disabled={isBusy || !editEmail.trim()}
+                className="flex-1 py-2 rounded bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50"
+              >
+                Save
+              </button>
+              <button onClick={cancelEdit} className="flex-1 py-2 rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition font-medium">
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between p-3 sm:p-4 gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setExpanded(prev => ({ ...prev, [admin.id]: !isOpen }))}
+              disabled={!hasBranch}
+              aria-expanded={hasBranch ? isOpen : undefined}
+              className="flex items-center gap-2 min-w-0 flex-1 text-left"
+            >
+            <IconChevronRight
+              size={16}
+              className={`shrink-0 text-[color:var(--text-muted)] transition-transform ${isOpen && hasBranch ? 'rotate-90' : ''} ${hasBranch ? '' : 'opacity-30'}`}
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="font-medium text-sm truncate">{admin.email}</p>
+                {isOwner && (
+                  <span className="inline-flex items-center border border-[color:var(--accent)] bg-[color:var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[color:var(--accent)]">
+                    Super Admin
+                  </span>
+                )}
+                {isPending && !isOwner && (
+                  <span className="inline-flex items-center border border-[color:var(--border)] bg-[color:var(--warning-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[color:var(--warning)]">
+                    Pending
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[color:var(--text-muted)] mt-0.5 capitalize">
+                {admin.role.replace('-', ' ')}
+                <span className="normal-case"> · {summary}</span>
+                {!admin.isActive && !isPending && (
+                  <span className="ml-2 text-[color:var(--danger)]">· Disabled</span>
+                )}
+              </p>
+            </div>
+            </button>
+
+            <div className="flex items-center gap-1 shrink-0">
+              {!isOwner && (
+                <>
+                  {isPending && canEdit && (
+                    <button
+                      onClick={() => handleResendInvite(admin)}
+                      disabled={isBusy}
+                      className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition disabled:opacity-50"
+                    >
+                      Resend
+                    </button>
+                  )}
+                  {!isPending && canEdit && (
+                    <button
+                      onClick={() => handleToggleActive(admin)}
+                      disabled={isBusy}
+                      className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition disabled:opacity-50"
+                    >
+                      {admin.isActive ? 'Disable' : 'Enable'}
+                    </button>
+                  )}
+                  {canEdit && (
+                    <button
+                      onClick={() => startEdit(admin)}
+                      disabled={isBusy}
+                      className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition disabled:opacity-50"
+                    >
+                      Edit
+                    </button>
+                  )}
+                  {canRemove && (
+                    <button
+                      onClick={() => setConfirmDeleteAdmin(admin)}
+                      disabled={isBusy}
+                      className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] text-[color:var(--danger)] hover:bg-[color:var(--danger-soft)] transition disabled:opacity-50"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {isOpen && hasBranch && (
+        <div className="ml-3 sm:ml-5 pl-3 sm:pl-4 pt-2 space-y-2 border-l border-[color:var(--border)]">
+          {children.map(renderAccount)}
+          {guards.map(guard => (
+            <div
+              key={`guard-${guard.id}`}
+              className="flex items-center justify-between gap-2 border border-dashed border-[color:var(--border)] px-3 py-2"
+            >
+              <p className="text-sm truncate">{guard.name}</p>
+              <p className="text-xs text-[color:var(--text-muted)] shrink-0">
+                Guard{guard.isActive === false && <span className="ml-2 text-[color:var(--danger)]">· Disabled</span>}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
         title="Staff"
-        subtitle="Invite admins and supervisors"
+        subtitle={isSuperAdmin ? 'Invite admins and supervisors' : 'Invite supervisors'}
         actions={
           <p className="text-sm text-[color:var(--text-muted)]">
             {loading ? 'Loading…' : `${admins.length} account${admins.length !== 1 ? 's' : ''}${pendingCount ? ` · ${pendingCount} pending` : ''}`}
@@ -1022,7 +1231,7 @@ function AdminTeamManager() {
               className="w-full rounded bg-[color:var(--bg-muted)] border border-[color:var(--border)] px-3 py-2
                 focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
             >
-              {ADMIN_ROLE_OPTIONS.map(opt => (
+              {roleOptions.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
@@ -1046,148 +1255,7 @@ function AdminTeamManager() {
               No staff accounts yet
             </p>
           ) : (
-            admins.map(admin => {
-              const isOwner = admin.role === 'super-admin'
-              const isPending = !admin.inviteAccepted && !isOwner
-              const isBusy = processingId === admin.id
-              const isSelf = admin.id === currentUser?.id
-              const isTargetAdmin = admin.role === 'admin'
-              
-              // Permission checks
-              const canEdit = !isOwner && !isSelf && (
-                isSuperAdmin ||
-                (isAdmin && !isTargetAdmin)
-              )
-              
-              const canRemove = !isOwner && !isSelf && (
-                isSuperAdmin ||
-                (isAdmin && !isTargetAdmin)
-              )
-
-              return (
-                <div
-                  key={admin.id}
-                  className="border border-[color:var(--border)] bg-[color:var(--bg-muted)] overflow-hidden"
-                >
-                  {editingId === admin.id ? (
-                    <div className="p-3 sm:p-4 space-y-3">
-                      <div className="space-y-1.5">
-                        <label className="text-xs text-[color:var(--text-muted)]">Email</label>
-                        <input
-                          value={editEmail}
-                          onChange={e => setEditEmail(e.target.value)}
-                          className="w-full rounded bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
-                            focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs text-[color:var(--text-muted)]">Role</label>
-                        <select
-                          value={editRole}
-                          onChange={e => setEditRole(e.target.value)}
-                          className="w-full rounded bg-[color:var(--panel)] border border-[color:var(--border)] px-3 py-2
-                            focus:outline-none focus:border-[color:var(--accent)] text-sm sm:text-base"
-                          disabled={isOwner}
-                        >
-                          {ADMIN_ROLE_OPTIONS.map(opt => (
-                            <option key={opt.value} value={opt.value}>{opt.label}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <label className="flex items-center gap-2 cursor-pointer text-sm">
-                        <input
-                          type="checkbox"
-                          checked={editActive}
-                          disabled={isOwner}
-                          onChange={e => setEditActive(e.target.checked)}
-                          className="h-4 w-4"
-                        />
-                        Active
-                      </label>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleUpdate(admin.id)}
-                          disabled={isBusy || !editEmail.trim()}
-                          className="flex-1 py-2 rounded bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50"
-                        >
-                          Save
-                        </button>
-                        <button onClick={cancelEdit} className="flex-1 py-2 rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition font-medium">
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between p-3 sm:p-4 gap-2 sm:gap-3">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-medium text-sm truncate">{admin.email}</p>
-                          {isOwner && (
-                            <span className="inline-flex items-center border border-[color:var(--accent)] bg-[color:var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[color:var(--accent)]">
-                              Super Admin
-                            </span>
-                          )}
-                          {isPending && !isOwner && (
-                            <span className="inline-flex items-center border border-[color:var(--border)] bg-[color:var(--warning-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[color:var(--warning)]">
-                              Pending
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-[color:var(--text-muted)] mt-0.5 capitalize">
-                          {admin.role.replace('-', ' ')}
-                          {!admin.isActive && !isPending && (
-                            <span className="ml-2 text-[color:var(--danger)]">· Disabled</span>
-                          )}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        {!isOwner && (
-                          <>
-                            {isPending && canEdit && (
-                              <button
-                                onClick={() => handleResendInvite(admin)}
-                                disabled={isBusy}
-                                className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition disabled:opacity-50"
-                              >
-                                Resend
-                              </button>
-                            )}
-                            {!isPending && canEdit && (
-                              <button
-                                onClick={() => handleToggleActive(admin)}
-                                disabled={isBusy}
-                                className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition disabled:opacity-50"
-                              >
-                                {admin.isActive ? 'Disable' : 'Enable'}
-                              </button>
-                            )}
-                            {canEdit && (
-                              <button
-                                onClick={() => startEdit(admin)}
-                                disabled={isBusy}
-                                className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition disabled:opacity-50"
-                              >
-                                Edit
-                              </button>
-                            )}
-                            {canRemove && (
-                              <button
-                                onClick={() => setConfirmDeleteAdmin(admin)}
-                                disabled={isBusy}
-                                className="px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded border border-[color:var(--border)] text-[color:var(--danger)] hover:bg-[color:var(--danger-soft)] transition disabled:opacity-50"
-                              >
-                                Remove
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )
-            })
+            topLevel.map(renderAccount)
           )}
         </div>
       </div>
