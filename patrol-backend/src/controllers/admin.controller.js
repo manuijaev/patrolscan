@@ -7,6 +7,7 @@ import {
   createAdmin,
   updateAdmin,
   deleteAdmin,
+  getAllGuards,
 } from '../db/models/index.js'
 import { sendStaffInviteEmail } from '../utils/email.js'
 
@@ -27,13 +28,31 @@ function sanitize(admin) {
     role: admin.role,
     isActive: admin.isActive,
     inviteAccepted: admin.inviteAccepted ?? true,
+    managerId: admin.managerId ?? null,
   }
+}
+
+// Staff is a pyramid: super-admin > admins > supervisors > guards. Below the
+// top, an admin only manages the supervisors they invited.
+function canManage(user, target) {
+  if (isSuperAdmin(user)) return true
+  return target.role === 'supervisor' && target.managerId === user.id
 }
 
 export async function listAdmins(req, res) {
   try {
-    const admins = await getAllAdmins()
-    res.json(admins.map(sanitize))
+    const [admins, guards] = await Promise.all([getAllAdmins(), getAllGuards()])
+    res.json(
+      admins
+        .filter(admin => canManage(req.user, admin))
+        .map(admin => ({
+          ...sanitize(admin),
+          // Names only: guard PINs must not leave through this list
+          guards: guards
+            .filter(g => g.supervisorId === admin.id)
+            .map(g => ({ id: g.id, name: g.name, isActive: g.isActive })),
+        }))
+    )
   } catch (error) {
     res.status(500).json({ message: error.message })
   }
@@ -72,6 +91,13 @@ export async function createAdminController(req, res) {
 
     const existing = await getAdminByEmail(normalizedEmail)
     if (existing) {
+      // Another branch's account is only reported as taken. A supervisor with
+      // no manager yet can still be claimed by whoever re-invites them.
+      const unclaimed = existing.role === 'supervisor' && !existing.managerId
+      if (!canManage(req.user, existing) && !unclaimed) {
+        return res.status(409).json({ message: 'Email already in use' })
+      }
+
       // If they were already invited but never accepted, re-send the invite
       if (!existing.inviteAccepted) {
         // Can't resend to super-admin
@@ -204,7 +230,8 @@ export async function updateAdminController(req, res) {
     const { email, password, role, isActive } = req.body
 
     const target = await getAdminById(Number(id))
-    if (!target) {
+    // Accounts outside the user's branch don't exist as far as they know
+    if (!target || !canManage(req.user, target)) {
       return res.status(404).json({ message: 'Admin not found' })
     }
 
@@ -277,10 +304,11 @@ export async function deleteAdminController(req, res) {
     const { id } = req.params
     const target = await getAdminById(Number(id))
     
-    if (!target) {
+    // Accounts outside the user's branch don't exist as far as they know
+    if (!target || !canManage(req.user, target)) {
       return res.status(404).json({ message: 'Admin not found' })
     }
-    
+
     // Cannot delete super-admin
     if (isSuperAdmin(target)) {
       return res.status(403).json({ message: 'Cannot delete super-admin' })
