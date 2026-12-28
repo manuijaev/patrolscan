@@ -15,6 +15,7 @@ function formatTime(iso) {
 export default function Patrols() {
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
+  const [showFailed, setShowFailed] = useState(true) // Show failed scans by default
 
   function formatDate(isoString) {
     try {
@@ -46,23 +47,51 @@ export default function Patrols() {
     return `${value.toFixed(2)}m`
   }
 
+  function getStatusReason(scan) {
+    // Check flags first
+    if (scan.flag) {
+      const flagReasons = {
+        'off_route': 'Not assigned to checkpoint',
+        'failed_validation': 'Out of range',
+        'not_your_assignment': 'Not assigned',
+        'duplicate': 'Already scanned',
+        'outside_window': 'Outside time window'
+      }
+      return flagReasons[scan.flag] || scan.flag
+    }
+
+    // Check result
+    if (scan.result === 'failed') {
+      return scan.failureReason || 'Failed validation'
+    }
+
+    // Success!
+    return 'Success'
+  }
+
+  function getAssignmentMode(scan) {
+    // If scan is linked to a round, check if the round has slot numbers (SCHEDULED) or not (FREE)
+    if (scan.roundId && scan.slotNumber) return 'SCHEDULED'
+    if (scan.roundId && !scan.slotNumber) return 'FREE'
+    // If not linked to any round, check if it has mode info
+    if (scan.assignmentMode) return scan.assignmentMode
+    return '—'
+  }
+
   function exportCSV() {
     if (logs.length === 0) return
 
-    const headers = ['Date', 'Time', 'Guard', 'Checkpoint', 'Result', 'Slot Linked To', 'Flag', 'Reason', 'GPS Accuracy', 'Distance / Allowed']
+    const headers = ['Date', 'Time', 'Guard', 'Checkpoint', 'Mode', 'Status', 'Reason', 'Slot', 'GPS Accuracy']
     const rows = logs.map(scanItem => [
       formatDate(scanItem.scannedAt),
       formatTime(scanItem.scannedAt),
       scanItem.guardName || 'Unknown',
       scanItem.checkpointName || 'Unknown',
-      scanItem.result === 'failed' ? 'Failed' : 'Passed',
-      scanItem.countedForSlot ? `Slot ${scanItem.countedForSlot}` : (scanItem.slotNumber ? `Slot ${scanItem.slotNumber}` : '—'),
-      scanItem.flag || scanItem.notCounted || '—',
-      scanItem.failureReason || '',
-      toMetersText(scanItem.location?.accuracy),
-      scanItem.location?.computedDistanceMeters !== undefined
-        ? `${toMetersText(scanItem.location.computedDistanceMeters)} / ${toMetersText(scanItem.location.allowedRadius)}`
-        : 'N/A'
+      getAssignmentMode(scanItem),
+      scanItem.result === 'failed' || scanItem.flag ? 'Failed' : 'Passed',
+      getStatusReason(scanItem),
+      scanItem.roundId && scanItem.slotNumber ? `Slot ${scanItem.slotNumber}` : '—',
+      toMetersText(scanItem.location?.accuracy)
     ])
 
     const csvContent = [
@@ -153,9 +182,20 @@ export default function Patrols() {
 
       <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-6">
         <div className="flex items-center justify-between mb-4">
-          <span className="text-sm text-[color:var(--text-muted)]">
-            {logs.length} total
-          </span>
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-[color:var(--text-muted)]">
+              {logs.filter(log => showFailed || (!log.flag && log.result !== 'failed')).length} scans
+            </span>
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showFailed}
+                onChange={(e) => setShowFailed(e.target.checked)}
+                className="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-red-600 focus:ring-red-500 focus:ring-offset-zinc-950"
+              />
+              <span className="text-[color:var(--text)]">Show failed scans</span>
+            </label>
+          </div>
           <span className="text-xs text-[color:var(--text-muted)]">
             Updated just now
           </span>
@@ -177,33 +217,49 @@ export default function Patrols() {
                   <th className="py-2 pr-4 font-medium">Time</th>
                   <th className="py-2 pr-4 font-medium">Guard</th>
                   <th className="py-2 pr-4 font-medium">Checkpoint</th>
-                  <th className="py-2 pr-4 font-medium">Slot linked to</th>
-                  <th className="py-2 pr-4 font-medium">Flag</th>
-                  <th className="py-2 pr-4 font-medium">Result</th>
+                  <th className="py-2 pr-4 font-medium">Mode</th>
+                  <th className="py-2 pr-4 font-medium">Status</th>
+                  <th className="py-2 pr-4 font-medium">Reason</th>
+                  <th className="py-2 pr-4 font-medium">Slot</th>
                 </tr>
               </thead>
               <tbody>
-                {logs.map(log => (
-                  <tr
-                    key={log.id}
-                    className="border-b border-[color:var(--border)]/70 text-[color:var(--text)]"
-                  >
-                    <td className="py-3 pr-4">
-                      {formatTime(log.scannedAt)}
-                    </td>
-                    <td className="py-3 pr-4">{log.guardName}</td>
-                    <td className="py-3 pr-4">{log.checkpointName}</td>
-                    <td className="py-3 pr-4">
-                      {log.roundId ? `Slot ${log.slotNumber || '—'}` : '—'}
-                    </td>
-                    <td className="py-3 pr-4">
-                      {log.flag || '—'}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <StatusBadge>{log.result === 'failed' ? 'Failed' : 'Passed'}</StatusBadge>
-                    </td>
-                  </tr>
-                ))}
+                {logs
+                  .filter(log => showFailed || (!log.flag && log.result !== 'failed'))
+                  .map(log => {
+                    const hasFailed = log.result === 'failed' || log.flag
+                    return (
+                      <tr
+                        key={log.id}
+                        className="border-b border-[color:var(--border)]/70 text-[color:var(--text)]"
+                      >
+                        <td className="py-3 pr-4 whitespace-nowrap">
+                          <div className="flex flex-col">
+                            <span className="font-medium">{formatDate(log.scannedAt)}</span>
+                            <span className="text-xs text-[color:var(--text-muted)]">{formatTime(log.scannedAt)}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 pr-4">{log.guardName || '—'}</td>
+                        <td className="py-3 pr-4">{log.checkpointName || '—'}</td>
+                        <td className="py-3 pr-4">
+                          <span className="px-2 py-1 text-xs rounded-full bg-zinc-800 text-zinc-300">
+                            {getAssignmentMode(log)}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <StatusBadge>{hasFailed ? 'Failed' : 'Passed'}</StatusBadge>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <span className={hasFailed ? 'text-red-400' : 'text-green-400'}>
+                            {getStatusReason(log)}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-4 text-[color:var(--text-muted)]">
+                          {log.roundId && log.slotNumber ? `Slot ${log.slotNumber}` : '—'}
+                        </td>
+                      </tr>
+                    )
+                  })}
               </tbody>
             </table>
           </div>

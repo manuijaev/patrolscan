@@ -119,9 +119,15 @@ export default function Reports({ showHeading = true }) {
     // 2. No problematic flags (off_route, failed_validation, not_your_assignment)
     const hasProblematicFlag = scanItem.flag && ['off_route', 'failed_validation', 'not_your_assignment', 'duplicate'].includes(scanItem.flag)
     const result = (scanItem.result === 'failed' || hasProblematicFlag) ? 'failed' : 'passed'
+
+    // REPORTS PAGE: Only show successful scans (no failures, no problematic flags)
+    // This filters out scans that shouldn't be in official reports
+    const isSuccessful = result === 'passed' && !hasProblematicFlag
+    
     return {
       ...scanItem,
       result,
+      isSuccessful, // Add flag for filtering
       failureReason:
         typeof scanItem.failureReason === 'string' ? scanItem.failureReason : null,
       guardName:
@@ -196,7 +202,9 @@ export default function Reports({ showHeading = true }) {
         headers: { Authorization: `Bearer ${token}` },
       })
       const normalized = (res.data || []).map(normalizeScan)
-      setScans(normalized)
+      // REPORTS PAGE: Only show successful scans (filter out failed and problematic ones)
+      const successfulScans = normalized.filter(scan => scan.isSuccessful)
+      setScans(successfulScans)
     } catch (err) {
       console.error('Failed to load scans', err)
       setError(err.response?.data?.message || 'Failed to load scans. Please try again.')
