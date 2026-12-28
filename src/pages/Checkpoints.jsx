@@ -120,6 +120,8 @@ export default function Checkpoints() {
     const qrContent = JSON.stringify({
       type: 'patrol-checkpoint',
       id: checkpoint.id,
+      checkpointName: checkpoint.name, // Include name for display in scan messages
+      name: checkpoint.name // Fallback field for compatibility
     })
 
     try {

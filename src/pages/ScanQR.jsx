@@ -790,6 +790,15 @@ export default function ScanQR() {
           <div className="space-y-4">
             {/* Scanner canvas with animations */}
             <div className="relative w-full aspect-square max-w-lg mx-auto rounded-2xl overflow-hidden bg-black">
+              {/* Close button overlay - always visible and clickable */}
+              <button
+                onClick={closeScanner}
+                className="absolute top-4 right-4 z-30 w-10 h-10 rounded-full bg-black/70 backdrop-blur-sm border border-zinc-700 flex items-center justify-center text-white hover:bg-black/90 transition-colors"
+                aria-label="Close scanner"
+              >
+                <IconX size={24} />
+              </button>
+
               {/* Hidden canvas for QR detection */}
               <canvas ref={scannerCanvasRef} className="hidden" />
               
@@ -826,7 +835,7 @@ export default function ScanQR() {
               onClick={closeScanner}
               className="w-full py-3 rounded-xl border border-zinc-700 hover:bg-zinc-900 transition-colors font-medium"
             >
-              {scanState === 'checking' || scanState === 'locating' ? 'Processing...' : 'Close scanner'}
+              Close scanner
             </button>
           </div>
         )}
