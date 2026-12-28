@@ -1,4 +1,7 @@
 import express from 'express'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import cors from 'cors'
 import authRoutes from './routes/auth.routes.js'
 import guardsRoutes from './routes/guards.routes.js'
@@ -22,7 +25,18 @@ const allowedOrigins = [
   'http://localhost:3000',
   'https://patrolscan.vercel.app',
   'https://patrolscan-admin.vercel.app',
-]
+  process.env.APP_URL?.replace(/\/+$/, ''),
+].filter(Boolean)
+
+// Serve the built frontend when it exists, so one service hosts the site and API
+const distDir = fileURLToPath(new URL('../../dist', import.meta.url))
+if (existsSync(distDir)) {
+  app.use(express.static(distDir))
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api')) return next()
+    res.sendFile(join(distDir, 'index.html'))
+  })
+}
 
 app.use(cors({
   origin: function(origin, callback) {
