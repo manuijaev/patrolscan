@@ -54,6 +54,9 @@ PatrolRound.belongsTo(Assignment, { foreignKey: 'assignmentId', as: 'assignment'
 PatrolRound.hasMany(RoundCheckpoint, { foreignKey: 'roundId', as: 'checkpoints' })
 RoundCheckpoint.belongsTo(PatrolRound, { foreignKey: 'roundId', as: 'round' })
 
+Assignment.hasMany(AssignmentCheckpoint, { foreignKey: 'assignmentId', as: 'checkpoints' })
+AssignmentCheckpoint.belongsTo(Assignment, { foreignKey: 'assignmentId', as: 'assignment' })
+
 // Export models
 export { Admin, Guard, Checkpoint, Scan, ScheduleConfig, Assignment, AssignmentCheckpoint, PatrolRound, RoundCheckpoint }
 

@@ -18,6 +18,7 @@ import { getBranchAdminId, getAccessibleGuardIds, filterScansByGuardIds } from '
 import { generateSlots, isTimeInScheduledSlot } from '../utils/schedule.js'
 import { matchScanToRound } from '../utils/scan-matcher.js'
 import { updateRoundStatus } from '../utils/rounds.js'
+import { canGuardScan, findRoundForScan, getRejectionMessage } from '../utils/scan-authorization.js'
 import Assignment from '../db/models/Assignment.js'
 import PatrolRound from '../db/models/PatrolRound.js'
 import RoundCheckpoint from '../db/models/RoundCheckpoint.js'
@@ -135,7 +136,7 @@ async function getAccessibleGuards(req) {
   }
 }
 
-async function validateAndPersistScan({ guardId, payload, transaction }) {
+async function validateAndPersistScan({ guardId, payload, branchAdminId, transaction }) {
   const { checkpointId, location, failureReason, scannedAt, timestamp, latitude, longitude, accuracy, clientScanId } = payload
 
   if (!checkpointId) {
@@ -146,21 +147,23 @@ async function validateAndPersistScan({ guardId, payload, transaction }) {
     }
   }
 
-  const guard = await getGuardWithCheckpoints(guardId)
-  const isDesignated = guard && guard.assignedCheckpoints &&
-    guard.assignedCheckpoints.some(cpId => String(cpId) === String(checkpointId))
-
+  // Use scan time (not current time) for offline scan support
+  const scanTime = scannedAt || timestamp || new Date().toISOString()
+  
   // ============================================================
-  // AUTHORIZATION CHECK: Guard must be assigned to this checkpoint
+  // AUTHORIZATION CHECK: Use unified authorization function
   // ============================================================
-  if (!isDesignated) {
+  const authResult = await canGuardScan(guardId, checkpointId, scanTime, branchAdminId, transaction)
+  
+  if (!authResult.authorized) {
     return {
       ok: false,
       status: 403,
       body: {
         authorized: false,
         designated: false,
-        message: 'You are not assigned to this checkpoint. Contact your supervisor.'
+        message: authResult.message,
+        reason: authResult.reason
       }
     }
   }
@@ -228,36 +231,46 @@ async function validateAndPersistScan({ guardId, payload, transaction }) {
     : `Out of range. Distance ${distanceMeters.toFixed(2)}m (+/- ${scanAccuracy.toFixed(2)}m accuracy), allowed ${allowedRadius.toFixed(2)}m.`
 
   // ============================================================
-  // PHASE 2: Match scan to a round (ONLY if validation passed)
+  // PHASE 2: Match scan to a round (ONLY if validation passed AND authorized to count)
   // ============================================================
-  const scanTime = scannedAt || timestamp || new Date().toISOString()
-  const adminId = guard.adminId || 1
-  
   let roundInfo = null
   let scanFlag = null
   
-  // Only link successful scans to rounds
-  // Failed scans are saved to database but NOT counted toward round completion
-  if (validationResult === 'passed') {
-    // Try to match scan to a round
-    const matchResult = await matchScanToRound(guardId, checkpointId, scanTime, adminId, transaction)
+  // Only link successful scans that should count
+  if (validationResult === 'passed' && authResult.shouldCount) {
+    // Find appropriate round using scan time
+    const roundMatch = await findRoundForScan(
+      guardId,
+      checkpointId,
+      scanTime,
+      authResult.assignment,
+      branchAdminId,
+      transaction
+    )
     
-    if (matchResult.matched) {
+    if (roundMatch && roundMatch.roundId) {
       roundInfo = {
-        roundId: matchResult.round.id,
-        assignmentId: matchResult.round.assignmentId,
-        onTime: matchResult.onTime
+        roundId: roundMatch.roundId,
+        assignmentId: roundMatch.assignmentId,
+        onTime: roundMatch.onTime,
+        slotNumber: roundMatch.slotNumber
       }
+    } else if (roundMatch && roundMatch.reason === 'already_scanned_all_rounds') {
+      scanFlag = 'already_scanned'
+    } else if (roundMatch && roundMatch.reason === 'outside_time_window') {
+      scanFlag = 'outside_window'
     } else {
-      // Scan doesn't match any round
-      scanFlag = matchResult.flag
+      // No round matched but authorized
+      scanFlag = authResult.reason // 'unassigned_checkpoint', etc
     }
-  } else {
-    // Failed validation - don't match to any round
+  } else if (validationResult === 'failed') {
     scanFlag = 'failed_validation'
+  } else if (!authResult.shouldCount) {
+    // Authorized but shouldn't count (assigned to another guard, etc)
+    scanFlag = authResult.reason
   }
 
-  // Create the scan record
+  // Create the scan record (save ALL scans, even uncounted ones)
   const scanId = `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
   
   const scan = await dbCreateScan({
@@ -283,9 +296,7 @@ async function validateAndPersistScan({ guardId, payload, transaction }) {
   })
 
   // If matched to a round, update the round checkpoint
-  // For FREE mode: guards can scan same checkpoint multiple times
-  // Always update the RoundCheckpoint with the latest scan
-  if (roundInfo) {
+  if (roundInfo && roundInfo.roundId) {
     await RoundCheckpoint.update(
       {
         scanId: scan.id,
@@ -305,29 +316,43 @@ async function validateAndPersistScan({ guardId, payload, transaction }) {
     await updateRoundStatus(roundInfo.roundId, transaction)
   }
 
+  // Build response message
+  let message = 'Scan recorded successfully'
+  if (scanFlag === 'already_scanned') {
+    message = 'This checkpoint has already been scanned for this time slot.'
+  } else if (scanFlag === 'outside_window') {
+    message = 'Scan recorded but outside time window.'
+  } else if (scanFlag === 'assigned_to_other_guard') {
+    message = 'Scan recorded. This checkpoint is assigned to another guard.'
+  } else if (scanFlag === 'not_your_checkpoint') {
+    message = 'Scan recorded. This checkpoint is not in your assignment.'
+  }
+
   return {
     ok: true,
     status: 201,
     body: {
       ...scan.toJSON(),
-      designated: isDesignated,
+      designated: authResult.authorized,
       result: validationResult,
       failureReason: validationFailureReason || failureReason,
+      message,
       roundInfo: roundInfo ? {
         roundId: roundInfo.roundId,
         assignmentId: roundInfo.assignmentId,
-        countedAs: roundInfo.onTime ? 'on_time' : 'late'
+        countedAs: roundInfo.onTime ? 'on_time' : 'late',
+        slotNumber: roundInfo.slotNumber
       } : null,
-      // countedForSlot tells the guard/logs which slot this scan filled
       countedForSlot: roundInfo ? {
-        roundId:      roundInfo.roundId,
+        roundId: roundInfo.roundId,
         assignmentId: roundInfo.assignmentId,
-        onTime:       roundInfo.onTime
+        onTime: roundInfo.onTime,
+        slotNumber: roundInfo.slotNumber
       } : null,
-      // notCounted explains why the scan didn't link to any slot
-      notCounted: roundInfo ? null : {
-        reason: scanFlag || 'outside_window'
-      },
+      notCounted: !roundInfo ? {
+        reason: scanFlag || 'outside_window',
+        message
+      } : null,
       flag: scanFlag
     }
   }
@@ -414,80 +439,9 @@ export async function recordScan(req, res) {
       clientScanId // UUID from mobile app for deduplication
     } = req.body
     
-    // ============================================================
-    // AUTHORIZATION CHECK: Guard must have an active assignment
-    // ============================================================
-    const now = new Date()
-    const activeAssignment = await Assignment.findOne({
-      where: {
-        guardId,
-        status: { [Op.in]: ['in_progress', 'upcoming'] },
-        startsAt: { [Op.lte]: now },
-        endsAt: { [Op.gte]: now }
-      },
-      transaction
-    })
-    
-    if (!activeAssignment) {
-      await transaction.rollback()
-      
-      // Check if recently cancelled or ended
-      const recentAssignment = await Assignment.findOne({
-        where: {
-          guardId,
-          status: { [Op.in]: ['cancelled', 'completed', 'partial', 'missed'] },
-          updatedAt: { [Op.gte]: new Date(now.getTime() - 60 * 60 * 1000) } // Last hour
-        },
-        order: [['updatedAt', 'DESC']],
-        transaction
-      })
-      
-      if (recentAssignment) {
-        if (recentAssignment.status === 'cancelled') {
-          return res.status(403).json({
-            authorized: false,
-            message: 'Your assignment was cancelled. Contact your supervisor for a new assignment.'
-          })
-        }
-        return res.status(403).json({
-          authorized: false,
-          message: 'Your patrol shift has ended. Contact your supervisor for your next assignment.'
-        })
-      }
-      
-      // Check if upcoming assignment exists
-      const upcomingAssignment = await Assignment.findOne({
-        where: {
-          guardId,
-          status: 'upcoming',
-          startsAt: { [Op.gt]: now }
-        },
-        order: [['startsAt', 'ASC']],
-        transaction
-      })
-      
-      if (upcomingAssignment) {
-        // Format time in Nairobi timezone with date
-        const startTime = upcomingAssignment.startsAt.toLocaleString('en-US', {
-          timeZone: 'Africa/Nairobi',
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: true
-        })
-        
-        return res.status(403).json({
-          authorized: false,
-          message: `Your patrol starts at ${startTime}. Please wait.`
-        })
-      }
-      
-      return res.status(403).json({
-        authorized: false,
-        message: 'You are not assigned to any patrol. Contact your supervisor for assignment.'
-      })
-    }
+    // Get branch admin ID for scope checking
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
     
     // Check for duplicate by clientScanId
     if (clientScanId) {
@@ -509,6 +463,7 @@ export async function recordScan(req, res) {
     const outcome = await validateAndPersistScan({ 
       guardId, 
       payload: req.body,
+      branchAdminId,
       transaction
     })
     
@@ -567,11 +522,31 @@ export async function listScans(req, res) {
 
 // Legacy function for patrols route
 export async function createScan(req, res) {
+  const transaction = await sequelize.transaction()
+  
   try {
     const guardId = req.user.id
-    const outcome = await validateAndPersistScan({ guardId, payload: req.body })
+    
+    // Get branch admin ID
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
+    
+    const outcome = await validateAndPersistScan({ 
+      guardId, 
+      payload: req.body,
+      branchAdminId,
+      transaction
+    })
+    
+    if (!outcome.ok) {
+      await transaction.rollback()
+      return res.status(outcome.status).json(outcome.body)
+    }
+    
+    await transaction.commit()
     return res.status(outcome.status).json(outcome.body)
   } catch (error) {
+    await transaction.rollback()
     res.status(500).json({ error: error.message })
   }
 }
