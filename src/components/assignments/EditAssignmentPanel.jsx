@@ -12,36 +12,13 @@ export default function EditAssignmentPanel({ assignment, guards, checkpoints, o
     guardId: assignment.guardId,
     startsAt: formatForDateTimeLocal(assignment.startsAt),
     endsAt: formatForDateTimeLocal(assignment.endsAt),
-    checkpointIds: [],
+    checkpointIds: assignment.checkpoints?.map(cp => String(cp)) || [],  // Pre-select from assignment
     notes: assignment.notes || ''
   })
   const [warnings, setWarnings] = useState([])
   const [errors, setErrors] = useState({})
 
-  // Load checkpoint IDs
-  useEffect(() => {
-    loadAssignmentCheckpoints()
-  }, [assignment.id])
-
-  async function loadAssignmentCheckpoints() {
-    try {
-      const token = getToken()
-      const res = await api.get(`/assignments/${assignment.id}/rounds`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      
-      // Extract checkpoint IDs from first round
-      if (res.data.rounds && res.data.rounds.length > 0) {
-        const firstRound = res.data.rounds[0]
-        if (firstRound.checkpoints) {
-          const ids = firstRound.checkpoints.map(cp => String(cp.checkpointId))
-          setFormData(prev => ({ ...prev, checkpointIds: ids }))
-        }
-      }
-    } catch (err) {
-      console.error('Failed to load checkpoints:', err)
-    }
-  }
+  // No need to load checkpoints - they're already in assignment.checkpoints
 
   // Determine what can be edited based on status
   const canEditGuard = assignment.status === 'upcoming'

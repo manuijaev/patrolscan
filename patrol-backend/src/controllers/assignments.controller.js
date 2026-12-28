@@ -1412,3 +1412,111 @@ export async function updateAssignment(req, res) {
     })
   }
 }
+
+
+/**
+ * Delete an assignment
+ * Deletes the assignment and all associated rounds
+ * Makes the guard unassigned
+ */
+export async function deleteAssignment(req, res) {
+  const transaction = await sequelize.transaction()
+  
+  try {
+    const { id } = req.params
+    
+    // Get branch admin ID
+    const { getBranchAdminId } = await import('../utils/access.js')
+    const branchAdminId = await getBranchAdminId(req.user)
+    
+    const assignment = await Assignment.findOne({
+      where: { 
+        id, 
+        adminId: branchAdminId  // Ensure it's in this branch
+      },
+      transaction
+    })
+    
+    if (!assignment) {
+      await transaction.rollback()
+      return res.status(404).json({ error: 'Assignment not found' })
+    }
+    
+    // Store assignment details for logging before deletion
+    const assignmentDetails = {
+      id: assignment.id,
+      guardId: assignment.guardId,
+      status: assignment.status,
+      startsAt: assignment.startsAt,
+      endsAt: assignment.endsAt,
+      mode: assignment.mode
+    }
+    
+    // Get round count before deletion
+    const roundCount = await PatrolRound.count({
+      where: { assignmentId: id },
+      transaction
+    })
+    
+    // Delete round checkpoints first (foreign key constraint)
+    await sequelize.query(
+      `DELETE FROM round_checkpoints WHERE round_id IN (SELECT id FROM patrol_rounds WHERE assignment_id = :assignmentId)`,
+      {
+        replacements: { assignmentId: id },
+        transaction
+      }
+    )
+    
+    // Delete patrol rounds
+    await PatrolRound.destroy({
+      where: { assignmentId: id },
+      transaction
+    })
+    
+    // Delete assignment checkpoints
+    await AssignmentCheckpoint.destroy({
+      where: { assignmentId: id },
+      transaction
+    })
+    
+    // Delete the assignment itself
+    await assignment.destroy({ transaction })
+    
+    // Log activity
+    await logActivity(transaction, {
+      adminId:    branchAdminId,
+      actorId:    req.user.id,
+      actorRole:  req.user.role,
+      action:     'assignment.delete',
+      targetType: 'assignment',
+      targetId:   assignmentDetails.id,
+      details:    {
+        ...assignmentDetails,
+        roundsDeleted: roundCount
+      }
+    })
+    
+    await transaction.commit()
+    
+    // Trigger open rounds generation for SCHEDULED mode (non-blocking)
+    const admin = await getAdminById(branchAdminId)
+    if (admin && admin.patrolMode === 'SCHEDULED') {
+      triggerOpenRoundsGeneration().catch(err => 
+        console.error('Error triggering open rounds generation:', err)
+      )
+    }
+    
+    res.json({
+      message: 'Assignment deleted successfully',
+      deleted: {
+        assignmentId: assignmentDetails.id,
+        guardId: assignmentDetails.guardId,
+        roundsDeleted: roundCount
+      }
+    })
+  } catch (error) {
+    await transaction.rollback()
+    console.error('Error deleting assignment:', error)
+    res.status(500).json({ error: 'Failed to delete assignment' })
+  }
+}

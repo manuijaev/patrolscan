@@ -6,7 +6,8 @@ import {
   cancelAssignment,
   reassignAssignment,
   getAssignmentRounds,
-  updateAssignment
+  updateAssignment,
+  deleteAssignment
 } from '../controllers/assignments.controller.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 
@@ -26,6 +27,9 @@ router.get('/:id/rounds', requireAuth, requireRole(['admin', 'supervisor']), get
 
 // Update assignment (new endpoint)
 router.patch('/:id', requireAuth, requireRole(['admin', 'supervisor']), updateAssignment)
+
+// Delete assignment
+router.delete('/:id', requireAuth, requireRole(['admin', 'supervisor']), deleteAssignment)
 
 // Cancel assignment
 router.post('/:id/cancel', requireAuth, requireRole(['admin', 'supervisor']), cancelAssignment)

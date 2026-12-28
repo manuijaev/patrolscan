@@ -34,6 +34,7 @@ export default function UpcomingAssignments() {
   // State for dialogs
   const [showCancelDialog, setShowCancelDialog] = useState(false)
   const [showReassignDialog, setShowReassignDialog] = useState(false)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [newGuardId, setNewGuardId] = useState('')
   const [reassignNotes, setReassignNotes] = useState('')
@@ -118,6 +119,29 @@ export default function UpcomingAssignments() {
       setActionAssignment(null)
     } catch (err) {
       toast.error('Failed to reassign assignment')
+    }
+  }
+
+  async function handleDelete(assignment) {
+    setActionAssignment(assignment)
+    setShowDeleteDialog(true)
+  }
+
+  async function handleDeleteSubmit() {
+    if (!actionAssignment) return
+    
+    try {
+      const token = getToken()
+      await api.delete(`/assignments/${actionAssignment.id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      toast.success('Assignment deleted')
+      loadData()
+      setShowDeleteDialog(false)
+      setActionAssignment(null)
+    } catch (err) {
+      const error = err.response?.data?.error || 'Failed to delete assignment'
+      toast.error(error)
     }
   }
 
@@ -288,6 +312,7 @@ export default function UpcomingAssignments() {
           onEdit={handleEdit}
           onReassign={handleReassign}
           onCancel={handleCancel}
+          onDelete={handleDelete}
         />
       )}
 
@@ -416,6 +441,42 @@ export default function UpcomingAssignments() {
                 className="ui-btn ui-btn-primary disabled:opacity-50"
               >
                 Reassign
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete dialog */}
+      {showDeleteDialog && actionAssignment && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-[color:var(--panel)] rounded-lg p-6 max-w-md w-full">
+            <h3 className="text-lg font-semibold mb-4 text-red-600 dark:text-red-500">Delete Assignment</h3>
+            <p className="text-sm text-[color:var(--text-muted)] mb-4">
+              Are you sure you want to delete this assignment for{' '}
+              {guards.find(g => g.id === actionAssignment.guardId)?.name || 'this guard'}?
+            </p>
+            <div className="bg-yellow-50 dark:bg-yellow-950/20 border border-yellow-200 dark:border-yellow-900/50 rounded p-3 mb-4">
+              <p className="text-sm text-yellow-800 dark:text-yellow-300">
+                This will delete the assignment and all associated rounds. The guard will become unassigned.
+                This action cannot be undone.
+              </p>
+            </div>
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => {
+                  setShowDeleteDialog(false)
+                  setActionAssignment(null)
+                }}
+                className="ui-btn ui-btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteSubmit}
+                className="ui-btn bg-[color:var(--danger)] hover:bg-red-700 text-white"
+              >
+                Delete Assignment
               </button>
             </div>
           </div>

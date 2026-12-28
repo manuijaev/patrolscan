@@ -7,7 +7,8 @@ export default function AssignmentsList({
   mode,
   onEdit,
   onReassign,
-  onCancel
+  onCancel,
+  onDelete
 }) {
   if (assignments.length === 0) {
     return (
@@ -29,6 +30,7 @@ export default function AssignmentsList({
           onEdit={onEdit}
           onReassign={onReassign}
           onCancel={onCancel}
+          onDelete={onDelete}
         />
       ))}
     </div>

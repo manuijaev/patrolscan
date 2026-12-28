@@ -183,22 +183,17 @@ export default function Settings() {
           </div>
         </label>
 
-        {/* Scheduled Mode Card */}
-        <label 
-          className={`p-3 sm:p-4 rounded border-2 transition cursor-pointer ${
-            selectedMode === 'SCHEDULED' 
-              ? 'border-[color:var(--accent)] bg-[color:var(--accent-soft)]' 
-              : 'border-[color:var(--border)] bg-[color:var(--panel)] hover:border-[color:var(--text-muted)]'
-          }`}
+        {/* Scheduled Mode Card - DISABLED (Coming Soon) */}
+        <div 
+          className="p-3 sm:p-4 rounded border-2 border-[color:var(--border)] bg-[color:var(--panel)] opacity-60 cursor-not-allowed relative"
         >
           <div className="flex items-center gap-2 sm:gap-3">
             <input
               type="radio"
               name="patrolMode"
               value="SCHEDULED"
-              checked={selectedMode === 'SCHEDULED'}
-              onChange={() => setSelectedMode('SCHEDULED')}
-              className="w-4 h-4 accent-[color:var(--accent)] flex-shrink-0"
+              disabled
+              className="w-4 h-4 accent-[color:var(--accent)] flex-shrink-0 cursor-not-allowed"
             />
             <div className="flex-1 min-w-0">
               <div className="font-semibold mb-0.5 text-sm sm:text-base">Scheduled</div>
@@ -207,7 +202,10 @@ export default function Settings() {
               </div>
             </div>
           </div>
-        </label>
+          <div className="absolute top-2 right-2 text-xs font-semibold px-2 py-1 rounded bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
+            Coming Soon
+          </div>
+        </div>
       </div>
 
       {/* Schedule Configuration (only show in Scheduled mode) */}
