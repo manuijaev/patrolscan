@@ -83,6 +83,21 @@ async function validateAndPersistScan({ guardId, payload, transaction }) {
   const isDesignated = guard && guard.assignedCheckpoints &&
     guard.assignedCheckpoints.some(cpId => String(cpId) === String(checkpointId))
 
+  // ============================================================
+  // AUTHORIZATION CHECK: Guard must be assigned to this checkpoint
+  // ============================================================
+  if (!isDesignated) {
+    return {
+      ok: false,
+      status: 403,
+      body: {
+        authorized: false,
+        designated: false,
+        message: 'You are not assigned to this checkpoint. Contact your supervisor.'
+      }
+    }
+  }
+
   const checkpoint = await getCheckpointById(checkpointId)
   if (!checkpoint) {
     return {
