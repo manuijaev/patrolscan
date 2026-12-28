@@ -96,6 +96,11 @@ export async function syncDatabase() {
   try {
     // alter: { drop: false } adds missing columns without modifying existing data
     await sequelize.sync({ alter: { drop: false } })
+    // sync with drop:false never changes column types. Checkpoint IDs are
+    // strings, so activity_log.target_id has to be text.
+    await sequelize.query(
+      'ALTER TABLE IF EXISTS "activity_log" ALTER COLUMN "target_id" TYPE VARCHAR(255)'
+    )
     console.log('Database models synchronized successfully.')
     return true
   } catch (error) {

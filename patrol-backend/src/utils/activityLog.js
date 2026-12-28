@@ -11,7 +11,7 @@
  *     actorRole,        // req.user.role
  *     action,           // e.g. 'assignment.create'
  *     targetType,       // e.g. 'assignment'
- *     targetId,         // numeric ID of the affected record
+ *     targetId,         // ID of the affected record (checkpoint IDs are strings)
  *     details,          // safe object — no PINs/passwords
  *     reason            // optional justification (required for cancellations)
  *   })
@@ -60,7 +60,7 @@ export async function logActivity(transaction, {
       actorRole,
       action,
       targetType,
-      targetId: targetId ? Number(targetId) : null,
+      targetId: targetId ? String(targetId) : null,
       details:  sanitise(details),
       reason
     }, { transaction })

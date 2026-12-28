@@ -861,7 +861,10 @@ export async function reassignAssignment(req, res) {
       return res.status(404).json({ error: 'New guard not found' })
     }
     
-    if (newGuard.adminId !== branchAdminId) {
+    // Guards have no adminId; they belong to a branch through their supervisor
+    const { getAccessibleGuardIds } = await import('../utils/access.js')
+    const accessibleGuardIds = await getAccessibleGuardIds(req.user, branchAdminId)
+    if (!accessibleGuardIds.includes(newGuard.id)) {
       return res.status(403).json({ error: 'New guard belongs to different branch' })
     }
     
@@ -931,6 +934,7 @@ export async function reassignAssignment(req, res) {
     // Case 1: Assignment hasn't started yet (upcoming)
     if (now < assignmentStart) {
       // Simple reassignment: just change the guard
+      const previousGuardId = assignment.guardId
       await assignment.update({
         guardId: newGuardId,
         notes: `${assignment.notes || ''}\nReassigned to guard ${newGuardId} before shift started`
@@ -969,7 +973,7 @@ export async function reassignAssignment(req, res) {
         targetType: 'assignment',
         targetId:   assignment.id,
         details: {
-          from: assignment.guardId,
+          from: previousGuardId,
           to: newGuardId,
           timing: 'before_start'
         },
@@ -1250,7 +1254,9 @@ export async function updateAssignment(req, res) {
         return res.status(404).json({ error: 'Guard not found' })
       }
       
-      if (guard.adminId !== branchAdminId) {
+      const { getAccessibleGuardIds } = await import('../utils/access.js')
+      const accessibleGuardIds = await getAccessibleGuardIds(req.user, branchAdminId)
+      if (!accessibleGuardIds.includes(guard.id)) {
         await transaction.rollback()
         return res.status(403).json({ error: 'Guard belongs to different branch' })
       }

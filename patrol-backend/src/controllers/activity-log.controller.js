@@ -132,7 +132,7 @@ export async function getActivityLogStats(req, res) {
       where,
       attributes: [
         'actorRole',
-        [ActivityLog.sequelize.fn('COUNT', ActivityLog.sequelize.col('actorRole')), 'count']
+        [ActivityLog.sequelize.fn('COUNT', ActivityLog.sequelize.col('actor_role')), 'count']
       ],
       group: ['actorRole'],
       order: [[ActivityLog.sequelize.literal('count'), 'DESC']]
@@ -143,7 +143,7 @@ export async function getActivityLogStats(req, res) {
       where,
       attributes: [
         'targetType',
-        [ActivityLog.sequelize.fn('COUNT', ActivityLog.sequelize.col('targetType')), 'count']
+        [ActivityLog.sequelize.fn('COUNT', ActivityLog.sequelize.col('target_type')), 'count']
       ],
       group: ['targetType'],
       order: [[ActivityLog.sequelize.literal('count'), 'DESC']]
