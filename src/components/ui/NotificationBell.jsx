@@ -544,7 +544,11 @@ export default function NotificationBell() {
       saveLocalState(mergedState)
 
       const mergedItems = applyLocalStateToItems(notificationsRes.data || [])
-      const groupedItems = groupNotifications(mergedItems)
+      
+      // Filter out SOS/emergency alerts (disabled feature)
+      const filteredItems = mergedItems.filter(item => item.type !== 'emergency_alert')
+      
+      const groupedItems = groupNotifications(filteredItems)
       setItems(groupedItems)
       writeJson(CACHE_KEY, groupedItems)
       setLastUpdatedAt(new Date().toISOString())

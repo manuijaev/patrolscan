@@ -259,23 +259,7 @@ export default function GuardHome() {
             onClick={() => setMenuOpen(false)}
           />
           <div className="fixed top-16 right-4 z-50 bg-zinc-900 border border-zinc-800 rounded-xl shadow-xl overflow-hidden min-w-[200px]">
-            <button
-              onTouchStart={handleSosStart}
-              onTouchEnd={handleSosEnd}
-              onMouseDown={handleSosStart}
-              onMouseUp={handleSosEnd}
-              onMouseLeave={handleSosEnd}
-              className="relative w-full text-left px-4 py-3 hover:bg-zinc-800 transition-colors flex items-center gap-3 overflow-hidden"
-            >
-              {sosPressed && (
-                <div
-                  className="absolute inset-0 bg-red-600 transition-all"
-                  style={{ width: `${sosProgress}%` }}
-                ></div>
-              )}
-              <IconAlertCircle size={20} className="relative z-10 text-red-500" />
-              <span className="relative z-10 font-medium text-red-500">SOS (Hold)</span>
-            </button>
+            {/* SOS DISABLED - Coming Soon */}
             <button
               onClick={handleLogout}
               className="w-full text-left px-4 py-3 hover:bg-zinc-800 transition-colors flex items-center gap-3"

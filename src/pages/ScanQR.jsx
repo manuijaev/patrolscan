@@ -675,6 +675,7 @@ export default function ScanQR() {
             </div>
           </div>
 
+          {/* SOS DISABLED - Coming Soon
           <button
             onTouchStart={handleSosStart}
             onTouchEnd={handleSosEnd}
@@ -694,6 +695,7 @@ export default function ScanQR() {
             )}
             <span className="relative z-10">SOS</span>
           </button>
+          */}
         </div>
       </header>
 

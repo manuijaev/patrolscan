@@ -207,7 +207,7 @@ export default function Modal({
   const variantClasses = {
     modal: `${sizeClasses[size]} w-full mx-4 md:mx-auto`,
     dialog: 'max-w-sm w-full mx-4',
-    panel: 'w-full md:max-w-lg md:ml-auto h-full',
+    panel: 'w-full md:max-w-2xl md:ml-auto h-full md:h-auto md:max-h-[90vh]',
     sheet: `${sizeClasses[size]} w-full mx-auto md:mx-4`
   }
 
@@ -221,7 +221,7 @@ export default function Modal({
   const contentClasses = {
     modal: 'rounded-xl max-h-[90vh] flex flex-col',
     dialog: 'rounded-xl max-h-[90vh] flex flex-col',
-    panel: 'rounded-l-xl md:rounded-xl h-full flex flex-col',
+    panel: 'rounded-l-xl md:rounded-xl h-full md:h-auto md:max-h-[90vh] flex flex-col overflow-hidden',
     sheet: 'rounded-t-2xl md:rounded-xl max-h-[90vh] md:max-h-[80vh] flex flex-col'
   }
 
