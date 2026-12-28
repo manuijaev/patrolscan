@@ -32,7 +32,7 @@ const ActivityLog = sequelize.define('ActivityLog', {
     field: 'target_type'
   },
   targetId: {
-    type: DataTypes.INTEGER,
+    type: DataTypes.STRING,
     allowNull: true,
     field: 'target_id'
   },
