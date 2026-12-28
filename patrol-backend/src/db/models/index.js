@@ -47,6 +47,13 @@ export async function initIncidentModel() {
 
 export function getIncident() { return Incident }
 
+// Set up model associations
+Assignment.hasMany(PatrolRound, { foreignKey: 'assignmentId', as: 'rounds' })
+PatrolRound.belongsTo(Assignment, { foreignKey: 'assignmentId', as: 'assignment' })
+
+PatrolRound.hasMany(RoundCheckpoint, { foreignKey: 'roundId', as: 'checkpoints' })
+RoundCheckpoint.belongsTo(PatrolRound, { foreignKey: 'roundId', as: 'round' })
+
 // Export models
 export { Admin, Guard, Checkpoint, Scan, ScheduleConfig, Assignment, AssignmentCheckpoint, PatrolRound, RoundCheckpoint }
 

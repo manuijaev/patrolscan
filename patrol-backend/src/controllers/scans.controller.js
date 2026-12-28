@@ -41,6 +41,71 @@ function haversineDistanceMeters(lat1, lon1, lat2, lon2) {
   return earthRadius * c
 }
 
+async function enrichScansWithRoundData(scans) {
+  // Get all scan IDs
+  const scanIds = scans.map(s => s.id).filter(Boolean)
+  if (scanIds.length === 0) return scans
+  
+  // Fetch round checkpoint links for these scans
+  const roundCheckpoints = await RoundCheckpoint.findAll({
+    where: {
+      scanId: { [Op.in]: scanIds }
+    }
+  })
+  
+  // Map scan ID to round ID
+  const scanToRound = new Map()
+  roundCheckpoints.forEach(rc => {
+    scanToRound.set(rc.scanId, {
+      roundId: rc.roundId,
+      onTime: rc.onTime
+    })
+  })
+  
+  // Get round IDs
+  const roundIds = [...new Set(roundCheckpoints.map(rc => rc.roundId))]
+  
+  if (roundIds.length === 0) return scans
+  
+  // Fetch rounds with assignments
+  const rounds = await PatrolRound.findAll({
+    where: {
+      id: { [Op.in]: roundIds }
+    },
+    include: [{
+      model: Assignment,
+      as: 'assignment',
+      required: false
+    }]
+  })
+  
+  // Map round ID to assignment mode
+  const roundToMode = new Map()
+  rounds.forEach(round => {
+    if (round.assignment) {
+      roundToMode.set(round.id, round.assignment.mode)
+    }
+  })
+  
+  // Enrich scans with mode
+  return scans.map(scan => {
+    const scanObj = scan?.toJSON ? scan.toJSON() : scan
+    const roundInfo = scanToRound.get(scanObj.id)
+    
+    if (roundInfo) {
+      const mode = roundToMode.get(roundInfo.roundId)
+      return {
+        ...scanObj,
+        roundId: roundInfo.roundId,
+        onTime: roundInfo.onTime,
+        assignmentMode: mode || null
+      }
+    }
+    
+    return scanObj
+  })
+}
+
 function enrichScansWithNames(scans, guards, checkpoints) {
   const guardNameById = new Map(guards.map(g => [String(g.id), g.name]))
   const checkpointNameById = new Map(checkpoints.map(cp => [String(cp.id), cp.name]))
@@ -49,6 +114,7 @@ function enrichScansWithNames(scans, guards, checkpoints) {
     const item = scan?.toJSON ? scan.toJSON() : scan
     const guardName = guardNameById.get(String(item.guardId)) || 'Unknown Guard'
     const checkpointName = checkpointNameById.get(String(item.checkpointId)) || 'Unknown Checkpoint'
+    
     return {
       ...item,
       guardName,
@@ -274,7 +340,11 @@ export async function getAll(req, res) {
     const allScans = await getAllScans()
     const scans = filterScansByGuardIds(allScans, guardIds).filter(s => s.isAlert !== true)
     const checkpoints = await getAllCheckpoints()
-    res.json(enrichScansWithNames(scans, guards, checkpoints))
+    
+    // Enrich scans with round/assignment data
+    const enrichedScans = await enrichScansWithRoundData(scans)
+    
+    res.json(enrichScansWithNames(enrichedScans, guards, checkpoints))
   } catch (error) {
     res.status(500).json({ error: error.message })
   }
