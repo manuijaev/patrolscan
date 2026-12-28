@@ -918,11 +918,11 @@ export async function reassignAssignment(req, res) {
           error: 'New guard already has an assignment during this time period',
           conflictingAssignment: {
             id: overlapCheck.conflictingAssignment.id,
-          startsAt: overlapCheck.conflictingAssignment.startsAt,
-          endsAt: overlapCheck.conflictingAssignment.endsAt
-        }
-      })
-    }
+            startsAt: overlapCheck.conflictingAssignment.startsAt,
+            endsAt: overlapCheck.conflictingAssignment.endsAt
+          }
+        })
+      }
     
     const now = new Date()
     const assignmentStart = new Date(assignment.startsAt)
