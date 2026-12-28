@@ -21,6 +21,7 @@ import { updateRoundStatus } from '../utils/rounds.js'
 import Assignment from '../db/models/Assignment.js'
 import RoundCheckpoint from '../db/models/RoundCheckpoint.js'
 import sequelize from '../db/config.js'
+import { Op } from 'sequelize'
 
 function toRad(value) {
   return (value * Math.PI) / 180
