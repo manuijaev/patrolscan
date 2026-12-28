@@ -84,13 +84,6 @@ export default function AdminLogin() {
           >
             Forgot password?
           </button>
-          <button
-            type="button"
-            onClick={() => navigate('/admin-register')}
-            className="text-sm font-medium text-[color:var(--text-muted)] hover:text-[color:var(--text)]"
-          >
-            Create an admin account
-          </button>
         </div>
       }
     >

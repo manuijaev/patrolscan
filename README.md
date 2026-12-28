@@ -66,7 +66,6 @@ Supervisors use a focused command center. Their purpose is to:
 | --- | --- |
 | `/guard-login` | Guard sign-in with username and 4-digit PIN. |
 | `/admin-login` | Admin and supervisor sign-in with email and password. |
-| `/admin-register` | Admin registration flow. |
 | `/scan` | Guard QR scanner, patrol history, incident form, and emergency alert. |
 | `/dashboard` | Admin dashboard with metrics, timeline, guard performance, and patrol focus. |
 | `/supervisor-dashboard` | Supervisor command center using dashboard analytics. |
