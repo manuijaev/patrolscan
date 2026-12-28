@@ -95,9 +95,9 @@ export async function checkGuardOverlap(guardId, adminIds, startsAt, endsAt, exc
 }
 
 /**
- * Validate checkpoints belong to same branch as guard and are active
+ * Validate checkpoints exist and optionally check branch
  * @param {Array} checkpointIds 
- * @param {Object} guard 
+ * @param {Object} guard - Optional, if provided will validate branch
  * @param {Array} allCheckpoints 
  * @returns {Object} { valid: boolean, error?: string, invalidCheckpoints?: Array }
  */
@@ -109,7 +109,6 @@ export function validateCheckpoints(checkpointIds, guard, allCheckpoints) {
     }
   }
   
-  const guardBranchId = guard.adminId
   const invalidCheckpoints = []
   
   for (const cpId of checkpointIds) {
@@ -120,7 +119,8 @@ export function validateCheckpoints(checkpointIds, guard, allCheckpoints) {
       continue
     }
     
-    if (checkpoint.adminId !== guardBranchId) {
+    // Only validate branch if guard is provided
+    if (guard && checkpoint.adminId !== guard.adminId) {
       invalidCheckpoints.push({ 
         id: cpId, 
         name: checkpoint.name,

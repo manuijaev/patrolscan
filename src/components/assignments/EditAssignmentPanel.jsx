@@ -189,7 +189,7 @@ export default function EditAssignmentPanel({ assignment, guards, checkpoints, o
       onClose={onClose}
       title="Edit Assignment"
       variant="panel"
-      size="md"
+      size="lg"
       hasUnsavedChanges={hasUnsavedChanges}
       primaryAction={{
         label: 'Save changes',
