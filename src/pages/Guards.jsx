@@ -929,7 +929,7 @@ function AdminTeamManager() {
     setEditActive(true)
   }
 
-  async function handleUpdate(adminId) {
+  async function handleUpdate(adminId, isPending = false) {
     if (!editEmail.trim()) return
     setProcessingId(adminId)
     try {
@@ -938,7 +938,19 @@ function AdminTeamManager() {
         role: editRole,
         isActive: editActive,
       })
-      toast.success('Account updated')
+      
+      // If account is pending, also resend the invite
+      if (isPending) {
+        try {
+          await api.post('/admins', { email: editEmail.trim(), role: editRole })
+          toast.success('Account updated and invite resent')
+        } catch (inviteErr) {
+          toast.success('Account updated (invite not resent)')
+        }
+      } else {
+        toast.success('Account updated')
+      }
+      
       cancelEdit()
       await loadAdmins()
     } catch (err) {
@@ -1071,11 +1083,11 @@ function AdminTeamManager() {
             </label>
             <div className="flex gap-2">
               <button
-                onClick={() => handleUpdate(admin.id)}
+                onClick={() => handleUpdate(admin.id, isPending)}
                 disabled={isBusy || !editEmail.trim()}
                 className="flex-1 py-2 rounded bg-[color:var(--accent)] text-white hover:bg-[color:var(--accent-strong)] transition font-medium disabled:opacity-50"
               >
-                Save
+                {isPending ? 'Save & Resend Invite' : 'Save'}
               </button>
               <button onClick={cancelEdit} className="flex-1 py-2 rounded border border-[color:var(--border)] hover:bg-[color:var(--bg-muted)] transition font-medium">
                 Cancel
@@ -1297,7 +1309,55 @@ function AdminTeamManager() {
   )
 }
 
+// Main Guards component with tabs for Admins
+function AdminGuardsWithTabs() {
+  const [activeTab, setActiveTab] = useState('staff')
+  
+  return (
+    <div className="space-y-6">
+      {/* Tab Navigation */}
+      <div className="border-b border-gray-200 dark:border-gray-700">
+        <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+          <button
+            onClick={() => setActiveTab('staff')}
+            className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition ${
+              activeTab === 'staff'
+                ? 'border-red-600 text-red-600 dark:text-red-500'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
+            }`}
+          >
+            Staff
+          </button>
+          <button
+            onClick={() => setActiveTab('guards')}
+            className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition ${
+              activeTab === 'guards'
+                ? 'border-red-600 text-red-600 dark:text-red-500'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
+            }`}
+          >
+            Guards
+          </button>
+        </nav>
+      </div>
+
+      {/* Tab Content */}
+      <div>
+        {activeTab === 'staff' && <AdminTeamManager />}
+        {activeTab === 'guards' && <SupervisorGuardManager />}
+      </div>
+    </div>
+  )
+}
+
 export default function Guards() {
   const user = getUser()
-  return user?.role === 'supervisor' ? <SupervisorGuardManager /> : <AdminTeamManager />
+  
+  // Supervisors see only the guard manager
+  if (user?.role === 'supervisor') {
+    return <SupervisorGuardManager />
+  }
+  
+  // Admins and super-admins see tabbed interface with both Staff and Guards
+  return <AdminGuardsWithTabs />
 }
