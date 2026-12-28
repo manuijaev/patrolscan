@@ -84,6 +84,9 @@ export async function createAdminController(req, res) {
         existing.inviteToken = token
         existing.inviteTokenExpiry = expiry
         existing.role = normalizedRole
+        if (normalizedRole === 'supervisor' && !existing.managerId) {
+          existing.managerId = req.user.id
+        }
         await existing.save()
 
         const appUrl = process.env.APP_URL || 'http://localhost:5173'
@@ -121,6 +124,11 @@ export async function createAdminController(req, res) {
     admin.inviteToken = inviteToken
     admin.inviteTokenExpiry = inviteTokenExpiry
     admin.inviteAccepted = false
+    // A supervisor belongs to whoever invited them; this is what lets that
+    // admin see the supervisor's guards, checkpoints and patrols.
+    if (normalizedRole === 'supervisor') {
+      admin.managerId = req.user.id
+    }
     await admin.save()
 
     const appUrl = process.env.APP_URL || 'http://localhost:5173'
