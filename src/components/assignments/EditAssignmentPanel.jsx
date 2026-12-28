@@ -227,7 +227,7 @@ export default function EditAssignmentPanel({ assignment, guards, checkpoints, o
         disabled: loading
       }}
     >
-      <div className="space-y-3.5">
+      <div className="space-y-3">
         {/* Guard info */}
         <div>
           <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-1.5">Guard</p>
@@ -301,27 +301,27 @@ export default function EditAssignmentPanel({ assignment, guards, checkpoints, o
         {/* Checkpoints */}
         {canEditCheckpoints && (
           <div>
-            <label className="block text-sm text-zinc-600 dark:text-zinc-400 mb-2">
+            <label className="block text-sm text-zinc-600 dark:text-zinc-400 mb-1.5">
               Checkpoints
             </label>
-            <div className="space-y-1.5">
+            <div className="space-y-1 max-h-48 overflow-y-auto border border-zinc-200 dark:border-zinc-800 rounded-lg p-2">
               {checkpoints.map(cp => (
                 <label
                   key={cp.id}
-                  className="flex items-center gap-2 p-2 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded-lg cursor-pointer transition"
+                  className="flex items-center gap-2 p-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded cursor-pointer transition"
                 >
                   <input
                     type="checkbox"
                     checked={formData.checkpointIds.includes(String(cp.id))}
                     onChange={() => handleCheckpointToggle(cp.id)}
-                    className="w-4 h-4 text-red-600 focus:ring-2 focus:ring-red-600 rounded border-zinc-300 dark:border-zinc-700"
+                    className="w-4 h-4 text-red-600 focus:ring-2 focus:ring-red-600 rounded border-zinc-300 dark:border-zinc-700 flex-shrink-0"
                   />
                   <span className="text-sm text-zinc-900 dark:text-white">{cp.name}</span>
                 </label>
               ))}
             </div>
             {formData.checkpointIds.length === 0 && (
-              <p className="text-xs text-red-500 mt-1.5">At least one checkpoint is required</p>
+              <p className="text-xs text-red-500 mt-1">At least one checkpoint is required</p>
             )}
           </div>
         )}
@@ -335,7 +335,7 @@ export default function EditAssignmentPanel({ assignment, guards, checkpoints, o
             value={formData.notes}
             onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
             disabled={!canEditNotes}
-            rows={3}
+            rows={2}
             className="w-full px-3 py-2 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 rounded-lg text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-600 resize-none text-sm"
             placeholder="Add notes about this assignment..."
           />

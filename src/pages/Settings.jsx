@@ -213,11 +213,21 @@ export default function Settings() {
       {/* Schedule Configuration (only show in Scheduled mode) */}
       {selectedMode === 'SCHEDULED' && (
         <div className="bg-[color:var(--panel)] border border-[color:var(--border)] rounded p-4 sm:p-6">
-          {/* Title and slot count */}
-          <div className="mb-4">
-            <h2 className="text-base sm:text-lg font-semibold mb-1">
-              {previewSlots ? `${previewSlots.totalSlots} patrol rounds a day` : 'Loading schedule...'}
-            </h2>
+          {/* Title and slot count with Edit button */}
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div className="flex-1">
+              <h2 className="text-base sm:text-lg font-semibold mb-1">
+                {previewSlots ? `${previewSlots.totalSlots} patrol rounds a day` : 'Loading schedule...'}
+              </h2>
+            </div>
+            <button
+              onClick={handlePreview}
+              disabled={previewing}
+              className="flex-shrink-0 px-3 py-1.5 text-xs sm:text-sm font-medium rounded border border-[color:var(--border)]
+                bg-[color:var(--bg)] text-[color:var(--text)] hover:bg-[color:var(--bg-muted)] transition disabled:opacity-50"
+            >
+              {previewing ? 'Refreshing...' : 'Refresh preview'}
+            </button>
           </div>
 
           {/* Timeline visualization */}
@@ -225,8 +235,6 @@ export default function Settings() {
             <div className="mb-6">
               <ScheduleTimeline 
                 slots={previewSlots.slots}
-                startTime={startTime}
-                endTime={endTime}
               />
             </div>
           )}
@@ -340,7 +348,7 @@ export default function Settings() {
 }
 
 // Timeline component to visualize schedule slots
-function ScheduleTimeline({ slots, startTime, endTime }) {
+function ScheduleTimeline({ slots }) {
   if (!slots || slots.length === 0) return null
   
   // Calculate visual positions (0-100%) based on 24-hour day
