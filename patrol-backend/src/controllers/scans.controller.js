@@ -146,7 +146,7 @@ async function validateAndPersistScan({ guardId, payload, transaction }) {
     : `Out of range. Distance ${distanceMeters.toFixed(2)}m (+/- ${scanAccuracy.toFixed(2)}m accuracy), allowed ${allowedRadius.toFixed(2)}m.`
 
   // ============================================================
-  // PHASE 2: Match scan to a round
+  // PHASE 2: Match scan to a round (ONLY if validation passed)
   // ============================================================
   const scanTime = scannedAt || timestamp || new Date().toISOString()
   const adminId = guard.adminId || 1
@@ -154,18 +154,25 @@ async function validateAndPersistScan({ guardId, payload, transaction }) {
   let roundInfo = null
   let scanFlag = null
   
-  // Try to match scan to a round
-  const matchResult = await matchScanToRound(guardId, checkpointId, scanTime, adminId, transaction)
-  
-  if (matchResult.matched) {
-    roundInfo = {
-      roundId: matchResult.round.id,
-      assignmentId: matchResult.round.assignmentId,
-      onTime: matchResult.onTime
+  // Only link successful scans to rounds
+  // Failed scans are saved to database but NOT counted toward round completion
+  if (validationResult === 'passed') {
+    // Try to match scan to a round
+    const matchResult = await matchScanToRound(guardId, checkpointId, scanTime, adminId, transaction)
+    
+    if (matchResult.matched) {
+      roundInfo = {
+        roundId: matchResult.round.id,
+        assignmentId: matchResult.round.assignmentId,
+        onTime: matchResult.onTime
+      }
+    } else {
+      // Scan doesn't match any round
+      scanFlag = matchResult.flag
     }
   } else {
-    // Scan doesn't match any round
-    scanFlag = matchResult.flag
+    // Failed validation - don't match to any round
+    scanFlag = 'failed_validation'
   }
 
   // Create the scan record

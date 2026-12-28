@@ -345,11 +345,17 @@ export default function ScanQR() {
               navigate('/guard-dashboard', { state: { refresh: true }, replace: true })
             }, 300)
           } else {
+            // Failed validation - show error immediately
             const reason = res.data.failureReason || res.data.message || 'Scan did not meet requirements'
             setExtractResult('failed')
             setExtractMessage(reason)
             toast.error(reason, { duration: 5000 })
+            
+            // Keep scanner open for 3.2s to show error, then auto-close with cooldown
             await new Promise(resolve => setTimeout(resolve, 3200))
+            
+            // Auto-close scanner and start cooldown
+            await closeScanner()
             startCooldown(FAIL_COOLDOWN_MS, 'failed')
           }
         } catch (err) {
@@ -884,9 +890,21 @@ export default function ScanQR() {
             <p className="text-lg font-medium mb-2">
               {lastResult === 'success' ? 'Scan recorded!' : lastResult === 'offline' ? 'Saved offline' : 'Scan failed'}
             </p>
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm text-zinc-400 mb-4">
               Wait {cooldownTime}s before next scan
             </p>
+            <button
+              onClick={() => {
+                if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current)
+                setScanState('idle')
+                setCooldownTime(0)
+                setLastResult(null)
+                resetScanner()
+              }}
+              className="px-6 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-900 transition-colors font-medium text-sm"
+            >
+              Dismiss
+            </button>
           </div>
         )}
       </div>
