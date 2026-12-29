@@ -264,9 +264,16 @@ export default function ScanQR() {
       const qrData = JSON.parse(decodedText)
       
       if (qrData.type !== 'patrol-checkpoint' || !qrData.id) {
-        setExtractResult('failed')
-        setExtractMessage('Invalid QR code')
-        await new Promise(resolve => setTimeout(resolve, 3200))
+        await closeScanner()
+        navigate('/scan-result', {
+          replace: true,
+          state: {
+            status: 'failed',
+            checkpointName: '',
+            message: 'Invalid QR Code',
+            details: 'This is not a valid checkpoint QR code'
+          }
+        })
         startCooldown(FAIL_COOLDOWN_MS, 'failed')
         return
       }
@@ -287,10 +294,16 @@ export default function ScanQR() {
       } catch (err) {
         setIsCapturingLocation(false)
         setShowLocationRadar(false)
-        setExtractResult('failed')
-        setExtractMessage('Location required')
-        toast.error('Location required. Enable GPS and try again.')
-        await new Promise(resolve => setTimeout(resolve, 2000))
+        await closeScanner()
+        navigate('/scan-result', {
+          replace: true,
+          state: {
+            status: 'failed',
+            checkpointName: checkpointName,
+            message: 'Location Required',
+            details: 'Please enable GPS and try again'
+          }
+        })
         startCooldown(FAIL_COOLDOWN_MS, 'failed')
         return
       }
@@ -331,92 +344,103 @@ export default function ScanQR() {
           const scanPassed = res.data.result === 'passed' || res.data.result !== 'failed'
           
           if (scanPassed) {
-            setExtractResult('success')
-            setExtractMessage(`Checked in at ${checkpointName}`)
-            toast.success(`Checked in at ${checkpointName}`)
-            if ('vibrate' in navigator) navigator.vibrate([100, 50, 100])
-            
-            await new Promise(resolve => setTimeout(resolve, 2000))
-            
-            // Auto-close scanner and return to dashboard
+            // Close scanner and navigate to result page
             await closeScanner()
-            setTimeout(() => {
-              // Force reload patrol data by passing state
-              navigate('/guard-dashboard', { state: { refresh: true }, replace: true })
-            }, 300)
+            navigate('/scan-result', {
+              replace: true,
+              state: {
+                status: 'success',
+                checkpointName: checkpointName,
+                message: `Checked in at ${checkpointName}`,
+                details: res.data.message || ''
+              }
+            })
           } else {
-            // Failed validation - show error immediately
+            // Failed validation - navigate to result page
             const reason = res.data.failureReason || res.data.message || 'Scan did not meet requirements'
-            setExtractResult('failed')
-            setExtractMessage(reason)
-            toast.error(reason, { duration: 5000 })
-            
-            // Keep scanner open for 3.2s to show error, then auto-close with cooldown
-            await new Promise(resolve => setTimeout(resolve, 3200))
-            
-            // Auto-close scanner and start cooldown
             await closeScanner()
+            navigate('/scan-result', {
+              replace: true,
+              state: {
+                status: 'failed',
+                checkpointName: checkpointName,
+                message: reason,
+                details: ''
+              }
+            })
             startCooldown(FAIL_COOLDOWN_MS, 'failed')
           }
         } catch (err) {
           // Handle 403 Forbidden - guard not authorized to scan
           if (err.response?.status === 403) {
             const msg = err.response.data.message || 'You are not authorized to scan. Contact your supervisor.'
-            setExtractResult('failed')
-            setExtractMessage(msg)
-            toast.error(msg, { duration: 6000 })
-            
-            // Don't start cooldown - guard needs to contact supervisor, not retry
-            await new Promise(resolve => setTimeout(resolve, 4000))
             await closeScanner()
-            setTimeout(() => {
-              navigate('/guard-dashboard', { replace: true })
-            }, 300)
+            navigate('/scan-result', {
+              replace: true,
+              state: {
+                status: 'unauthorized',
+                checkpointName: checkpointName,
+                message: 'Not Authorized',
+                details: msg
+              }
+            })
             return
           }
           
           if (err.response?.data?.designated === false) {
             const msg = err.response.data.message || 'Not assigned to this checkpoint'
-            setExtractResult('failed')
-            setExtractMessage(msg)
-            toast.error(msg, { duration: 5000 })
-            await new Promise(resolve => setTimeout(resolve, 3200))
+            await closeScanner()
+            navigate('/scan-result', {
+              replace: true,
+              state: {
+                status: 'failed',
+                checkpointName: checkpointName,
+                message: msg,
+                details: ''
+              }
+            })
             startCooldown(FAIL_COOLDOWN_MS, 'failed')
           } else {
             await saveOfflineScan(scanPayload)
-            setExtractResult('offline')
-            setExtractMessage(`Saved offline: ${checkpointName}`)
-            toast.success(`Saved offline: ${checkpointName}`)
-            await new Promise(resolve => setTimeout(resolve, 2000))
-            
-            // Auto-close and return to dashboard for offline scans too
             await closeScanner()
-            setTimeout(() => {
-              navigate('/guard-dashboard', { state: { refresh: true }, replace: true })
-            }, 300)
+            navigate('/scan-result', {
+              replace: true,
+              state: {
+                status: 'offline',
+                checkpointName: checkpointName,
+                message: `Saved offline: ${checkpointName}`,
+                details: 'Scan will sync when connection is restored'
+              }
+            })
           }
         }
       } else {
         await saveOfflineScan(scanPayload)
-        setExtractResult('offline')
-        setExtractMessage(`Saved offline: ${checkpointName}`)
-        toast.success(`Saved offline: ${checkpointName}`)
-        await new Promise(resolve => setTimeout(resolve, 2000))
-        
-        // Auto-close and return to dashboard
         await closeScanner()
-        setTimeout(() => {
-          navigate('/guard-dashboard', { state: { refresh: true }, replace: true })
-        }, 300)
+        navigate('/scan-result', {
+          replace: true,
+          state: {
+            status: 'offline',
+            checkpointName: checkpointName,
+            message: `Saved offline: ${checkpointName}`,
+            details: 'Scan will sync when connection is restored'
+          }
+        })
       }
     } catch (error) {
       console.error('Scan error:', error)
       setIsCapturingLocation(false)
       setShowLocationRadar(false)
-      setExtractResult('failed')
-      setExtractMessage('Invalid QR code')
-      toast.error('Invalid QR code')
-      await new Promise(resolve => setTimeout(resolve, 3200))
+      await closeScanner()
+      navigate('/scan-result', {
+        replace: true,
+        state: {
+          status: 'failed',
+          checkpointName: '',
+          message: 'Invalid QR Code',
+          details: 'Please scan a valid checkpoint QR code'
+        }
+      })
       startCooldown(FAIL_COOLDOWN_MS, 'failed')
     }
   }

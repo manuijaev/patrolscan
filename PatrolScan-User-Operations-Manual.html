@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PatrolScan - User & Operations Manual</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+        
+        @media print {
+            body { margin: 0; padding: 20mm; }
+            .page-break { page-break-after: always; }
+            .no-print { display: none; }
+            h1, h2, h3 { page-break-after: avoid; }
+            table { page-break-inside: avoid; }
+        }
+        
+        body {
+            font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            color: #111111;
+            max-width: 210mm;
+            margin: 0 auto;
+            padding: 20px;
+            background: #ffffff;
+        }
+        
+        .cover-page {
+            text-align: center;
+            padding: 100px 20px;
+            min-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        .cover-page h1 {
+            font-size: 48px;
+            color: #c1121f;
+            margin-bottom: 20px;
+            font-weight: 700;
+        }
+        
+        .cover-page .subtitle {
+            font-size: 24px;
+            color: #5c5c5c;
+            margin-bottom: 40px;
+            font-weight: 500;
+        }
+        
+        .cover-page .meta {
+            font-size: 16px;
+            color: #5c5c5c;
+            margin: 10px 0;
+        }
+        
+        h1 {
+            color: #111111;
+            font-size: 32px;
+            border-bottom: 3px solid #c1121f;
+            padding-bottom: 10px;
+            margin-top: 40px;
+            font-weight: 700;
+        }
+        
+        h2 {
+            color: #111111;
+            font-size: 24px;
+            margin-top: 30px;
+            border-bottom: 2px solid #d4d4d4;
+            padding-bottom: 8px;
+            font-weight: 600;
+        }
+        
+        h3 {
+            color: #111111;
+            font-size: 20px;
+            margin-top: 25px;
+            font-weight: 600;
+        }
+        
+        h4 {
+            color: #111111;
+            font-size: 18px;
+            margin-top: 20px;
+            font-weight: 600;
+        }
+        
+        p {
+            margin: 10px 0;
+            text-align: justify;
+        }
+        
+        ul, ol {
+            margin: 15px 0;
+            padding-left: 30px;
+        }
+        
+        li {
+            margin: 8px 0;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: #fff;
+        }
+        
+        th, td {
+            border: 1px solid #d4d4d4;
+            padding: 12px;
+            text-align: left;
+        }
+        
+        th {
+            background: #111111;
+            color: white;
+            font-weight: 600;
+        }
+        
+        tr:nth-child(even) {
+            background: #fafafa;
+        }
+        
+        .info-box {
+            background: #f3f3f3;
+            border-left: 4px solid #c1121f;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        
+        .warning-box {
+            background: rgba(193, 18, 31, 0.1);
+            border-left: 4px solid #c1121f;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        
+        .success-box {
+            background: #f3f3f3;
+            border-left: 4px solid #111111;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        
+        code {
+            background: #f3f3f3;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+        
+        pre {
+            background: #111111;
+            color: #f5f5f5;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        
+        pre code {
+            background: none;
+            color: #f5f5f5;
+            padding: 0;
+        }
+        
+        .toc {
+            background: #fafafa;
+            padding: 20px;
+            border-radius: 4px;
+            margin: 30px 0;
+            border: 1px solid #d4d4d4;
+        }
+        
+        .toc h2 {
+            margin-top: 0;
+            border: none;
+        }
+        
+        .toc ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .toc li {
+            margin: 8px 0;
+        }
+        
+        .toc a {
+            color: #c1121f;
+            text-decoration: none;
+        }
+        
+        .toc a:hover {
+            text-decoration: underline;
+        }
+        
+        .checklist {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .checklist li:before {
+            content: "☐ ";
+            margin-right: 8px;
+            font-size: 18px;
+            color: #c1121f;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 600;
+            margin: 0 4px;
+        }
+        
+        .badge-green { background: #111111; color: #ffffff; }
+        .badge-yellow { background: rgba(193, 18, 31, 0.1); color: #c1121f; }
+        .badge-red { background: #c1121f; color: #ffffff; }
+        .badge-gray { background: #f3f3f3; color: #5c5c5c; }
+        
+        .print-button {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #c1121f;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .print-button:hover {
+            background: #9b0e18;
+        }
+        
+        @page {
+            margin: 20mm;
+        }
+    </style>
+</head>
+<body>
+    <button class="print-button no-print" onclick="window.print()">🖨️ Print to PDF</button>
+
+    <!-- Cover Page -->
+    <div class="cover-page page-break">
+        <h1>PatrolScan</h1>
+        <div class="subtitle">User & Operations Manual</div>
+        <div class="meta">Version 1.0</div>
+        <div class="meta">December 29, 2026</div>
+        <div style="margin-top: 60px; color: #5c5c5c;">
+            <p>Complete User Guide for<br>Administrators, Supervisors, and Guards</p>
+        </div>
+    </div>
+
+    <!-- Table of Contents -->
+    <div class="toc page-break">
+        <h2>Table of Contents</h2>
+        <ul>
+            <li><a href="#overview">1. System Overview</a></li>
+            <li><a href="#roles">2. User Roles & Permissions</a></li>
+            <li><a href="#getting-started">3. Getting Started</a></li>
+            <li><a href="#guards">4. Managing Guards</a></li>
+            <li><a href="#checkpoints">5. Managing Checkpoints</a></li>
+            <li><a href="#assignments">6. Creating Assignments</a></li>
+            <li><a href="#mobile">7. Guard Mobile App</a></li>
+            <li><a href="#incidents">8. Incident Reports</a></li>
+            <li><a href="#troubleshooting">9. Troubleshooting</a></li>
+            <li><a href="#best-practices">10. Best Practices</a></li>
+        </ul>
+    </div>
+
+    <!-- Main Content -->
+    <div id="overview">
+        <h1>1. System Overview</h1>
+        
+        <h2>What is PatrolScan?</h2>
+        <p>PatrolScan is a security patrol management system that enables organizations to:</p>
+        <ul>
+            <li>Track security patrols using QR code scanning</li>
+            <li>Assign guards to specific patrol routes and shifts</li>
+            <li>Monitor checkpoint compliance in real-time</li>
+            <li>Document incidents with photos</li>
+            <li>Generate patrol completion reports</li>
+        </ul>
+
+        <h3>System Components</h3>
+        <ul>
+            <li><strong>Admin Dashboard</strong> - Web interface for supervisors and administrators</li>
+            <li><strong>Mobile App</strong> - PWA for guards to scan checkpoints</li>
+            <li><strong>GPS Verification</strong> - Ensures guards are at the correct location</li>
+        </ul>
+    </div>
+
+    <div id="roles" class="page-break">
+        <h1>2. User Roles & Permissions</h1>
+        
+        <h2>Super Admin</h2>
+        <p><strong>Who:</strong> The first admin account created becomes super admin automatically</p>
+        
+        <h3>Unique Capabilities</h3>
+        <ul>
+            <li>Invite other administrators</li>
+            <li>Manage all admin accounts</li>
+            <li>Full system access</li>
+        </ul>
+
+        <div class="warning-box">
+            <strong>Note:</strong> Super admin is the only role that can invite new admins. Admin invitations expire after 48 hours.
+        </div>
+
+        <h2>Admin</h2>
+        <p><strong>Who:</strong> Site managers, security directors (invited by super admin)</p>
+        
+        <h3>Capabilities</h3>
+        <ul>
+            <li>Invite and manage supervisors</li>
+            <li>View organization-wide data</li>
+            <li>Access all reports and analytics</li>
+            <li>Cannot create guards (supervisor function)</li>
+        </ul>
+
+        <h2>Supervisor</h2>
+        <p><strong>Who:</strong> Shift supervisors, team leads (invited by admin or super admin)</p>
+        
+        <h3>Capabilities</h3>
+        <ul>
+            <li>Create and manage guards</li>
+            <li>Create and edit checkpoints</li>
+            <li>Create patrol assignments</li>
+            <li>View their guards' patrol data only</li>
+            <li>Reset guard PINs</li>
+            <li>Delete guards (permanent - no deactivation option)</li>
+        </ul>
+
+        <div class="info-box">
+            <strong>Important:</strong> Supervisors can create and edit checkpoints but cannot delete them. Only admins can delete checkpoints.
+        </div>
+
+        <h2>Guard</h2>
+        <p><strong>Who:</strong> Security personnel performing patrols (created by supervisors)</p>
+        
+        <h3>Capabilities</h3>
+        <ul>
+            <li>Scan checkpoint QR codes (with GPS verification)</li>
+            <li>View assigned patrol routes</li>
+            <li>Report incidents with photos</li>
+            <li>Access mobile app only (no dashboard access)</li>
+        </ul>
+    </div>
+
+    <div id="getting-started" class="page-break">
+        <h1>3. Getting Started</h1>
+        
+        <h2>For Super Admins</h2>
+        
+        <h3>Initial Setup</h3>
+        <ol>
+            <li>Log in with your super admin account</li>
+            <li>Go to <strong>Setup → Staff</strong></li>
+            <li>Invite administrators (if needed):
+                <ul>
+                    <li>Click "Invite Admin"</li>
+                    <li>Enter name, email, phone</li>
+                    <li>Admin receives email invitation (48-hour expiry)</li>
+                </ul>
+            </li>
+            <li>Invite supervisors:
+                <ul>
+                    <li>Click "Invite Supervisor"</li>
+                    <li>Enter name, email, phone</li>
+                    <li>Supervisor receives email invitation</li>
+                </ul>
+            </li>
+        </ol>
+
+        <h2>For Supervisors</h2>
+        
+        <h3>Accept Invitation</h3>
+        <ol>
+            <li>Check email for PatrolScan invitation</li>
+            <li>Click invitation link (valid for 48 hours)</li>
+            <li>Set your password</li>
+            <li>Log in to the system</li>
+        </ol>
+
+        <h3>Create Your First Checkpoint</h3>
+        <ol>
+            <li>Go to <strong>Setup → Checkpoints</strong></li>
+            <li>Click "+ New Checkpoint"</li>
+            <li>Fill in details:
+                <ul>
+                    <li><strong>Name:</strong> Short name (e.g., "Main Gate")</li>
+                    <li><strong>Location:</strong> Brief description</li>
+                    <li><strong>Description:</strong> Detailed notes</li>
+                    <li><strong>GPS Position:</strong> Click "Get Current Location" or enter manually</li>
+                    <li><strong>Scan Range:</strong> Default is 25 meters</li>
+                </ul>
+            </li>
+            <li>Click "Save"</li>
+            <li>Download the QR code</li>
+            <li>Print and mount at the location</li>
+        </ol>
+
+        <div class="warning-box">
+            <strong>GPS is Required:</strong> Each checkpoint must have GPS coordinates. Guards scanning outside the checkpoint's range will get an error.
+        </div>
+    </div>
+
+    <div id="guards" class="page-break">
+        <h1>4. Managing Guards</h1>
+        
+        <h2>Creating Guards</h2>
+        
+        <div class="info-box">
+            <strong>Who Can Create Guards:</strong> Only supervisors can create guard accounts. Admins and super admins do not have access to the guard creation screen.
+        </div>
+
+        <h3>Steps to Create a Guard</h3>
+        <ol>
+            <li>Log in as a supervisor</li>
+            <li>Go to <strong>Setup → Guards</strong></li>
+            <li>Click "+ New Guard"</li>
+            <li>Enter guard details:
+                <ul>
+                    <li><strong>Full Name:</strong> This becomes the guard's username</li>
+                    <li><strong>PIN:</strong> 4-digit number only</li>
+                </ul>
+            </li>
+            <li>Click "Create"</li>
+            <li>Share credentials with the guard:
+                <ul>
+                    <li>Username: Their full name</li>
+                    <li>PIN: The 4-digit number</li>
+                </ul>
+            </li>
+        </ol>
+
+        <h2>Editing Guards</h2>
+        <ol>
+            <li>Go to <strong>Setup → Guards</strong></li>
+            <li>Click on the guard you want to edit</li>
+            <li>Update name or PIN</li>
+            <li>Click "Save"</li>
+        </ol>
+
+        <h2>Resetting Guard PINs</h2>
+        
+        <div class="info-box">
+            <strong>No Self-Service:</strong> Guards cannot reset their own PINs. There is no "Forgot PIN" link or reset screen in the guard mobile app. Supervisors must manually set a new PIN.
+        </div>
+
+        <h3>How to Reset a PIN</h3>
+        <ol>
+            <li>Guard contacts you saying they forgot their PIN</li>
+            <li>Go to <strong>Setup → Guards</strong></li>
+            <li>Find and click the guard's name</li>
+            <li>Enter a new 4-digit PIN</li>
+            <li>Click "Save"</li>
+            <li>Share the new PIN with the guard (phone or in person)</li>
+        </ol>
+
+        <h2>Deleting Guards</h2>
+        
+        <div class="warning-box">
+            <strong>Permanent Action:</strong> There is no "deactivate" option. Deleting a guard permanently removes them from the system. Historical data is preserved.
+        </div>
+
+        <h3>Steps</h3>
+        <ol>
+            <li>Go to <strong>Setup → Guards</strong></li>
+            <li>Click the guard's name</li>
+            <li>Click "Delete Guard"</li>
+            <li>Confirm deletion</li>
+        </ol>
+    </div>
+
+    <div id="checkpoints" class="page-break">
+        <h1>5. Managing Checkpoints</h1>
+        
+        <h2>Checkpoint Requirements</h2>
+        <p>Every checkpoint must have:</p>
+        <ul>
+            <li>A unique name</li>
+            <li>GPS coordinates (latitude/longitude)</li>
+            <li>Scan range (default: 25 meters)</li>
+        </ul>
+
+        <h2>Creating Checkpoints</h2>
+        <ol>
+            <li>Go to <strong>Setup → Checkpoints</strong></li>
+            <li>Click "+ New Checkpoint"</li>
+            <li>Fill required fields:
+                <ul>
+                    <li><strong>Name:</strong> e.g., "Building A Entrance"</li>
+                    <li><strong>Location:</strong> Brief location note</li>
+                    <li><strong>Description:</strong> Detailed instructions (optional)</li>
+                    <li><strong>GPS Position:</strong> Click "Get Current Location" or enter manually</li>
+                    <li><strong>Scan Range:</strong> Distance in meters (default 25m)</li>
+                </ul>
+            </li>
+            <li>Click "Save"</li>
+            <li>Download QR code</li>
+            <li>Print and laminate the QR code</li>
+            <li>Mount at the checkpoint location</li>
+        </ol>
+
+        <h3>Getting GPS Coordinates</h3>
+        <p><strong>Option 1:</strong> Use "Get Current Location" button (you must be at the checkpoint)</p>
+        <p><strong>Option 2:</strong> Use Google Maps:
+            <ol>
+                <li>Find the location on Google Maps</li>
+                <li>Right-click on the location</li>
+                <li>Click the coordinates to copy them</li>
+                <li>Paste into the GPS fields</li>
+            </ol>
+        </p>
+
+        <h2>Editing Checkpoints</h2>
+        <ul>
+            <li><strong>Supervisors:</strong> Can create and edit checkpoints</li>
+            <li><strong>Admins:</strong> Can create, edit, and delete checkpoints</li>
+        </ul>
+
+        <h3>Steps</h3>
+        <ol>
+            <li>Go to <strong>Setup → Checkpoints</strong></li>
+            <li>Click the checkpoint name</li>
+            <li>Update any field</li>
+            <li>Click "Save"</li>
+        </ol>
+
+        <div class="warning-box">
+            <strong>Supervisors Cannot Delete:</strong> Only admins and super admins can delete checkpoints. Supervisors can create and edit but not delete.
+        </div>
+    </div>
+
+    <div id="assignments" class="page-break">
+        <h1>6. Creating Assignments</h1>
+        
+        <h2>What is an Assignment?</h2>
+        <p>An assignment tells a guard which checkpoints to scan during a specific shift.</p>
+
+        <h2>Creating an Assignment</h2>
+        <ol>
+            <li>Go to <strong>Operations → Assignments</strong></li>
+            <li>Click "+ New Assignment"</li>
+            <li>Fill the form:
+                <ul>
+                    <li><strong>Guard:</strong> Select from your guards</li>
+                    <li><strong>Checkpoints:</strong> Select one or more checkpoints</li>
+                    <li><strong>Date:</strong> Select the patrol date</li>
+                    <li><strong>Start Time:</strong> When the shift begins</li>
+                    <li><strong>End Time:</strong> When the shift ends</li>
+                </ul>
+            </li>
+            <li>Click "Create Assignment"</li>
+        </ol>
+
+        <div class="info-box">
+            <strong>Flexible Patrols:</strong> Guards can scan checkpoints in any order during their shift. The system tracks all scans with timestamps.
+        </div>
+
+        <h2>Viewing Assignments</h2>
+        <p>Go to <strong>Operations → Assignments</strong></p>
+        
+        <h3>Available Tabs</h3>
+        <ul>
+            <li><strong>Active:</strong> Currently in progress</li>
+            <li><strong>Upcoming:</strong> Scheduled for future</li>
+            <li><strong>Ended:</strong> Completed or expired</li>
+            <li><strong>Cancelled:</strong> Manually cancelled</li>
+        </ul>
+
+        <h2>Assignment Status</h2>
+        <table>
+            <tr>
+                <th>Status</th>
+                <th>Meaning</th>
+            </tr>
+            <tr>
+                <td><span class="badge badge-green">Active</span></td>
+                <td>Guard is currently on shift</td>
+            </tr>
+            <tr>
+                <td><span class="badge badge-gray">Upcoming</span></td>
+                <td>Shift hasn't started yet</td>
+            </tr>
+            <tr>
+                <td><span class="badge badge-green">Completed</span></td>
+                <td>All checkpoints scanned</td>
+            </tr>
+            <tr>
+                <td><span class="badge badge-yellow">Partial</span></td>
+                <td>Shift ended, some checkpoints missed</td>
+            </tr>
+            <tr>
+                <td><span class="badge badge-red">Missed</span></td>
+                <td>No checkpoints scanned</td>
+            </tr>
+            <tr>
+                <td><span class="badge badge-gray">Cancelled</span></td>
+                <td>Cancelled by supervisor</td>
+            </tr>
+        </table>
+
+        <h2>Cancelling Assignments</h2>
+        <ol>
+            <li>Find the assignment in the list</li>
+            <li>Click the assignment</li>
+            <li>Click "Cancel Assignment"</li>
+            <li>Optionally add a reason (free text)</li>
+            <li>Confirm</li>
+        </ol>
+
+        <div class="warning-box">
+            <strong>Reassignments:</strong> When you reassign an assignment to a different guard, the original assignment is cancelled and a new one is created. There is no "reassigned" status shown in the system.
+        </div>
+    </div>
+
+    <div id="mobile" class="page-break">
+        <h1>7. Guard Mobile App</h1>
+        
+        <h2>First Time Setup</h2>
+        
+        <h3>For Guards</h3>
+        <ol>
+            <li>Receive credentials from your supervisor:
+                <ul>
+                    <li>Username (your full name)</li>
+                    <li>4-digit PIN</li>
+                </ul>
+            </li>
+            <li>Open your phone's browser</li>
+            <li>Go to the guard login page</li>
+            <li>Bookmark the page for easy access</li>
+        </ol>
+
+        <h3>Installing as PWA (Recommended)</h3>
+        <ul>
+            <li><strong>iPhone:</strong> Tap Share → Add to Home Screen</li>
+            <li><strong>Android:</strong> Tap Menu (⋮) → Install app</li>
+        </ul>
+
+        <h2>Logging In</h2>
+        <ol>
+            <li>Tap the name shown on screen to confirm it matches yours</li>
+            <li>Enter your 4-digit PIN</li>
+            <li>Tap "Start Patrol"</li>
+        </ol>
+
+        <div class="warning-box">
+            <strong>Error Message:</strong> If you enter the wrong PIN, you'll see "Invalid PIN" (not "Invalid username or PIN"). The username is already confirmed in step 1.
+        </div>
+
+        <div class="warning-box">
+            <strong>No Forgot PIN Feature:</strong> There is no "Forgot PIN?" link. If you forget your PIN, contact your supervisor who will set a new one for you.
+        </div>
+
+        <h2>Location Permission</h2>
+        <div class="info-box">
+            <strong>GPS Required:</strong> You must allow location access when prompted. The app verifies you are within range of each checkpoint before accepting scans.
+        </div>
+
+        <h2>Scanning Checkpoints</h2>
+        
+        <h3>Steps to Scan</h3>
+        <ol>
+            <li>Navigate to your assigned checkpoint</li>
+            <li>Ensure you're within the checkpoint's scan range (usually 25 meters)</li>
+            <li>Tap "Scan QR Code" or the camera icon</li>
+            <li>Allow camera permission when prompted</li>
+            <li>Point camera at the QR code</li>
+            <li>Hold steady until the scan completes</li>
+        </ol>
+
+        <h3>Scan Results</h3>
+        <ul>
+            <li><strong>Success:</strong> "Checkpoint scanned successfully"</li>
+            <li><strong>Out of Range:</strong> "You are too far from this checkpoint"</li>
+            <li><strong>Not in Assignment:</strong> "This checkpoint is not in your current assignment"</li>
+        </ul>
+
+        <h3>Wait Times Between Scans</h3>
+        <div class="warning-box">
+            <strong>Important:</strong>
+            <ul>
+                <li>After a successful scan: Wait 2 minutes before scanning the same checkpoint again</li>
+                <li>After a failed scan: Wait 10 seconds before trying again</li>
+            </ul>
+        </div>
+
+        <h2>Internet Connection</h2>
+        <div class="warning-box">
+            <strong>Internet Required:</strong> You must have an active internet connection to:
+            <ul>
+                <li>Log in</li>
+                <li>View assignments</li>
+                <li>Scan checkpoints</li>
+                <li>Submit incident reports</li>
+            </ul>
+            <p><strong>Note:</strong> The app may show "Saved offline" after a scan, but these scans are NOT uploaded when internet returns. You must have internet during the scan.</p>
+        </div>
+
+        <h2>Viewing Your Progress</h2>
+        <p>After logging in, you'll see:</p>
+        <ul>
+            <li>Current assignment details</li>
+            <li>List of checkpoints</li>
+            <li>Checkpoints already scanned (with timestamps)</li>
+            <li>Checkpoints remaining</li>
+        </ul>
+    </div>
+
+    <div id="incidents" class="page-break">
+        <h1>8. Incident Reports</h1>
+        
+        <h2>Reporting Incidents (Guards)</h2>
+        
+        <h3>When to Report</h3>
+        <ul>
+            <li>Safety hazards (broken glass, spills, etc.)</li>
+            <li>Security concerns (open doors, broken locks)</li>
+            <li>Equipment issues (lights out, damaged fences)</li>
+            <li>Suspicious activity</li>
+            <li>Any situation requiring attention</li>
+        </ul>
+
+        <h3>How to Report</h3>
+        <ol>
+            <li>Tap "Report Incident" button in the app</li>
+            <li>Select the checkpoint where the incident occurred (required)</li>
+            <li>Add a description (required)</li>
+            <li>Take photos (up to 10 photos)</li>
+            <li>Tap "Submit"</li>
+        </ol>
+
+        <div class="info-box">
+            <strong>No Severity Levels:</strong> The app doesn't have incident severity levels (Low/Medium/High). Just provide a clear description.
+        </div>
+
+        <div class="warning-box">
+            <strong>For Emergencies:</strong> Do not rely solely on incident reports for emergencies. Call your supervisor or emergency services directly.
+        </div>
+
+        <h2>Viewing Incidents (Supervisors)</h2>
+        <ol>
+            <li>Go to <strong>Reports → Incidents</strong> tab</li>
+            <li>See list of all incidents from your guards</li>
+            <li>Click an incident to view details</li>
+            <li>Download photos if needed</li>
+        </ol>
+
+        <h3>Available Actions</h3>
+        <ul>
+            <li>View incident details and photos</li>
+            <li>Download photos</li>
+            <li>Delete incidents (admins only)</li>
+        </ul>
+
+        <div class="info-box">
+            <strong>Limited Features:</strong> The system does not currently have:
+            <ul>
+                <li>Acknowledge/resolve workflow</li>
+                <li>Response time tracking</li>
+                <li>Resolution status</li>
+                <li>JSON export (CSV and PDF only)</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="troubleshooting" class="page-break">
+        <h1>9. Troubleshooting</h1>
+        
+        <h2>Guard Can't Log In</h2>
+        
+        <h3>Error: "Invalid PIN"</h3>
+        <ul>
+            <li>Verify the guard is entering the correct 4-digit PIN</li>
+            <li>Check that the guard tapped their correct name before entering PIN</li>
+            <li>Reset the PIN in Setup → Guards if needed</li>
+        </ul>
+
+        <h2>Scan Fails - Out of Range</h2>
+        
+        <h3>Error: "You are too far from this checkpoint"</h3>
+        <ul>
+            <li>Check the guard is physically at the checkpoint location</li>
+            <li>Verify GPS is enabled on the guard's phone</li>
+            <li>Check the checkpoint's GPS coordinates are correct</li>
+            <li>Check the scan range setting (default is 25 meters)</li>
+            <li>Poor GPS signal can cause this - try moving slightly or waiting a moment</li>
+        </ul>
+
+        <h2>Scan Fails - Not in Assignment</h2>
+        
+        <h3>Error: "This checkpoint is not in your current assignment"</h3>
+        <ul>
+            <li>Verify the checkpoint is included in the guard's current assignment</li>
+            <li>Check the assignment hasn't expired</li>
+            <li>Confirm the guard is logged in with the correct account</li>
+        </ul>
+
+        <h2>Can't Scan Again Immediately</h2>
+        
+        <h3>Issue: Nothing happens when scanning</h3>
+        <p>This is normal behavior:</p>
+        <ul>
+            <li>After a successful scan: 2-minute cooldown period</li>
+            <li>After a failed scan: 10-second cooldown period</li>
+        </ul>
+
+        <h2>QR Code Won't Scan</h2>
+        
+        <h3>Camera opens but doesn't detect code</h3>
+        <ul>
+            <li>Improve lighting at the checkpoint</li>
+            <li>Clean the camera lens</li>
+            <li>Clean the QR code (if dirty or wet)</li>
+            <li>Replace faded or damaged QR codes</li>
+            <li>Hold phone 6-12 inches from code</li>
+            <li>Ensure camera permission is granted</li>
+        </ul>
+
+        <h2>Dashboard Not Updating</h2>
+        
+        <h3>Old data showing</h3>
+        <ul>
+            <li>Refresh the page (F5 or Ctrl+R)</li>
+            <li>Wait 30 seconds (auto-refresh interval)</li>
+            <li>Clear browser cache if problem persists</li>
+        </ul>
+    </div>
+
+    <div id="best-practices" class="page-break">
+        <h1>10. Best Practices</h1>
+        
+        <h2>For Supervisors</h2>
+        
+        <h3>Setting Up Checkpoints</h3>
+        <div class="success-box">
+            <strong>Do:</strong>
+            <ul>
+                <li>Test GPS coordinates before mounting QR codes</li>
+                <li>Use clear, descriptive checkpoint names</li>
+                <li>Print QR codes on waterproof material</li>
+                <li>Mount codes at eye level in well-lit areas</li>
+                <li>Keep scan range at 25 meters (default) unless needed</li>
+            </ul>
+        </div>
+
+        <h3>Managing Guards</h3>
+        <div class="success-box">
+            <strong>Do:</strong>
+            <ul>
+                <li>Share guard credentials securely (in person)</li>
+                <li>Brief guards on their routes before shifts</li>
+                <li>Monitor patrol completion during shifts</li>
+                <li>Reset PINs promptly when guards forget them</li>
+                <li>Keep guard records updated</li>
+            </ul>
+        </div>
+
+        <div class="warning-box">
+            <strong>Don't:</strong>
+            <ul>
+                <li>Share guard PINs via email or text message</li>
+                <li>Delete guards unless you're certain (permanent action)</li>
+                <li>Create assignments without informing guards</li>
+                <li>Use overly large scan ranges (causes false positives)</li>
+            </ul>
+        </div>
+
+        <h2>For Guards</h2>
+        
+        <h3>Using the Mobile App</h3>
+        <div class="success-box">
+            <strong>Do:</strong>
+            <ul>
+                <li>Keep your phone charged during shifts</li>
+                <li>Allow location and camera permissions</li>
+                <li>Report damaged or missing QR codes immediately</li>
+                <li>Report incidents with clear descriptions</li>
+                <li>Ensure internet connection before starting patrol</li>
+            </ul>
+        </div>
+
+        <div class="warning-box">
+            <strong>Don't:</strong>
+            <ul>
+                <li>Share your PIN with other guards</li>
+                <li>Rush through patrols without checking checkpoints</li>
+                <li>Scan from screenshots or photos (won't work)</li>
+                <li>Assume offline scans will upload (they won't)</li>
+            </ul>
+        </div>
+
+        <h2>Security Best Practices</h2>
+        
+        <h3>Account Security</h3>
+        <ul>
+            <li>Keep all PINs and passwords confidential</li>
+            <li>Log out when leaving computers unattended</li>
+            <li>Change default credentials immediately</li>
+            <li>Report lost or stolen devices immediately</li>
+        </ul>
+
+        <h3>Data Protection</h3>
+        <ul>
+            <li>Review access permissions regularly</li>
+            <li>Remove departed staff accounts immediately</li>
+            <li>Backup important reports</li>
+            <li>Monitor for unusual activity</li>
+        </ul>
+    </div>
+
+    <!-- Quick Reference -->
+    <div class="page-break">
+        <h1>Quick Reference</h1>
+        
+        <h2>Supervisor Checklist</h2>
+        <div class="info-box">
+            <strong>Daily Tasks:</strong>
+            <ul class="checklist">
+                <li>Check overnight patrol completion</li>
+                <li>Create today's assignments</li>
+                <li>Brief guards on routes</li>
+                <li>Monitor progress during shifts</li>
+                <li>Review incident reports</li>
+                <li>Respond to guard questions</li>
+            </ul>
+        </div>
+
+        <h2>Guard Checklist</h2>
+        <div class="info-box">
+            <strong>Before Shift:</strong>
+            <ul class="checklist">
+                <li>Charge phone fully</li>
+                <li>Verify internet connection</li>
+                <li>Log in to mobile app</li>
+                <li>Review assigned checkpoints</li>
+            </ul>
+            
+            <strong>During Shift:</strong>
+            <ul class="checklist">
+                <li>Scan all assigned checkpoints</li>
+                <li>Report incidents immediately</li>
+                <li>Stay within checkpoint scan range</li>
+                <li>Complete shift on time</li>
+            </ul>
+        </div>
+
+        <h2>Common Screens</h2>
+        <table>
+            <tr>
+                <th>What You Want</th>
+                <th>Where to Go</th>
+            </tr>
+            <tr>
+                <td>Create guards</td>
+                <td>Setup → Guards (supervisors only)</td>
+            </tr>
+            <tr>
+                <td>Invite admins/supervisors</td>
+                <td>Setup → Staff (super admin/admin only)</td>
+            </tr>
+            <tr>
+                <td>Create checkpoints</td>
+                <td>Setup → Checkpoints</td>
+            </tr>
+            <tr>
+                <td>Create assignments</td>
+                <td>Operations → Assignments</td>
+            </tr>
+            <tr>
+                <td>View incidents</td>
+                <td>Reports → Incidents tab</td>
+            </tr>
+            <tr>
+                <td>Monitor active patrols</td>
+                <td>Operations → Assignments → Active tab</td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- Footer -->
+    <div class="page-break">
+        <div style="text-align: center; padding: 60px 20px;">
+            <h2>End of Manual</h2>
+            <p style="margin-top: 40px; color: #5c5c5c;">
+                <strong>PatrolScan User & Operations Manual</strong><br>
+                Version 1.0<br>
+                December 29, 2026
+            </p>
+            <p style="margin-top: 40px; color: #5c5c5c;">
+                For technical support, contact your system administrator.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        console.log('%c📄 To create PDF:', 'font-size: 16px; font-weight: bold; color: #c1121f;');
+        console.log('%c1. Click the Print button (top right)', 'font-size: 14px;');
+        console.log('%c2. OR press Ctrl+P (Linux) or Cmd+P (Mac)', 'font-size: 14px;');
+        console.log('%c3. Select "Save as PDF" as destination', 'font-size: 14px;');
+        console.log('%c4. Click "Save"', 'font-size: 14px;');
+    </script>
+</body>
+</html>

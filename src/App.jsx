@@ -10,6 +10,7 @@ import IncidentReports from './pages/IncidentReports'
 import Incidents from './pages/Incidents'
 import Analytics from './pages/Analytics'
 import ScanQR from './pages/ScanQR'
+import ScanResult from './pages/ScanResult'
 import GuardDashboard from './pages/GuardDashboard'
 import GuardHome from './pages/GuardHome'
 import UpcomingAssignments from './pages/UpcomingAssignments'
@@ -110,6 +111,15 @@ export default function App() {
         element={
           <RequireAuth role="guard" loginPath="/guard-login">
             <GuardHome />
+          </RequireAuth>
+        }
+      />
+      {/* Scan Result Page */}
+      <Route
+        path="scan-result"
+        element={
+          <RequireAuth role="guard" loginPath="/guard-login">
+            <ScanResult />
           </RequireAuth>
         }
       />

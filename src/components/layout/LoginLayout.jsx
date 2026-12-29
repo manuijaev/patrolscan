@@ -125,17 +125,20 @@ export default function LoginLayout({
           </div>
 
           {/* Cross-link to the other portal */}
-          <p className="login-legal mt-4">
+          <div className="mt-6">
             <button
               type="button"
               onClick={() => navigate(crossLinkPath)}
-              className="text-[color:var(--text-muted)] hover:text-[color:var(--text)] underline-offset-2 hover:underline transition-colors"
+              className="w-full flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-[color:var(--border)] hover:border-[color:var(--accent)] hover:bg-[color:var(--accent-soft)] transition-all font-medium text-[color:var(--text)] hover:text-[color:var(--accent)] group"
             >
-              {crossLinkLabel}
+              <svg className="w-5 h-5 transition-transform group-hover:-translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+              </svg>
+              <span>{crossLinkLabel}</span>
             </button>
-          </p>
+          </div>
 
-          <p className="login-legal">Authorized personnel only</p>
+          <p className="login-legal mt-4">Authorized personnel only</p>
         </main>
 
       </div>

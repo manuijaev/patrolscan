@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PatrolScan System - Deployment Guide</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+        
+        @media print {
+            body { margin: 0; padding: 20mm; }
+            .page-break { page-break-after: always; }
+            .no-print { display: none; }
+            h1, h2, h3 { page-break-after: avoid; }
+            table { page-break-inside: avoid; }
+        }
+        
+        body {sorry 
+            font-family: 'IBM Plex+Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            color: #111111;
+            max-width: 210mm;
+            margin: 0 auto;
+            padding: 20px;
+            background: #ffffff;
+        }
+        
+        .cover-page {
+            text-align: center;
+            padding: 100px 20px;
+            min-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        .cover-page h1 {
+            font-size: 48px;
+            color: #c1121f;
+            margin-bottom: 20px;
+            font-weight: 700;
+        }
+        
+        .cover-page .subtitle {
+            font-size: 24px;
+            color: #5c5c5c;
+            margin-bottom: 40px;
+            font-weight: 500;
+        }
+        
+        .cover-page .meta {
+            font-size: 16px;
+            color: #5c5c5c;
+            margin: 10px 0;
+        }
+        
+        h1 {
+            color: #111111;
+            font-size: 32px;
+            border-bottom: 3px solid #c1121f;
+            padding-bottom: 10px;
+            margin-top: 40px;
+            font-weight: 700;
+        }
+        
+        h2 {
+            color: #111111;
+            font-size: 24px;
+            margin-top: 30px;
+            border-bottom: 2px solid #d4d4d4;
+            padding-bottom: 8px;
+            font-weight: 600;
+        }
+        
+        h3 {
+            color: #111111;
+            font-size: 20px;
+            margin-top: 25px;
+            font-weight: 600;
+        }
+        
+        h4 {
+            color: #111111;
+            font-size: 18px;
+            margin-top: 20px;
+            font-weight: 600;
+        }
+        
+        p {
+            margin: 10px 0;
+            text-align: justify;
+        }
+        
+        ul, ol {
+            margin: 15px 0;
+            padding-left: 30px;
+        }
+        
+        li {
+            margin: 8px 0;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: #fff;
+        }
+        
+        th, td {
+            border: 1px solid #d4d4d4;
+            padding: 12px;
+            text-align: left;
+        }
+        
+        th {
+            background: #111111;
+            color: white;
+            font-weight: 600;
+        }
+        
+        tr:nth-child(even) {
+            background: #fafafa;
+        }
+        
+        .info-box {
+            background: #f3f3f3;
+            border-left: 4px solid #c1121f;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        
+        .warning-box {
+            background: rgba(193, 18, 31, 0.1);
+            border-left: 4px solid #c1121f;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        
+        .success-box {
+            background: #f3f3f3;
+            border-left: 4px solid #111111;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        
+        code {
+            background: #f3f3f3;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+        
+        pre {
+            background: #111111;
+            color: #f5f5f5;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        
+        pre code {
+            background: none;
+            color: #f5f5f5;
+            padding: 0;
+        }
+        
+        .toc {
+            background: #fafafa;
+            padding: 20px;
+            border-radius: 4px;
+            margin: 30px 0;
+            border: 1px solid #d4d4d4;
+        }
+        
+        .toc h2 {
+            margin-top: 0;
+            border: none;
+        }
+        
+        .toc ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .toc li {
+            margin: 8px 0;
+        }
+        
+        .toc a {
+            color: #c1121f;
+            text-decoration: none;
+        }
+        
+        .toc a:hover {
+            text-decoration: underline;
+        }
+        
+        .checklist {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .checklist li:before {
+            content: "☐ ";
+            margin-right: 8px;
+            font-size: 18px;
+            color: #c1121f;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 600;
+            margin: 0 4px;
+        }
+        
+        .badge-green { background: #111111; color: #ffffff; }
+        .badge-yellow { background: rgba(193, 18, 31, 0.1); color: #c1121f; }
+        .badge-red { background: #c1121f; color: #ffffff; }
+        .badge-gray { background: #f3f3f3; color: #5c5c5c; }
+        
+        .print-button {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #c1121f;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .print-button:hover {
+            background: #9b0e18;
+        }
+        
+        @page {
+            margin: 20mm;
+        }
+    </style>
+</head>
+<body>
+    <button class="print-button no-print" onclick="window.print()">🖨️ Print to PDF</button>
+
+    <!-- Cover Page -->
+    <div class="cover-page page-break">
+        <h1>PatrolScan System</h1>
+        <div class="subtitle">Deployment Guide & Operations Manual</div>
+        <div class="meta">Version 1.0</div>
+        <div class="meta">December 2026</div>
+        <div class="meta">Production Ready</div>
+        <div style="margin-top: 60px; color: #5c5c5c;">
+            <p>Complete Implementation Guide for<br>Administrators, Supervisors, and Guards</p>
+        </div>
+    </div>
+
+    <!-- Table of Contents -->
+    <div class="toc page-break">
+        <h2>Table of Contents</h2>
+        <ul>
+            <li><a href="#overview">1. System Overview</a></li>
+            <li><a href="#roles">2. User Roles & Access Levels</a></li>
+            <li><a href="#getting-started">3. Getting Started Guide</a></li>
+            <li><a href="#patrol-operations">4. Patrol Operations</a></li>
+            <li><a href="#assignments">5. Assignment Management</a></li>
+            <li><a href="#checkpoints">6. Checkpoint Management</a></li>
+            <li><a href="#incidents">7. Incident Reporting</a></li>
+            <li><a href="#mobile">8. Mobile App Usage (Guards)</a></li>
+            <li><a href="#reports">9. Reports & Analytics</a></li>
+            <li><a href="#troubleshooting">10. Troubleshooting</a></li>
+            <li><a href="#best-practices">11. Best Practices</a></li>
+        </ul>
+    </div>
+
+    <!-- Main Content -->
+    <div id="overview">
+        <h1>1. System Overview</h1>
+        
+        <h2>What is PatrolScan?</h2>
+        <p>PatrolScan is a comprehensive security patrol management system that enables organizations to:</p>
+        <ul>
+            <li><strong>Track security patrols</strong> in real-time using QR code scanning</li>
+            <li><strong>Manage guard assignments</strong> and schedules</li>
+            <li><strong>Monitor checkpoint compliance</strong> across your facilities</li>
+            <li><strong>Generate reports</strong> for audit and compliance purposes</li>
+            <li><strong>Respond to incidents</strong> with photo documentation</li>
+            <li><strong>Analyze patterns</strong> to optimize security operations</li>
+        </ul>
+
+        <h3>System Architecture</h3>
+        <div class="info-box">
+            <strong>Components:</strong>
+            <ul>
+                <li><strong>Admin Dashboard</strong> - Web-based management interface (desktop/tablet)</li>
+                <li><strong>Mobile PWA</strong> - Guard-facing mobile application (smartphones)</li>
+                <li><strong>Backend API</strong> - Secure data processing and storage</li>
+                <li><strong>Database</strong> - PostgreSQL for reliable data persistence</li>
+                <li><strong>Location Verification</strong> - GPS coordinates capture for scan authenticity</li>
+            </ul>
+        </div>
+
+        <h3>Security Features</h3>
+        <div class="warning-box">
+            <strong>Location-Based Scan Verification:</strong>
+            <p>PatrolScan captures GPS coordinates during every checkpoint scan to ensure guards are physically present at the location. This prevents guards from:</p>
+            <ul>
+                <li>Taking photos of QR codes and scanning them from home</li>
+                <li>Scanning codes without being at the actual checkpoint</li>
+                <li>Falsifying patrol records</li>
+            </ul>
+            <p><strong>How it works:</strong> When a guard scans a QR code, the system automatically captures their GPS location and stores it with the scan record. Supervisors can review scan locations to verify patrol authenticity.</p>
+        </div>
+        </div>
+    </div>
+
+    <div id="roles" class="page-break">
+        <h1>2. User Roles & Access Levels</h1>
+        
+        <h2>Admin Role</h2>
+        <p><strong>Who:</strong> Site managers, security directors, operations managers</p>
+        
+        <h3>Capabilities</h3>
+        <table>
+            <tr>
+                <th>Permission</th>
+                <th>Access</th>
+            </tr>
+            <tr>
+                <td>View organization-wide dashboard</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+            <tr>
+                <td>Create and manage checkpoints</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+            <tr>
+                <td>Invite and manage supervisors</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+            <tr>
+                <td>Create and manage guards</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+            <tr>
+                <td>Create patrol assignments</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+            <tr>
+                <td>View all incidents and reports</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+            <tr>
+                <td>Invite other admins</td>
+                <td><span class="badge badge-red">✗ No</span></td>
+            </tr>
+        </table>
+
+        <div class="info-box tip">
+            <strong>Need Another Admin Account?</strong>
+            Admins cannot invite other admins. If your organization needs additional admin accounts, contact the system developer for assistance.
+        </div>
+
+        <h2>Supervisor Role</h2>
+        <p><strong>Who:</strong> Shift supervisors, team leads, regional managers</p>
+        
+        <h3>Capabilities</h3>
+        <table>
+            <tr>
+                <th>Permission</th>
+                <th>Access</th>
+            </tr>
+            <tr>
+                <td>View assigned guards' performance</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+            <tr>
+                <td>Create and manage own guards</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+            <tr>
+                <td>Create assignments for team</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+
+            <tr>
+                <td>View other supervisors' data</td>
+                <td><span class="badge badge-red">✗ No</span></td>
+            </tr>
+        </table>
+
+        <h2>Guard Role</h2>
+        <p><strong>Who:</strong> Security personnel performing physical patrols</p>
+        
+        <h3>Capabilities</h3>
+        <table>
+            <tr>
+                <th>Permission</th>
+                <th>Access</th>
+            </tr>
+            <tr>
+                <td>Scan checkpoint QR codes</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+            <tr>
+                <td>View assigned patrol routes</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+            <tr>
+                <td>Report incidents with photos</td>
+                <td><span class="badge badge-green">✓ Yes</span></td>
+            </tr>
+
+            <tr>
+                <td>Access admin dashboard</td>
+                <td><span class="badge badge-red">✗ No</span></td>
+            </tr>
+        </table>
+    </div>
+
+    <div id="getting-started" class="page-break">
+        <h1>3. Getting Started Guide</h1>
+        
+        <h2>For Administrators</h2>
+        
+        <h3>Initial Setup (First Time Only)</h3>
+        <ol>
+            <li><strong>Access the System</strong>
+                <ul>
+                    <li>Navigate to your admin login page</li>
+                    <li>Enter your admin credentials</li>
+                </ul>
+            </li>
+            <li><strong>Review Dashboard</strong>
+                <ul>
+                    <li>Familiarize yourself with the Command Center</li>
+                    <li>Check active alerts and notifications</li>
+                    <li>Review today's patrol statistics</li>
+                </ul>
+            </li>
+            <li><strong>Set Up Checkpoints</strong>
+                <ul>
+                    <li>Go to: Setup → Checkpoints</li>
+                    <li>Click "+ New Checkpoint"</li>
+                    <li>Enter checkpoint details (name, location)</li>
+                    <li>Generate QR code</li>
+                    <li>Print and mount QR codes</li>
+                </ul>
+            </li>
+            <li><strong>Create Guards</strong>
+                <ul>
+                    <li>Go to: Setup → Guards</li>
+                    <li>Click "+ New Guard"</li>
+                    <li>Enter: Full Name, 4-digit PIN</li>
+                    <li>Share credentials with guard securely</li>
+                </ul>
+            </li>
+        </ol>
+
+        <div class="success-box">
+            <strong>Daily Operations Checklist:</strong>
+            <ul class="checklist">
+                <li>Log in to dashboard</li>
+                <li>Check overnight patrol completion</li>
+                <li>Review any incidents or alerts</li>
+                <li>Create today's assignments</li>
+                <li>Monitor patrol progress</li>
+                <li>Review end-of-shift reports</li>
+            </ul>
+        </div>
+
+        <h2>For Supervisors</h2>
+        
+        <h3>Initial Access</h3>
+        <ol>
+            <li><strong>Accept Invitation</strong>
+                <ul>
+                    <li>Check email for invitation</li>
+                    <li>Click "Accept Invitation" link</li>
+                    <li>Set your password</li>
+                </ul>
+            </li>
+            <li><strong>First Login</strong>
+                <ul>
+                    <li>Navigate to admin login page</li>
+                    <li>Enter your email and password</li>
+                </ul>
+            </li>
+            <li><strong>Set Up Your Team</strong>
+                <ul>
+                    <li>Go to: Guards</li>
+                    <li>Create guard accounts</li>
+                    <li>Share credentials securely</li>
+                </ul>
+            </li>
+        </ol>
+
+        <h2>For Guards</h2>
+        
+        <h3>First Time Setup</h3>
+        <ol>
+            <li><strong>Receive Credentials</strong>
+                <ul>
+                    <li>Your supervisor will provide your name and 4-digit PIN</li>
+                </ul>
+            </li>
+            <li><strong>Access Mobile App</strong>
+                <ul>
+                    <li>Open browser on smartphone</li>
+                    <li>Go to guard login page</li>
+                    <li>Bookmark for easy access</li>
+                </ul>
+            </li>
+            <li><strong>Install as PWA (Recommended)</strong>
+                <ul>
+                    <li><strong>iPhone:</strong> Share button → Add to Home Screen</li>
+                    <li><strong>Android:</strong> Menu → Install app</li>
+                </ul>
+            </li>
+            <li><strong>First Login</strong>
+                <ul>
+                    <li>Enter your full name</li>
+                    <li>Enter 4-digit PIN</li>
+                    <li>Grant camera permission (required)</li>
+                    <li>Grant location permission (required)</li>
+                </ul>
+            </li>
+        </ol>
+
+        <div class="warning-box">
+            <strong>⚠️ Required Permissions:</strong>
+            <p>Guards MUST grant both camera and location permissions for the app to function properly:</p>
+            <ul>
+                <li><strong>Camera:</strong> To scan QR codes at checkpoints</li>
+                <li><strong>Location:</strong> To verify physical presence at checkpoint locations</li>
+            </ul>
+            <p><strong>Why location is required:</strong> The system captures GPS coordinates during each scan to prevent fraudulent scans (e.g., scanning QR code photos from home). All scans include location data that supervisors can review.</p>
+            <p><strong>If permissions are denied:</strong> The app will not allow scanning until permissions are granted. Guards should go to phone Settings → Browser → Permissions to enable.</p>
+        </div>
+    </div>
+
+    <div id="patrol-operations" class="page-break">
+        <h1>4. Patrol Operations</h1>
+        
+        <h2>How Patrols Work</h2>
+        <p>PatrolScan uses a flexible patrol system that allows guards to perform their duties according to your site's needs.</p>
+        
+        <div class="info-box">
+            <p><strong>Flexible Patrol System:</strong></p>
+            <ul>
+                <li>Guards can scan checkpoints anytime during their assigned shift</li>
+                <li>All scans are logged with precise timestamps</li>
+                <li>Supervisors can review patrol completion and timing</li>
+                <li>No strict time slot requirements</li>
+            </ul>
+            <p><strong>Example:</strong> Guard John is assigned an 8-hour shift (6:00 AM - 2:00 PM) with 5 checkpoints. He can complete these checkpoints in any order and at any time during his shift.</p>
+        </div>
+
+        <h2>Creating Patrol Assignments</h2>
+        
+        <h3>Step-by-Step Process</h3>
+        <ol>
+            <li>Navigate to <strong>Operations → Upcoming Patrols</strong></li>
+            <li>Click <strong>"+ New Assignment"</strong></li>
+            <li>Fill assignment form:
+                <ul>
+                    <li><strong>Guard:</strong> Select from dropdown</li>
+                    <li><strong>Checkpoints:</strong> Multi-select patrol route (checkpoints to scan)</li>
+                    <li><strong>Date:</strong> Select patrol date</li>
+                    <li><strong>Start Time:</strong> When shift begins (e.g., 06:00)</li>
+                    <li><strong>End Time:</strong> When shift ends (e.g., 14:00)</li>
+                    <li><strong>Notes:</strong> (Optional) Special instructions</li>
+                </ul>
+            </li>
+            <li>Click <strong>"Create Assignment"</strong></li>
+        </ol>
+
+        <div class="warning-box">
+            <strong>Important:</strong> Times are in your local timezone (Nairobi EAT). Guards see assignments immediately after creation.
+        </div>
+
+        <h3>Assignment Status Badges</h3>
+        <table>
+            <tr>
+                <th>Status</th>
+                <th>Meaning</th>
+            </tr>
+            <tr>
+                <td><span class="badge badge-gray">Upcoming</span></td>
+                <td>Assignment not started yet</td>
+            </tr>
+            <tr>
+                <td><span class="badge badge-green">In Progress</span></td>
+                <td>Guard actively patrolling</td>
+            </tr>
+            <tr>
+                <td><span class="badge badge-yellow">Partial</span></td>
+                <td>Shift ended, some checkpoints not scanned</td>
+            </tr>
+            <tr>
+                <td><span class="badge badge-red">Missed</span></td>
+                <td>No scans recorded during shift</td>
+            </tr>
+            <tr>
+                <td><span class="badge badge-gray">Cancelled</span></td>
+                <td>Manually cancelled</td>
+            </tr>
+            <tr>
+                <td><span class="badge badge-green">Completed</span></td>
+                <td>All checkpoints scanned</td>
+            </tr>
+        </table>
+    </div>
+
+    <div id="assignments" class="page-break">
+        <h1>5. Assignment Management</h1>
+        
+        <h2>Upcoming Patrols Dashboard</h2>
+        <p>View all assignments with real-time status updates. Dashboard refreshes every 30 seconds automatically.</p>
+        
+        <h3>Filter Options</h3>
+        <ul>
+            <li>By date range</li>
+            <li>By guard</li>
+            <li>By status</li>
+            <li>By checkpoint</li>
+        </ul>
+
+        <h2>Reassigning Patrols</h2>
+        
+        <h3>When to Reassign</h3>
+        <ul>
+            <li>Guard calls in sick</li>
+            <li>Coverage gap identified</li>
+            <li>Guard needs assistance</li>
+            <li>Schedule changes</li>
+        </ul>
+
+        <h3>How to Reassign</h3>
+        <ol>
+            <li>Find assignment in Upcoming Patrols</li>
+            <li>Click assignment → Menu (⋮)</li>
+            <li>Select "Reassign"</li>
+            <li>Choose replacement guard</li>
+            <li>Add reassignment reason</li>
+            <li>Confirm</li>
+        </ol>
+
+        <div class="info-box">
+            <strong>What Happens:</strong>
+            <ul>
+                <li>Original assignment marked "reassigned"</li>
+                <li>New assignment created for replacement</li>
+                <li>Original guard can no longer scan</li>
+                <li>New guard sees assignment immediately</li>
+            </ul>
+        </div>
+
+        <h2>Cancelling Assignments</h2>
+        
+        <h3>Cancellation Reasons</h3>
+        <ul>
+            <li>Site closure</li>
+            <li>Emergency situation</li>
+            <li>Staffing changes</li>
+            <li>Created in error</li>
+        </ul>
+
+        <h3>How to Cancel</h3>
+        <ol>
+            <li>Find assignment</li>
+            <li>Click Menu (⋮) → "Cancel"</li>
+            <li>Select cancellation reason</li>
+            <li>Confirm</li>
+        </ol>
+    </div>
+
+    <div id="checkpoints" class="page-break">
+        <h1>6. Checkpoint Management</h1>
+        
+        <h2>Understanding Checkpoints</h2>
+        <p>A checkpoint is a physical location requiring guard verification, identified by a unique QR code.</p>
+        
+        <h3>Common Checkpoint Types</h3>
+        <ul>
+            <li>Entry/exit gates</li>
+            <li>Building lobbies</li>
+            <li>Parking areas</li>
+            <li>Perimeter fences</li>
+            <li>Equipment rooms</li>
+            <li>Stairwells</li>
+            <li>Loading docks</li>
+            <li>Roof access</li>
+        </ul>
+
+        <h2>Creating Checkpoints</h2>
+        
+        <div class="warning-box">
+            <strong>🚨 CRITICAL: Location Capture Requirement</strong>
+            <p>When creating a checkpoint, you MUST physically go to the exact location where the QR code will be mounted BEFORE clicking "Capture Location". This sets the reference GPS coordinates that will be used to verify guard scans.</p>
+            <p><strong>Why this matters:</strong> The system compares guard scan locations against the checkpoint's saved coordinates. If you capture the location from your office instead of the actual checkpoint, all legitimate guard scans will appear suspicious or fraudulent.</p>
+        </div>
+        
+        <ol>
+            <li>Go to: <strong>Setup → Checkpoints</strong></li>
+            <li>Click <strong>"+ New Checkpoint"</strong></li>
+            <li>Fill basic information:
+                <ul>
+                    <li><strong>Name:</strong> Short, descriptive (e.g., "Main Gate")</li>
+                    <li><strong>Location:</strong> Detailed description</li>
+                    <li><strong>Notes:</strong> Special instructions (optional)</li>
+                </ul>
+            </li>
+            <li><strong>⚠️ BEFORE clicking "Capture Location":</strong>
+                <ul>
+                    <li>Physically walk to the exact spot where the QR code will be mounted</li>
+                    <li>Stand at the precise location where guards will scan</li>
+                    <li>Ensure your device has good GPS signal (wait 10-30 seconds if needed)</li>
+                    <li>Verify you're at the correct location</li>
+                </ul>
+            </li>
+            <li>Click <strong>"Capture Location"</strong> button while standing at the checkpoint
+                <ul>
+                    <li>System captures GPS coordinates (latitude/longitude)</li>
+                    <li>System records GPS accuracy reading</li>
+                    <li>These coordinates become the reference point for verification</li>
+                </ul>
+            </li>
+            <li>Verify location captured successfully (coordinates will display)</li>
+            <li>Generate QR code (automatic)</li>
+            <li>Click <strong>"Save"</strong></li>
+            <li>Click <strong>"Download QR Code"</strong></li>
+            <li>Print on durable material</li>
+            <li>Mount at the EXACT location where you captured coordinates</li>
+        </ol>
+
+        <div class="warning-box">
+            <strong>Common Mistakes to Avoid:</strong>
+            <ul>
+                <li>❌ Creating checkpoint from office and capturing office location</li>
+                <li>❌ Capturing location before walking to checkpoint</li>
+                <li>❌ Mounting QR code at different location than where coordinates were captured</li>
+                <li>❌ Using approximate location instead of exact mounting spot</li>
+                <li>✅ Walk to checkpoint first, then capture location</li>
+                <li>✅ Capture coordinates at exact QR code mounting spot</li>
+                <li>✅ Wait for good GPS accuracy before capturing</li>
+                <li>✅ Mount QR code at same location as captured coordinates</li>
+            </ul>
+        </div>
+
+        <div class="warning-box">
+            <strong>Mounting Best Practices:</strong>
+            <ul>
+                <li>Place at eye level (5-6 feet)</li>
+                <li>Ensure good lighting</li>
+                <li>Protect from weather (outdoor)</li>
+                <li>Use tamper-evident mounting</li>
+                <li>Laminate or use plastic enclosure</li>
+            </ul>
+        </div>
+
+        <h2>Editing Checkpoints</h2>
+        
+        <h3>What You Can Change</h3>
+        <ul>
+            <li>Checkpoint name</li>
+            <li>Location description</li>
+            <li>Notes</li>
+            <li>Status (active/inactive)</li>
+        </ul>
+
+        <h3>What You Cannot Change</h3>
+        <ul>
+            <li>QR code content (would break existing assignments)</li>
+            <li>Historical scan data</li>
+        </ul>
+    </div>
+
+    <div id="incidents" class="page-break">
+        <h1>7. Incident Reporting</h1>
+        
+        <h2>What Qualifies as an Incident?</h2>
+        <ul>
+            <li>Safety hazards (broken glass, spills)</li>
+            <li>Security concerns (open door, broken lock)</li>
+            <li>Equipment issues (broken light, damaged fence)</li>
+            <li>Suspicious activity</li>
+            <li>Medical emergencies</li>
+            <li>Any situation requiring attention</li>
+        </ul>
+
+        <h2>Guard Incident Reporting</h2>
+        
+        <h3>How Guards Report</h3>
+        <ol>
+            <li>Tap "Report Incident" button</li>
+            <li>Take photo of issue</li>
+            <li>Add description</li>
+            <li>Mark severity (Low/Medium/High/Emergency)</li>
+            <li>Submit report</li>
+        </ol>
+
+        <h2>Supervisor Response</h2>
+        
+        <h3>Viewing Incidents</h3>
+        <p>Go to: <strong>Operations → Incidents</strong></p>
+        
+        <h3>Incident Actions</h3>
+        <ol>
+            <li><strong>Acknowledge</strong> - Mark as seen</li>
+            <li><strong>Add Notes</strong> - Document actions taken</li>
+            <li><strong>Assign</strong> - Forward to maintenance/other teams</li>
+            <li><strong>Resolve</strong> - Mark as complete</li>
+        </ol>
+
+        <div class="warning-box">
+            <strong>Important:</strong> Report all incidents immediately through the incident reporting system.
+        </div>
+    </div>
+
+    <div id="mobile" class="page-break">
+        <h1>8. Mobile App Usage (Guards)</h1>
+        
+        <h2>Accessing the App</h2>
+        <ul>
+            <li>Open phone browser</li>
+            <li>Go to guard login page</li>
+            <li>Bookmark or install as PWA</li>
+        </ul>
+
+        <h2>Login Process</h2>
+        <ol>
+            <li>Enter your full name</li>
+            <li>Tap numbers on keypad to enter 4-digit PIN</li>
+            <li>Auto-submits after 4 digits</li>
+        </ol>
+
+        <div class="info-box">
+            <strong>Forgot PIN?</strong> Tap "Forgot PIN?" link and contact your supervisor for a reset token.
+        </div>
+
+        <h2>Scanning Checkpoints</h2>
+        
+        <h3>Scanning Steps</h3>
+        <ol>
+            <li>Tap "Start Patrol" or camera icon</li>
+            <li>Allow location access when prompted (first time only)</li>
+            <li>Point camera at checkpoint QR code</li>
+            <li>Hold steady (6-12 inches away)</li>
+            <li>Wait for auto-detection</li>
+            <li>System captures GPS location automatically</li>
+            <li>See confirmation message with location captured</li>
+        </ol>
+
+        <div class="warning-box">
+            <strong>🚨 Anti-Fraud Protection:</strong>
+            <p>Every scan captures your GPS location. This ensures you are physically present at the checkpoint. Attempting to scan QR code photos from other locations will be detected and flagged.</p>
+            <ul>
+                <li>✓ GPS coordinates are recorded with every scan</li>
+                <li>✓ Supervisors can review scan locations on a map</li>
+                <li>✓ Scans from suspicious locations are flagged for review</li>
+                <li>✗ DO NOT take photos of QR codes to scan later</li>
+                <li>✗ DO NOT scan from home or unauthorized locations</li>
+            </ul>
+        </div>
+
+        <h3>Location Permission</h3>
+        <div class="info-box">
+            <p><strong>Granting Location Access:</strong></p>
+            <p><strong>First Scan:</strong> When you tap to scan for the first time, your phone will ask: "Allow [Browser] to access your location?" - Tap <strong>"Allow"</strong> or <strong>"Allow While Using App"</strong></p>
+            
+            <p><strong>If you accidentally denied:</strong></p>
+            <p><strong>iPhone:</strong></p>
+            <ol>
+                <li>Go to Settings → Safari → Location</li>
+                <li>Select "Ask" or "Allow"</li>
+                <li>Refresh the PatrolScan app</li>
+            </ol>
+            
+            <p><strong>Android:</strong></p>
+            <ol>
+                <li>Go to Settings → Apps → Chrome (or your browser)</li>
+                <li>Tap Permissions → Location</li>
+                <li>Select "Allow only while using the app"</li>
+                <li>Refresh the PatrolScan app</li>
+            </ol>
+        </div>
+
+        <h3>If Scan Fails</h3>
+        <ul>
+            <li>Check location permission is enabled</li>
+            <li>Verify GPS signal is available (may not work indoors in some buildings)</li>
+            <li>Check QR code not damaged</li>
+            <li>Improve lighting</li>
+            <li>Clean camera lens</li>
+            <li>Try again</li>
+            <li>Report to supervisor if persistent</li>
+        </ul>
+
+        <h3>Viewing Your Scan History</h3>
+        <p>You can view your scan history with location information:</p>
+        <ol>
+            <li>Tap "History" or "My Scans" in the app</li>
+            <li>See all scans with timestamps and locations</li>
+            <li>Verify your scan was recorded correctly</li>
+        </ol>
+
+        <h2>Internet Connection</h2>
+        <div class="info-box">
+            <p><strong>Internet Required:</strong> Guards need an active internet connection to use the mobile app for:</p>
+            <ul>
+                <li>Login and authentication</li>
+                <li>Viewing assignments</li>
+                <li>Scanning checkpoints</li>
+                <li>Capturing and uploading GPS location data</li>
+                <li>Submitting incident reports</li>
+            </ul>
+            <p><strong>Important:</strong> The app requires continuous internet connectivity. Ensure guards have reliable mobile data or WiFi access during their shifts.</p>
+        </div>
+
+        <h2>Privacy & Data Usage</h2>
+        <div class="info-box">
+            <p><strong>What Location Data is Collected:</strong></p>
+            <ul>
+                <li>GPS coordinates (latitude/longitude) at the time of each checkpoint scan</li>
+                <li>Timestamp of when the location was captured</li>
+                <li>Accuracy of the GPS reading (in meters)</li>
+            </ul>
+            
+            <p><strong>How Your Location is Used:</strong></p>
+            <ul>
+                <li>✓ Verify you are at the checkpoint location</li>
+                <li>✓ Prevent fraudulent scans</li>
+                <li>✓ Generate patrol route maps for review</li>
+                <li>✓ Provide proof of patrol completion</li>
+                <li>✗ NOT used for continuous tracking</li>
+                <li>✗ NOT collected when you're not scanning</li>
+                <li>✗ NOT shared with third parties</li>
+            </ul>
+            
+            <p><strong>Important:</strong> Location is ONLY captured at the moment you scan a checkpoint QR code. The app does not track your location continuously or when you're not actively using it.</p>
+        </div>
+    </div>
+
+    <div id="reports" class="page-break">
+        <h1>9. Reports & Analytics</h1>
+        
+        <h2>Available Reports</h2>
+        
+        <h3>1. Patrol Completion Report</h3>
+        <ul>
+            <li>Assignment completion rates</li>
+            <li>Checkpoint scan history</li>
+            <li>Guard performance metrics</li>
+        </ul>
+
+        <h3>2. Incident Report Log</h3>
+        <ul>
+            <li>All reported incidents</li>
+            <li>Photos and descriptions</li>
+            <li>Response times</li>
+            <li>Resolution status</li>
+        </ul>
+
+        <h3>3. Checkpoint Activity Report</h3>
+        <ul>
+            <li>Scan frequency per checkpoint</li>
+            <li>Most/least visited locations</li>
+            <li>Time patterns</li>
+            <li>Coverage gaps</li>
+        </ul>
+
+        <h3>4. Guard Performance Report</h3>
+        <ul>
+            <li>Total scans per guard</li>
+            <li>Completion rates</li>
+            <li>Average response time</li>
+            <li>Incidents filed</li>
+            <li>Scan locations and accuracy</li>
+        </ul>
+
+        <h3>5. Location Verification Report</h3>
+        <ul>
+            <li>Map view of all scan locations</li>
+            <li>Distance between scan location and checkpoint</li>
+            <li>GPS accuracy for each scan</li>
+            <li>Flagged scans with suspicious locations</li>
+            <li>Pattern analysis (e.g., scans from same location)</li>
+        </ul>
+
+        <div class="info-box">
+            <strong>Reviewing Scan Locations:</strong>
+            <p>Supervisors and administrators can view scan locations to verify patrol authenticity:</p>
+            <ol>
+                <li>Go to: <strong>Operations → Scan History</strong></li>
+                <li>Click on any scan to view details</li>
+                <li>See map showing scan location</li>
+                <li>Compare to actual checkpoint location</li>
+                <li>Review GPS accuracy reading</li>
+            </ol>
+            <p><strong>Red Flags:</strong></p>
+            <ul>
+                <li>Scans from locations far from checkpoint</li>
+                <li>Multiple checkpoints scanned from same location</li>
+                <li>Low GPS accuracy (poor signal)</li>
+                <li>Scans from residential areas during work hours</li>
+            </ul>
+        </div>
+
+        <h2>Exporting Reports</h2>
+        
+        <h3>Available Formats</h3>
+        <ul>
+            <li><strong>PDF</strong> - For printing and sharing</li>
+            <li><strong>CSV</strong> - For Excel analysis</li>
+            <li><strong>JSON</strong> - For system integration</li>
+        </ul>
+
+        <h3>Export Steps</h3>
+        <ol>
+            <li>Generate report with desired filters</li>
+            <li>Click "Export" button</li>
+            <li>Select format</li>
+            <li>Download file</li>
+        </ol>
+    </div>
+
+    <div id="troubleshooting" class="page-break">
+        <h1>10. Troubleshooting</h1>
+        
+        <h2>Common Issues & Solutions</h2>
+        
+        <h3>Issue: Guard Cannot Login</h3>
+        <div class="warning-box">
+            <strong>Symptoms:</strong> "Invalid username or PIN" error
+            <br><br>
+            <strong>Solutions:</strong>
+            <ol>
+                <li>Verify exact name (case-sensitive)</li>
+                <li>Confirm 4-digit PIN correct</li>
+                <li>Clear browser cache</li>
+                <li>Check account is active</li>
+                <li>Reset PIN if needed</li>
+            </ol>
+        </div>
+
+        <h3>Issue: QR Code Not Scanning</h3>
+        <div class="warning-box">
+            <strong>Symptoms:</strong> Camera doesn't detect code
+            <br><br>
+            <strong>Solutions:</strong>
+            <ol>
+                <li>Check camera permission granted</li>
+                <li>Improve lighting</li>
+                <li>Clean camera lens and QR code</li>
+                <li>Hold 6-12 inches away</li>
+                <li>Replace damaged codes</li>
+            </ol>
+        </div>
+
+        <h3>Issue: Scans Not Recording</h3>
+        <div class="warning-box">
+            <strong>Symptoms:</strong> Progress not updating
+            <br><br>
+            <strong>Solutions:</strong>
+            <ol>
+                <li>Check internet connection</li>
+                <li>Verify location permission is granted</li>
+                <li>Check GPS signal is available</li>
+                <li>Verify active assignment exists</li>
+                <li>Check checkpoint in assignment</li>
+                <li>Verify within shift time</li>
+                <li>Force sync (logout/login)</li>
+            </ol>
+        </div>
+
+        <h3>Issue: Location Permission Denied</h3>
+        <div class="warning-box">
+            <strong>Symptoms:</strong> "Location access required" error, cannot scan
+            <br><br>
+            <strong>Solutions:</strong>
+            <ol>
+                <li><strong>iPhone:</strong> Settings → Safari → Location → Allow</li>
+                <li><strong>Android:</strong> Settings → Apps → Chrome → Permissions → Location → Allow</li>
+                <li>Refresh the app after changing settings</li>
+                <li>Try scanning again</li>
+                <li>Contact supervisor if issue persists</li>
+            </ol>
+        </div>
+
+        <h3>Issue: GPS Signal Weak or Unavailable</h3>
+        <div class="warning-box">
+            <strong>Symptoms:</strong> "Cannot determine location" error
+            <br><br>
+            <strong>Solutions:</strong>
+            <ol>
+                <li>Move closer to a window (if indoors)</li>
+                <li>Step outside building briefly</li>
+                <li>Wait 10-30 seconds for GPS to acquire signal</li>
+                <li>Ensure Location Services are ON in phone settings</li>
+                <li>Try again in a location with better GPS visibility</li>
+                <li>Report to supervisor if checkpoint location has persistent GPS issues</li>
+            </ol>
+        </div>
+
+        <h3>Issue: Dashboard Not Updating</h3>
+        <div class="warning-box">
+            <strong>Symptoms:</strong> Old data displayed
+            <br><br>
+            <strong>Solutions:</strong>
+            <ol>
+                <li>Refresh page (F5)</li>
+                <li>Hard refresh (Ctrl+Shift+R)</li>
+                <li>Clear browser cache</li>
+                <li>Check server status</li>
+            </ol>
+        </div>
+    </div>
+
+    <div id="best-practices" class="page-break">
+        <h1>11. Best Practices</h1>
+        
+        <h2>For Administrators</h2>
+        
+        <h3>System Configuration</h3>
+        <div class="success-box">
+            <strong>Do:</strong>
+            <ul>
+                <li>Test assignments with one guard before rollout</li>
+                <li>Use clear checkpoint names</li>
+                <li>Build in buffer time between shifts</li>
+                <li>Review patrol completion regularly</li>
+            </ul>
+        </div>
+
+        <div class="warning-box">
+            <strong>Don't:</strong>
+            <ul>
+                <li>Overload guards with too many checkpoints</li>
+                <li>Create overlapping assignments</li>
+                <li>Delete checkpoints with historical data</li>
+            </ul>
+        </div>
+
+        <h2>For Supervisors</h2>
+        
+        <h3>Team Management</h3>
+        <div class="success-box">
+            <strong>Do:</strong>
+            <ul>
+                <li>Brief guards daily on assignments</li>
+                <li>Monitor progress throughout shift</li>
+                <li>Respond to incidents promptly</li>
+                <li>Provide positive feedback</li>
+            </ul>
+        </div>
+
+        <div class="warning-box">
+            <strong>Don't:</strong>
+            <ul>
+                <li>Ignore missed patrols</li>
+                <li>Create assignments without informing guards</li>
+                <li>Delay incident responses</li>
+                <li>Share credentials insecurely</li>
+            </ul>
+        </div>
+
+        <h2>For Guards</h2>
+        
+        <h3>Scanning Best Practices</h3>
+        <div class="success-box">
+            <strong>Do:</strong>
+            <ul>
+                <li>Start patrol at shift beginning</li>
+                <li>Hold camera steady for clear scans</li>
+                <li>Report damaged QR codes immediately</li>
+                <li>Complete all checkpoints</li>
+            </ul>
+        </div>
+
+        <div class="warning-box">
+            <strong>Don't:</strong>
+            <ul>
+                <li>Rush through patrols</li>
+                <li>Skip checkpoints</li>
+                <li>Scan from photos (detected and flagged via GPS location)</li>
+                <li>Scan QR codes from home or unauthorized locations</li>
+                <li>Share credentials with others</li>
+                <li>Disable location services on your phone</li>
+                <li>Attempt to spoof or fake GPS location</li>
+            </ul>
+        </div>
+
+        <h3>Location & GPS Best Practices</h3>
+        <div class="success-box">
+            <strong>Do:</strong>
+            <ul>
+                <li>Keep location services enabled on your phone</li>
+                <li>Ensure good GPS signal before scanning (wait for location lock)</li>
+                <li>Scan only when physically present at checkpoint</li>
+                <li>Report checkpoints with poor GPS coverage to supervisor</li>
+                <li>Understand that all scan locations are recorded and reviewable</li>
+            </ul>
+        </div>
+
+        <div class="warning-box">
+            <strong>⚠️ Serious Violations:</strong>
+            <p>The following actions are considered serious violations and may result in disciplinary action:</p>
+            <ul>
+                <li>Taking photos of QR codes to scan from home</li>
+                <li>Using GPS spoofing apps or tools</li>
+                <li>Disabling location services to hide scan location</li>
+                <li>Scanning checkpoints without being physically present</li>
+                <li>Falsifying patrol records</li>
+            </ul>
+            <p><strong>Remember:</strong> Every scan includes verifiable GPS coordinates. Supervisors review scan locations regularly.</p>
+        </div>
+
+        <h2>Security Best Practices</h2>
+        
+        <h3>Account Security</h3>
+        <ul>
+            <li>Use strong passwords (admins/supervisors)</li>
+            <li>Keep PINs confidential (guards)</li>
+            <li>Logout when leaving computer</li>
+            <li>Report lost/stolen devices immediately</li>
+            <li>Change default credentials</li>
+        </ul>
+
+        <h3>Data Protection</h3>
+        <ul>
+            <li>Review access permissions regularly</li>
+            <li>Deactivate departed staff immediately</li>
+            <li>Backup data regularly</li>
+            <li>Restrict sensitive reports</li>
+            <li>Monitor for suspicious activity</li>
+        </ul>
+    </div>
+
+    <!-- Quick Reference Cards -->
+    <div class="page-break">
+        <h1>Quick Reference Cards</h1>
+        
+        <h2>Admin Quick Reference</h2>
+        <div class="info-box">
+            <strong>Daily Checklist:</strong>
+            <ul class="checklist">
+                <li>Review overnight patrols</li>
+                <li>Check pending incidents</li>
+                <li>Create today's assignments</li>
+                <li>Monitor progress</li>
+                <li>Review completion reports</li>
+            </ul>
+        </div>
+
+        <h2>Supervisor Quick Reference</h2>
+        <div class="info-box">
+            <strong>Daily Checklist:</strong>
+            <ul class="checklist">
+                <li>Login and check dashboard</li>
+                <li>Create assignments for team</li>
+                <li>Brief guards on routes</li>
+                <li>Monitor patrol progress</li>
+                <li>Respond to incidents</li>
+            </ul>
+        </div>
+
+        <h2>Guard Quick Reference</h2>
+        <div class="info-box">
+            <strong>Before Shift:</strong>
+            <ul class="checklist">
+                <li>Login to mobile app</li>
+                <li>Check active assignment</li>
+                <li>Note checkpoint locations</li>
+                <li>Charge phone</li>
+                <li>Verify location services enabled</li>
+                <li>Test camera and location permissions</li>
+            </ul>
+            <strong>During Shift:</strong>
+            <ul class="checklist">
+                <li>Scan all checkpoints from actual locations</li>
+                <li>Ensure GPS location is captured with each scan</li>
+                <li>Report any incidents</li>
+                <li>Report checkpoints with poor GPS signal</li>
+                <li>Complete before shift ends</li>
+            </ul>
+            <strong>After Shift:</strong>
+            <ul class="checklist">
+                <li>Verify all scans recorded</li>
+                <li>Review scan history</li>
+                <li>Report any issues to supervisor</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Glossary -->
+    <div class="page-break">
+        <h1>Glossary</h1>
+        
+        <table>
+            <tr>
+                <th>Term</th>
+                <th>Definition</th>
+            </tr>
+            <tr>
+                <td>Assignment</td>
+                <td>A patrol duty assigned to a specific guard for a specific shift</td>
+            </tr>
+            <tr>
+                <td>Checkpoint</td>
+                <td>A physical location with a QR code that guards scan during patrol</td>
+            </tr>
+            <tr>
+                <td>Guard</td>
+                <td>Security personnel who perform physical patrols</td>
+            </tr>
+            <tr>
+                <td>Incident</td>
+                <td>Any situation requiring attention (safety hazard, security concern, etc.)</td>
+            </tr>
+            <tr>
+                <td>PWA</td>
+                <td>Progressive Web App - web application that works like a native mobile app</td>
+            </tr>
+            <tr>
+                <td>GPS</td>
+                <td>Global Positioning System - satellite-based system that provides location coordinates</td>
+            </tr>
+            <tr>
+                <td>Location Verification</td>
+                <td>System feature that captures GPS coordinates during scans to verify physical presence</td>
+            </tr>
+            <tr>
+                <td>GPS Accuracy</td>
+                <td>Measurement (in meters) indicating how precise the location reading is; lower is better</td>
+            </tr>
+            <tr>
+                <td>QR Code</td>
+                <td>Quick Response code that guards scan at checkpoints</td>
+            </tr>
+
+            <tr>
+                <td>Supervisor</td>
+                <td>Team lead who manages guards and monitors patrols</td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- Footer -->
+    <div class="page-break">
+        <div style="text-align: center; padding: 60px 20px;">
+            <h2>End of Document</h2>
+            <p style="margin-top: 40px; color: #5c5c5c;">
+                <strong>Deployment Ready</strong><br>
+                Version 1.0<br>
+                December 2026
+            </p>
+            <p style="margin-top: 40px; color: #5c5c5c;">
+                For questions or support, contact your system administrator.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        console.log('%c📄 To create PDF:', 'font-size: 16px; font-weight: bold; color: #c1121f;');
+        console.log('%c1. Click the Print button (top right)', 'font-size: 14px;');
+        console.log('%c2. OR press Ctrl+P (Linux) or Cmd+P (Mac)', 'font-size: 14px;');
+        console.log('%c3. Select "Save as PDF" as destination', 'font-size: 14px;');
+        console.log('%c4. Click "Save"', 'font-size: 14px;');
+    </script>
+</body>
+</html>
