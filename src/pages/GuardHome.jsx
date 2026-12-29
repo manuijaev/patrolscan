@@ -19,11 +19,25 @@ import ScannerOverlay from '../components/guard/ScannerOverlay'
 import IncidentSheet from '../components/guard/IncidentSheet'
 import HistorySheet from '../components/guard/HistorySheet'
 
+const PATROL_CACHE_KEY = 'guardPatrolDataCache'
+
+function getCachedPatrolData() {
+  try {
+    const raw = sessionStorage.getItem(PATROL_CACHE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch { return null }
+}
+
+function setCachedPatrolData(data) {
+  try { sessionStorage.setItem(PATROL_CACHE_KEY, JSON.stringify(data)) } catch {}
+}
+
 export default function GuardHome() {
   const navigate = useNavigate()
-  const [loading, setLoading] = useState(true)
+  const cached = getCachedPatrolData()
+  const [loading, setLoading] = useState(!cached) // skip spinner if we have cached data
   const [refreshing, setRefreshing] = useState(false)
-  const [patrolData, setPatrolData] = useState(null)
+  const [patrolData, setPatrolData] = useState(cached)
   const [isOnline, setIsOnline] = useState(navigator.onLine)
   const [userLocation, setUserLocation] = useState(null)
   
@@ -77,6 +91,7 @@ export default function GuardHome() {
       })
 
       setPatrolData(res.data)
+      setCachedPatrolData(res.data)
     } catch (err) {
       console.error('Failed to load patrol data:', err)
       if (err?.response?.status === 401) {

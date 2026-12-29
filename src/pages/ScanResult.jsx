@@ -1,12 +1,14 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { IconCheck, IconX, IconAlertTriangle, IconClock } from '@tabler/icons-react'
+
+const AUTO_REDIRECT_SECONDS = 3
 
 export default function ScanResult() {
   const navigate = useNavigate()
   const location = useLocation()
+  const [countdown, setCountdown] = useState(AUTO_REDIRECT_SECONDS)
 
-  // Get result data from navigation state
   const {
     status = 'success',
     message = 'Scan recorded',
@@ -20,8 +22,19 @@ export default function ScanResult() {
       navigator.vibrate([100, 50, 100])
     }
 
-    // Immediately redirect to guard dashboard
-    navigate('/guard-dashboard', { replace: true })
+    // Tick countdown then redirect
+    const timer = setInterval(() => {
+      setCountdown(prev => {
+        if (prev <= 1) {
+          clearInterval(timer)
+          navigate('/guard', { replace: true })
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+
+    return () => clearInterval(timer)
   }, [status, navigate])
 
   const getStatusConfig = () => {
@@ -112,14 +125,22 @@ export default function ScanResult() {
               {details}
             </p>
           )}
+
+          {/* Countdown */}
+          <div className="flex items-center justify-center gap-2 text-zinc-400">
+            <IconClock size={18} />
+            <span className="text-sm">
+              Redirecting to dashboard in {countdown}s...
+            </span>
+          </div>
         </div>
 
-        {/* Manual Close Button */}
+        {/* Manual Button */}
         <button
-          onClick={() => navigate('/guard-dashboard', { replace: true })}
+          onClick={() => navigate('/guard', { replace: true })}
           className="w-full mt-4 py-3 rounded-xl border border-zinc-700 hover:bg-zinc-900 transition-colors font-medium text-white"
         >
-          Go to Dashboard
+          Back to Dashboard
         </button>
       </div>
     </div>
