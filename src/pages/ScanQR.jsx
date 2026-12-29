@@ -16,8 +16,6 @@ import QRScannerCanvas from '../components/qr/QRScannerCanvas'
 import QRExtractCard from '../components/qr/QRExtractCard'
 import LocationRadar from '../components/qr/LocationRadar'
 
-const CHECKPOINT_COOLDOWN_MS = 120000 // 2 minutes
-const FAIL_COOLDOWN_MS = 10000 // 10 seconds
 const SOS_HOLD_DURATION = 2000 // 2 seconds press and hold for SOS
 
 export default function ScanQR() {
@@ -25,7 +23,6 @@ export default function ScanQR() {
   const [searchParams] = useSearchParams()
   const qrRef = useRef(null)
   const sosTimerRef = useRef(null)
-  const cooldownTimerRef = useRef(null)
   const canvasRef = useRef(null)
   const detectionLockRef = useRef(false)
   const locationWatchRef = useRef(null)
@@ -38,8 +35,7 @@ export default function ScanQR() {
   // Scanner states
   const [isScannerOpen, setIsScannerOpen] = useState(false)
   const [cameraError, setCameraError] = useState(null)
-  const [scanState, setScanState] = useState('idle') // 'idle', 'scanning', 'detected', 'extracting', 'checking', 'success', 'failed', 'cooldown'
-  const [cooldownTime, setCooldownTime] = useState(0)
+  const [scanState, setScanState] = useState('idle') // 'idle', 'scanning', 'detected', 'extracting', 'checking', 'success', 'failed'
   
   // Animation states
   const [qrCorners, setQrCorners] = useState(null)
@@ -105,7 +101,6 @@ export default function ScanQR() {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
       stopCamera()
-      if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current)
       if (locationWatchRef.current != null) {
         navigator.geolocation.clearWatch(locationWatchRef.current)
         locationWatchRef.current = null
@@ -190,7 +185,7 @@ export default function ScanQR() {
 
   // Scanner functions
   const startScanner = useCallback(async () => {
-    if (scanState === 'checking' || scanState === 'cooldown' || scanState === 'extracting' || scanState === 'detected') return
+    if (scanState === 'checking' || scanState === 'extracting' || scanState === 'detected') return
     
     // Check authorization first
     try {
@@ -274,7 +269,6 @@ export default function ScanQR() {
             details: 'This is not a valid checkpoint QR code'
           }
         })
-        startCooldown(FAIL_COOLDOWN_MS, 'failed')
         return
       }
 
@@ -304,7 +298,6 @@ export default function ScanQR() {
             details: 'Please enable GPS and try again'
           }
         })
-        startCooldown(FAIL_COOLDOWN_MS, 'failed')
         return
       }
 
@@ -368,7 +361,6 @@ export default function ScanQR() {
                 details: ''
               }
             })
-            startCooldown(FAIL_COOLDOWN_MS, 'failed')
           }
         } catch (err) {
           // Handle 403 Forbidden - guard not authorized to scan
@@ -399,7 +391,6 @@ export default function ScanQR() {
                 details: ''
               }
             })
-            startCooldown(FAIL_COOLDOWN_MS, 'failed')
           } else {
             await saveOfflineScan(scanPayload)
             await closeScanner()
@@ -441,7 +432,6 @@ export default function ScanQR() {
           details: 'Please scan a valid checkpoint QR code'
         }
       })
-      startCooldown(FAIL_COOLDOWN_MS, 'failed')
     }
   }
 
@@ -512,38 +502,6 @@ export default function ScanQR() {
         }
       )
     })
-  }
-
-  function startCooldown(duration, result = 'failed') {
-    if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current)
-    const endTime = Date.now() + duration
-    setLastResult(result)
-    setCooldownTime(Math.ceil(duration / 1000))
-    setScanState('cooldown')
-    setIsScannerOpen(false)
-    stopCamera()
-    
-    setQrCorners(null)
-    setQrImageData(null)
-    setQrVideoSize(null)
-    setExtractResult(null)
-    setExtractMessage('')
-    setShowLocationRadar(false)
-    setIsCapturingLocation(false)
-    detectionLockRef.current = false
-
-    cooldownTimerRef.current = setInterval(() => {
-      const remaining = Math.ceil((endTime - Date.now()) / 1000)
-      setCooldownTime(remaining)
-
-      if (remaining <= 0) {
-        clearInterval(cooldownTimerRef.current)
-        setScanState('idle')
-        setCooldownTime(0)
-        setLastResult(null)
-        resetScanner()
-      }
-    }, 1000)
   }
 
   // SOS functions
@@ -790,7 +748,7 @@ export default function ScanQR() {
         )}
 
         {/* Scanner Section */}
-        {!isScannerOpen && scanState !== 'cooldown' && (
+        {!isScannerOpen && (
           <div className="space-y-3">
             <button
               onClick={startScanner}
@@ -873,7 +831,7 @@ export default function ScanQR() {
         )}
 
         {/* Camera Error */}
-        {cameraError && !isScannerOpen && scanState !== 'cooldown' && (
+        {cameraError && !isScannerOpen && (
           <div className="bg-amber-900/20 border border-amber-700 rounded-xl p-4">
             <div className="flex items-start gap-3">
               <IconAlertTriangle size={24} className="text-amber-500 flex-shrink-0 mt-0.5" />
@@ -901,35 +859,6 @@ export default function ScanQR() {
               className="w-full mt-3 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 font-medium"
             >
               Try camera again
-            </button>
-          </div>
-        )}
-
-        {/* Cooldown */}
-        {scanState === 'cooldown' && (
-          <div className="text-center py-8">
-            <div className={`w-20 h-20 mx-auto mb-4 rounded-full flex items-center justify-center ${
-              lastResult === 'success' || lastResult === 'offline' ? 'bg-zinc-100 text-zinc-950' : 'bg-red-600'
-            }`}>
-              {lastResult === 'success' || lastResult === 'offline' ? <IconCheck size={40} /> : <IconX size={40} />}
-            </div>
-            <p className="text-lg font-medium mb-2">
-              {lastResult === 'success' ? 'Scan recorded!' : lastResult === 'offline' ? 'Saved offline' : 'Scan failed'}
-            </p>
-            <p className="text-sm text-zinc-400 mb-4">
-              Wait {cooldownTime}s before next scan
-            </p>
-            <button
-              onClick={() => {
-                if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current)
-                setScanState('idle')
-                setCooldownTime(0)
-                setLastResult(null)
-                resetScanner()
-              }}
-              className="px-6 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-900 transition-colors font-medium text-sm"
-            >
-              Dismiss
             </button>
           </div>
         )}
