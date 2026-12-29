@@ -1,16 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { IconCheck, IconX, IconAlertTriangle, IconClock } from '@tabler/icons-react'
 
 export default function ScanResult() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [countdown, setCountdown] = useState(3)
-  
+
   // Get result data from navigation state
-  const { 
-    status = 'success', 
-    message = 'Scan recorded', 
+  const {
+    status = 'success',
+    message = 'Scan recorded',
     checkpointName = '',
     details = ''
   } = location.state || {}
@@ -21,20 +20,8 @@ export default function ScanResult() {
       navigator.vibrate([100, 50, 100])
     }
 
-    // Countdown timer
-    const timer = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          clearInterval(timer)
-          // Redirect back to guard dashboard
-          navigate('/guard-dashboard', { replace: true })
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-
-    return () => clearInterval(timer)
+    // Immediately redirect to guard dashboard
+    navigate('/guard-dashboard', { replace: true })
   }, [status, navigate])
 
   const getStatusConfig = () => {
@@ -125,14 +112,6 @@ export default function ScanResult() {
               {details}
             </p>
           )}
-
-          {/* Countdown */}
-          <div className="flex items-center justify-center gap-2 text-zinc-400">
-            <IconClock size={20} />
-            <span className="text-sm">
-              Redirecting in {countdown} second{countdown !== 1 ? 's' : ''}...
-            </span>
-          </div>
         </div>
 
         {/* Manual Close Button */}
@@ -140,7 +119,7 @@ export default function ScanResult() {
           onClick={() => navigate('/guard-dashboard', { replace: true })}
           className="w-full mt-4 py-3 rounded-xl border border-zinc-700 hover:bg-zinc-900 transition-colors font-medium text-white"
         >
-          Close Now
+          Go to Dashboard
         </button>
       </div>
     </div>
