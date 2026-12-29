@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { IconX } from '@tabler/icons-react'
+import { useNavigate } from 'react-router-dom'
 import api from '../../api/axios'
 import { saveOfflineScan } from '../../offline/db'
 import { getToken } from '../../auth/authStore'
@@ -9,18 +10,14 @@ import QRScannerCanvas from '../qr/QRScannerCanvas'
 import QRExtractCard from '../qr/QRExtractCard'
 import LocationRadar from '../qr/LocationRadar'
 
-const CHECKPOINT_COOLDOWN_MS = 120000 // 2 minutes
-const FAIL_COOLDOWN_MS = 10000 // 10 seconds
-
 export default function ScannerOverlay({ onClose, onScanComplete, userLocation: initialLocation, isOnline }) {
+  const navigate = useNavigate()
   const detectionLockRef = useRef(false)
   const locationWatchRef = useRef(null)
-  const cooldownTimerRef = useRef(null)
 
   const [userLocation, setUserLocation] = useState(initialLocation)
   const [scanState, setScanState] = useState('scanning') // 'scanning', 'detected', 'extracting', 'checking', 'locating'
-  const [cooldownTime, setCooldownTime] = useState(0)
-  
+
   // Animation states
   const [qrCorners, setQrCorners] = useState(null)
   const [qrImageData, setQrImageData] = useState(null)
@@ -40,7 +37,7 @@ export default function ScannerOverlay({ onClose, onScanComplete, userLocation: 
   useEffect(() => {
     const initCamera = async () => {
       const result = await startCamera()
-      
+
       if (!result.success) {
         if (result.error === 'permission-denied') {
           toast.error('Camera permission denied')
@@ -50,7 +47,7 @@ export default function ScannerOverlay({ onClose, onScanComplete, userLocation: 
         onClose()
       }
     }
-    
+
     initCamera()
 
     return () => {
@@ -58,9 +55,6 @@ export default function ScannerOverlay({ onClose, onScanComplete, userLocation: 
       if (locationWatchRef.current != null) {
         navigator.geolocation.clearWatch(locationWatchRef.current)
         locationWatchRef.current = null
-      }
-      if (cooldownTimerRef.current) {
-        clearInterval(cooldownTimerRef.current)
       }
     }
   }, [])
@@ -73,27 +67,36 @@ export default function ScannerOverlay({ onClose, onScanComplete, userLocation: 
     setQrCorners(corners)
     setQrImageData(imageData)
     setQrVideoSize(videoSize)
-    
+
     await new Promise(resolve => setTimeout(resolve, 100))
-    
+
     setScanState('extracting')
     await new Promise(resolve => setTimeout(resolve, 800))
-    
+
     setScanState('checking')
     setExtractResult('checking')
-    
+
     await handleScan(text)
+  }
+
+  function goToResult(status, checkpointName, message, details = '') {
+    stopCamera()
+    if (locationWatchRef.current != null) {
+      navigator.geolocation.clearWatch(locationWatchRef.current)
+      locationWatchRef.current = null
+    }
+    navigate('/scan-result', {
+      replace: true,
+      state: { status, checkpointName, message, details }
+    })
   }
 
   async function handleScan(decodedText) {
     try {
       const qrData = JSON.parse(decodedText)
-      
+
       if (qrData.type !== 'patrol-checkpoint' || !qrData.id) {
-        setExtractResult('failed')
-        setExtractMessage('Invalid QR code')
-        await new Promise(resolve => setTimeout(resolve, 3200))
-        startCooldown(FAIL_COOLDOWN_MS, 'failed')
+        goToResult('failed', '', 'Invalid QR Code', 'This is not a valid checkpoint QR code')
         return
       }
 
@@ -113,11 +116,7 @@ export default function ScannerOverlay({ onClose, onScanComplete, userLocation: 
       } catch (err) {
         setIsCapturingLocation(false)
         setShowLocationRadar(false)
-        setExtractResult('failed')
-        setExtractMessage('Location required')
-        toast.error('Location required. Enable GPS and try again.')
-        await new Promise(resolve => setTimeout(resolve, 2000))
-        startCooldown(FAIL_COOLDOWN_MS, 'failed')
+        goToResult('failed', checkpointName, 'Location Required', 'Please enable GPS and try again')
         return
       }
 
@@ -153,56 +152,35 @@ export default function ScannerOverlay({ onClose, onScanComplete, userLocation: 
             headers: { Authorization: `Bearer ${token}` }
           })
 
-          if (res.data.result === 'passed' && res.data.designated === true) {
-            setExtractResult('success')
-            setExtractMessage(`Checked in at ${checkpointName}`)
-            toast.success(`Checked in at ${checkpointName}`)
-            if ('vibrate' in navigator) navigator.vibrate([100, 50, 100])
-            
-            await new Promise(resolve => setTimeout(resolve, 3200))
-            startCooldown(CHECKPOINT_COOLDOWN_MS, 'success')
+          const scanPassed = res.data.result === 'passed' || res.data.result !== 'failed'
+
+          if (scanPassed) {
+            goToResult('success', checkpointName, `Checked in at ${checkpointName}`, res.data.message || '')
           } else {
-            const reason = res.data.failureReason || 'Scan did not meet requirements'
-            setExtractResult('failed')
-            setExtractMessage(reason)
-            toast.error(reason)
-            await new Promise(resolve => setTimeout(resolve, 3200))
-            startCooldown(FAIL_COOLDOWN_MS, 'failed')
+            const reason = res.data.failureReason || res.data.message || 'Scan did not meet requirements'
+            goToResult('failed', checkpointName, reason, '')
           }
         } catch (err) {
-          if (err.response?.data?.designated === false) {
+          if (err.response?.status === 403) {
+            const msg = err.response.data.message || 'You are not authorized to scan. Contact your supervisor.'
+            goToResult('unauthorized', checkpointName, 'Not Authorized', msg)
+          } else if (err.response?.data?.designated === false) {
             const msg = err.response.data.message || 'Not assigned to this checkpoint'
-            setExtractResult('failed')
-            setExtractMessage(msg)
-            toast.error(msg)
-            await new Promise(resolve => setTimeout(resolve, 3200))
-            startCooldown(FAIL_COOLDOWN_MS, 'failed')
+            goToResult('failed', checkpointName, msg, '')
           } else {
             await saveOfflineScan(scanPayload)
-            setExtractResult('offline')
-            setExtractMessage(`Saved offline: ${checkpointName}`)
-            toast.success(`Saved offline: ${checkpointName}`)
-            await new Promise(resolve => setTimeout(resolve, 3200))
-            startCooldown(CHECKPOINT_COOLDOWN_MS, 'offline')
+            goToResult('offline', checkpointName, `Saved offline: ${checkpointName}`, 'Scan will sync when connection is restored')
           }
         }
       } else {
         await saveOfflineScan(scanPayload)
-        setExtractResult('offline')
-        setExtractMessage(`Saved offline: ${checkpointName}`)
-        toast.success(`Saved offline: ${checkpointName}`)
-        await new Promise(resolve => setTimeout(resolve, 3200))
-        startCooldown(CHECKPOINT_COOLDOWN_MS, 'offline')
+        goToResult('offline', checkpointName, `Saved offline: ${checkpointName}`, 'Scan will sync when connection is restored')
       }
     } catch (error) {
       console.error('Scan error:', error)
       setIsCapturingLocation(false)
       setShowLocationRadar(false)
-      setExtractResult('failed')
-      setExtractMessage('Invalid QR code')
-      toast.error('Invalid QR code')
-      await new Promise(resolve => setTimeout(resolve, 3200))
-      startCooldown(FAIL_COOLDOWN_MS, 'failed')
+      goToResult('failed', '', 'Invalid QR Code', 'Please scan a valid checkpoint QR code')
     }
   }
 
@@ -275,27 +253,6 @@ export default function ScannerOverlay({ onClose, onScanComplete, userLocation: 
     })
   }
 
-  function startCooldown(duration, result = 'failed') {
-    if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current)
-    const endTime = Date.now() + duration
-    setCooldownTime(Math.ceil(duration / 1000))
-
-    cooldownTimerRef.current = setInterval(() => {
-      const remaining = Math.ceil((endTime - Date.now()) / 1000)
-      setCooldownTime(remaining)
-
-      if (remaining <= 0) {
-        clearInterval(cooldownTimerRef.current)
-        // Close overlay and notify parent
-        if (result === 'success' || result === 'offline') {
-          onScanComplete()
-        } else {
-          onClose()
-        }
-      }
-    }, 1000)
-  }
-
   const isProcessing = ['checking', 'locating', 'extracting', 'detected'].includes(scanState)
 
   return (
@@ -304,7 +261,7 @@ export default function ScannerOverlay({ onClose, onScanComplete, userLocation: 
       <div className="relative w-full h-full flex items-center justify-center">
         {/* Hidden canvas for QR detection */}
         <canvas ref={scannerCanvasRef} className="hidden" />
-        
+
         {/* Scanner overlay with brackets and sweep */}
         <QRScannerCanvas
           videoRef={videoRef}
@@ -342,15 +299,6 @@ export default function ScannerOverlay({ onClose, onScanComplete, userLocation: 
       >
         <IconX size={24} className="text-white" />
       </button>
-
-      {/* Cooldown Timer */}
-      {cooldownTime > 0 && (
-        <div className="absolute bottom-8 left-0 right-0 text-center">
-          <div className="inline-block bg-zinc-900/90 px-6 py-3 rounded-full">
-            <p className="text-sm text-zinc-400">Wait {cooldownTime}s before next scan</p>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
