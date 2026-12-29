@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { IconCheck, IconX, IconAlertTriangle, IconClock } from '@tabler/icons-react'
 
-const AUTO_REDIRECT_SECONDS = 3
+const AUTO_REDIRECT_SECONDS = 10
 
 export default function ScanResult() {
   const navigate = useNavigate()
