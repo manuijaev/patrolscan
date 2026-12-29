@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { IconX } from '@tabler/icons-react'
-import { useNavigate } from 'react-router-dom'
 import api from '../../api/axios'
 import { saveOfflineScan } from '../../offline/db'
 import { getToken } from '../../auth/authStore'
@@ -11,7 +10,6 @@ import QRExtractCard from '../qr/QRExtractCard'
 import LocationRadar from '../qr/LocationRadar'
 
 export default function ScannerOverlay({ onClose, onScanComplete, userLocation: initialLocation, isOnline }) {
-  const navigate = useNavigate()
   const detectionLockRef = useRef(false)
   const locationWatchRef = useRef(null)
 
@@ -85,10 +83,8 @@ export default function ScannerOverlay({ onClose, onScanComplete, userLocation: 
       navigator.geolocation.clearWatch(locationWatchRef.current)
       locationWatchRef.current = null
     }
-    navigate('/scan-result', {
-      replace: true,
-      state: { status, checkpointName, message, details }
-    })
+    // Pass result up to GuardHome which will handle navigation
+    onScanComplete({ status, checkpointName, message, details })
   }
 
   async function handleScan(decodedText) {

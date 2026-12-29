@@ -168,10 +168,18 @@ export default function GuardHome() {
     setScannerOpen(true)
   }
 
-  function handleScanComplete() {
+  function handleScanComplete(result) {
     setScannerOpen(false)
-    // Reload patrol data after successful scan
-    loadPatrolData(true)
+    if (result) {
+      // Navigate to scan result page — it will auto-redirect back to /guard after 3s
+      navigate('/scan-result', {
+        replace: true,
+        state: result
+      })
+    } else {
+      // No result data — just reload
+      loadPatrolData(true)
+    }
   }
 
   function handleLogout() {
